@@ -229,8 +229,10 @@ internal object ClockRender {
             clock(c,v,id,w,s,kind,pal,f,alarm)
             // The head beside the time only, where it keeps to the line of the time; otherwise beside the long date as well.
             val headH=timeH.coerceAtLeast(30f)
-            val besideTime=art.head((s.wDp-22f-clockWidthDp(c,w.copy(date="none"),s,sized,alarm)-8f).coerceAtLeast(60f),headH,a)
-            val head=if(besideTime.height<=((timeH+2f)*dn).roundToInt()) besideTime else art.head((s.wDp-22f-clockWidthDp(c,withDate,s,sized,alarm)-8f).coerceAtLeast(60f),headH,a)
+            // 4 x 2 leaves out the weather in words.
+            val words=!(s.cells==4 && !s.tall)
+            val besideTime=art.head((s.wDp-22f-clockWidthDp(c,w.copy(date="none"),s,sized,alarm)-8f).coerceAtLeast(60f),headH,a,words)
+            val head=if(besideTime.height<=((timeH+2f)*dn).roundToInt()) besideTime else art.head((s.wDp-22f-clockWidthDp(c,withDate,s,sized,alarm)-8f).coerceAtLeast(60f),headH,a,words)
             v.setImageViewBitmap(R.id.wg_weather,head)
             // A little room is kept free, as the real heights of the texts may differ slightly from the estimate.
             val rowsH=(avail-max(f.heightDp,timeH.coerceAtLeast(30f))-4f).coerceAtLeast(30f)
@@ -483,14 +485,14 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
     }
 
     /** 6 days and 6 hours: the place with the warning and the weather in words, the icon and the temperature, right of the clock, at the natural width. */
-    fun head(roomDp:Float,hDp:Float,alert:UnifiedAlert?):Bitmap {
+    fun head(roomDp:Float,hDp:Float,alert:UnifiedAlert?,words:Boolean=true):Bitmap {
         val ts=if(roomDp>=150f) 26f else 22f
         val s=if(roomDp>=150f) 34f else 28f
         val tw=width(temp,ts,true)/dn
         val cond=overviewCondition(d.code)
         val placeW=placeWidth(l.name,14f,alert)/dn
         val oneLine=placeW+8f+s+6f+tw<=roomDp
-        val textW=if(oneLine) max(placeW,width(cond,11f,false)/dn) else 0f
+        val textW=if(oneLine) max(placeW,if(words) width(cond,11f,false)/dn else 0f) else 0f
         val ww=if(oneLine) textW+8f+s+6f+tw else roomDp
         // The height follows the time only; the date does not move the picture.
         val hh=max(hDp,if(oneLine) max(s+4f,34f) else 20f+s+2f)
@@ -501,8 +503,9 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
             text(cv,temp,w,top,ts,pal.fg,true,Paint.Align.RIGHT)
             weather(cv,d.code,d.isDayFlag,w-(tw+6f+s)*dn,top-s*dn/2,s*dn)
             val right=w-(tw+6f+s+8f)*dn
-            place(cv,l.name,right-placeWidth(l.name,14f,alert),9f*dn,14f,alert)
-            text(cv,cond,right,25f*dn,11f,pal.muted,false,Paint.Align.RIGHT)
+            // Without the weather in words the place stands on the line of the icon.
+            place(cv,l.name,right-placeWidth(l.name,14f,alert),if(words) 9f*dn else top,14f,alert)
+            if(words) text(cv,cond,right,25f*dn,11f,pal.muted,false,Paint.Align.RIGHT)
         } else {
             // A narrow widget: the place on its own line, under it the weather in words, the icon and the temperature.
             val name=fittedPlace(14f,alert,w)
@@ -511,7 +514,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
             text(cv,temp,w,cy,ts,pal.fg,true,Paint.Align.RIGHT)
             weather(cv,d.code,d.isDayFlag,w-(tw+6f+s)*dn,cy-s*dn/2,s*dn)
             val room=w-(tw+6f+s+8f)*dn
-            if(room>30f*dn) text(cv,fit(cond,11f,false,room),room,cy,11f,pal.muted,false,Paint.Align.RIGHT)
+            if(words && room>30f*dn) text(cv,fit(cond,11f,false,room),room,cy,11f,pal.muted,false,Paint.Align.RIGHT)
         }
         return b
     }
