@@ -4,6 +4,8 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-30
+
 ### Fixed
 
 - Widgets with a clock: the date follows the language of the app instead of the language of the system, and changes shortly after midnight (within ten minutes) and after a change of the time or the time zone.
