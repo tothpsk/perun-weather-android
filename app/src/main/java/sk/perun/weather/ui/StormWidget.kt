@@ -378,9 +378,14 @@ private class StormArt(val dn:Float,val pal:Palette,val l:Location,val n:NcNow,v
                 var x=0f
                 if(showRadar) { val s=min(h,62f*dn);radar(cv,s/2,h/2,s);x=s+14f*dn }
                 val colW=if(showChart) min(160f*dn,(w-x)*0.5f) else w-x-rb
-                headText(cv,head,x,h/2-17f*dn,13f,colW)
-                if(line!=null) storm(cv,line,x,h/2,10.5f,colW)
-                place(cv,x,h/2+17f*dn,11f,colW)
+                // The headline, the storm and the place at even gaps from the middle, closer where the row is low, so that the
+                // headline is not cut at the top; without the storm the two lines stand nearer together.
+                val rows=if(line!=null) 3 else 2
+                val gap=min(if(rows==3) 17f*dn else 19f*dn,(h/2-9f*dn)/((rows-1)/2f))
+                val top=h/2-gap*(rows-1)/2f
+                headText(cv,head,x,top,13f,colW)
+                if(line!=null) storm(cv,line,x,top+gap,10.5f,colW)
+                place(cv,x,top+gap*(rows-1),11f,colW)
                 if(showChart) { val bx=x+colW+12f*dn;bars(cv,bx,rb,w-bx,h-rb,true) }
             }
         } else when(shape.cols) {
@@ -438,8 +443,8 @@ class StormWidget:AppWidgetProvider() {
 internal class StormWidgetWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     override suspend fun doWork():Result {
         val c=applicationContext
-        // A widget refresh moves the Current location first: precise after the refresh button, otherwise power-saving.
-        CurrentLocation.update(c,precise=inputData.getBoolean("force",false),fromBackground=true)
+        // A widget refresh moves the Current location first: precise after the refresh button, otherwise power-saving at the interval of the background refresh.
+        CurrentLocation.updateForWidget(c,inputData.getBoolean("force",false))
         val store=LocationStore(c);val all=store.load()
         val active=all.getOrNull(store.loadSelected()) ?: all.firstOrNull()
         val force=inputData.getBoolean("force",false)

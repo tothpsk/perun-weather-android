@@ -18,8 +18,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import kotlinx.coroutines.launch
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.navArgument
 import androidx.navigation.compose.*
 import kotlinx.coroutines.CancellationException
@@ -46,12 +45,17 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
         Box(Modifier.fillMaxSize().background(background),contentAlignment=Alignment.Center) {Button(onClick={sheet=true}) {Icon(PerunIcons.Plus,null);Text(uiText(R.string.ui_pridat_lokalitu_70dce8af))}}
         return
     }
-    // Opening the app moves the Current location to the precise position (at most once a minute).
-    val scope=rememberCoroutineScope();val owner=LocalLifecycleOwner.current
-    DisposableEffect(owner) {
-        val observer=LifecycleEventObserver { _,event -> if(event==Lifecycle.Event.ON_START && locations.hasCurrent) scope.launch { CurrentLocation.update(context,precise=true,fromBackground=false) } }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
+    // While the app is on the screen, the Current location follows the precise position: at once when it opens, then every minute.
+    val owner=LocalLifecycleOwner.current
+    val hasCurrent=locations.hasCurrent
+    LaunchedEffect(owner,hasCurrent) {
+        if(!hasCurrent) return@LaunchedEffect
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while(true) {
+                CurrentLocation.update(context,precise=true,fromBackground=false,minAgeMs=50_000L)
+                delay(60_000L)
+            }
+        }
     }
     val fixTime=rememberCurrentFixTime()
     // The warning of a notification, opened in the detail of the Alerts screen once it has loaded.

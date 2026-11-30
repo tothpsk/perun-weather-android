@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="src_unsaved_title">Unsaved changes</string>
+    <string name="src_unsaved_text">The changes to the sources of this location are not saved yet.</string>
+    <string name="src_save_close">Save and close</string>
+    <string name="src_close_unsaved">Close without saving</string>
+    <string name="src_saved">Saved</string>
+</resources>

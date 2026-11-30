@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="src_unsaved_title">Neuložené zmeny</string>
+    <string name="src_unsaved_text">Zmeny zdrojov tejto lokality ešte nie sú uložené.</string>
+    <string name="src_save_close">Uložiť a zavrieť</string>
+    <string name="src_close_unsaved">Zavrieť bez uloženia</string>
+    <string name="src_saved">Uložené</string>
+</resources>

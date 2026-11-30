@@ -82,15 +82,25 @@ internal object CurrentLocation {
     /** Time of the last position of the card, in milliseconds; 0 when unknown. */
     fun fixTime(c: Context): Long = prefs(c).getLong("fixTime", 0L)
 
-    /** The position of the device: up to 10 s for a new one, then the last known one. Null without permission or with location off. */
+    /** How long a precise position (GPS) may take, and the balanced one (network and Wi-Fi). */
+    private const val PreciseWaitMs = 15_000L
+    private const val BalancedWaitMs = 10_000L
+    /** The last known position of the system stands in for a new one only when it is at most this old. */
+    internal const val LastKnownMaxAgeMs = 15 * 60_000L
+
+    /**
+     * The position of the device: up to 15 s (GPS) or 10 s (network) for a new one, otherwise the last known one of the
+     * system when it is at most 15 minutes old. Null without permission, with location off or without a recent position.
+     */
     @SuppressLint("MissingPermission")
     suspend fun fix(c: Context, precise: Boolean): DeviceFix? {
         if (!foreground(c)) return null
         val manager = c.getSystemService(LocationManager::class.java) ?: return null
         if (!manager.isLocationEnabled) return null
         val quality = if (precise && precise(c)) LocationRequest.QUALITY_HIGH_ACCURACY else LocationRequest.QUALITY_BALANCED_POWER_ACCURACY
-        val request = LocationRequest.Builder(0L).setQuality(quality).setDurationMillis(10_000L).build()
-        val fresh = withTimeoutOrNull(11_000L) {
+        val wait = if (quality == LocationRequest.QUALITY_HIGH_ACCURACY) PreciseWaitMs else BalancedWaitMs
+        val request = LocationRequest.Builder(0L).setQuality(quality).setDurationMillis(wait).build()
+        val fresh = withTimeoutOrNull(wait + 1_000L) {
             suspendCancellableCoroutine<android.location.Location?> { cont ->
                 val signal = CancellationSignal()
                 cont.invokeOnCancellation { signal.cancel() }
@@ -102,6 +112,7 @@ internal object CurrentLocation {
             }
         }
         val known = fresh ?: try { manager.getLastKnownLocation(LocationManager.FUSED_PROVIDER) } catch (e: Exception) { null }
+            ?.takeIf { System.currentTimeMillis() - it.time <= LastKnownMaxAgeMs }
         return known?.let { DeviceFix(it.latitude, it.longitude, it.time) }
     }
 
@@ -129,6 +140,8 @@ internal object CurrentLocation {
             if (if (fromBackground) !background(c) else !foreground(c)) return@withLock false
             if (System.currentTimeMillis() - fixTime(c) < minAgeMs) return@withLock false
             val fix = fix(c, precise) ?: return@withLock false
+            // A position older than the one of the card (a last known one) would move the card back along the way.
+            if (fix.time <= fixTime(c)) return@withLock false
             val p = prefs(c)
             p.edit().putLong("fixTime", maxOf(fix.time, fixTime(c))).apply()
             val lat = roundPosition(fix.latitude); val lon = roundPosition(fix.longitude)
@@ -158,7 +171,18 @@ internal object CurrentLocation {
             false
         }
     }
+
+    /**
+     * The position at a widget refresh: precise right after the refresh button of the widget; otherwise power-saving and
+     * at most as often as the background refresh of the app (its interval in Settings).
+     */
+    suspend fun updateForWidget(c: Context, force: Boolean): Boolean =
+        if (force) update(c, precise = true, fromBackground = true)
+        else update(c, precise = false, fromBackground = true, minAgeMs = widgetMinAgeMs(BackgroundRefresh.effectiveMinutes(c)))
 }
+
+/** The shortest age of the last position before a widget refresh takes a new one: the interval of the background refresh, a minute less for the slack of the work. */
+internal fun widgetMinAgeMs(intervalMinutes: Int): Long = if (intervalMinutes <= 0) 30 * 60_000L else maxOf(5, intervalMinutes - 1) * 60_000L
 
 /** Time of the last position of the Current location, following background updates. */
 @Composable internal fun rememberCurrentFixTime(): Long {

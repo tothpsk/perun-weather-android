@@ -419,8 +419,8 @@ class DayHoursWidget:AppWidgetProvider() {
 internal class DayWidgetWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     override suspend fun doWork():Result {
         val c=applicationContext;val force=inputData.getBoolean("force",false)
-        // A widget refresh moves the Current location first: precise after the refresh button, otherwise power-saving.
-        CurrentLocation.update(c,precise=force,fromBackground=true)
+        // A widget refresh moves the Current location first: precise after the refresh button, otherwise power-saving at the interval of the background refresh.
+        CurrentLocation.updateForWidget(c,force)
         if(force) NetCache.forceNetwork=true
         try {
             for(id in DayWidgets.ids(c)) {
