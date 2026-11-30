@@ -4,6 +4,17 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Widgets with a clock: the date follows the language of the app instead of the language of the system, and changes shortly after midnight (within ten minutes) and after a change of the time or the time zone.
+- Compact with clock 4 x 1: the date is always short (Po 30. 11.), so the place has room.
+- Precipitation and storms 5 x 1: the lines of text are placed by the height of the widget, so the top line is no longer cut.
+
+### Changed
+
+- Widgets with a clock: the date is larger; its lower edge stays where it was and the time is a little smaller. At three cells and in 6 days and 6 hours with clock, the weather keeps to the line of the time, so the long date passes under it.
+- Sources of a location (the pencil): Save keeps the list open. A tap outside, Back or Close closes it; with changes that are not saved, it asks first and offers Close without saving.
+
 ## [1.5.0] - 2026-11-28
 
 ### Fixed

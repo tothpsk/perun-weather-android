@@ -29,10 +29,16 @@ class ClockWidget:PerunWidgetProvider()
 class ClockDaysWidget:PerunWidgetProvider()
 class ClockHoursWidget:PerunWidgetProvider()
 
-/** The alarm mark of the clock widgets follows the next alarm without downloading anything. */
+/**
+ * The alarm mark of the clock widgets follows the next alarm, and the date follows midnight and changes of the time,
+ * without downloading anything.
+ */
 class ClockAlarmReceiver:BroadcastReceiver() {
     override fun onReceive(context:Context,intent:Intent) {
-        if(intent.action==AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) ClockRender.updateAlarm(context)
+        when(intent.action) {
+            AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED->ClockRender.updateAlarm(context)
+            ClockRender.ActionDate,Intent.ACTION_TIME_CHANGED,Intent.ACTION_TIMEZONE_CHANGED->ClockRender.updateDate(context)
+        }
     }
 }
 
@@ -57,6 +63,9 @@ internal object ClockRender {
     // The height of the time (TextClock without font padding) and of the date (with it) per sp.
     private const val TimeLine=1.17f
     private const val DateLine=1.33f
+    /** How much larger the date is than in 1.5.0, in sp. */
+    private const val DateGrow=2f
+    internal const val ActionDate="sk.perun.weather.CLOCK_DATE"
 
     fun size(o:Bundle):ClockSize = ClockSize(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it>0 } ?: 250,o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it>0 } ?: 110)
 
@@ -69,12 +78,20 @@ internal object ClockRender {
 
     private fun alarmSet(c:Context):Boolean = c.getSystemService(AlarmManager::class.java)?.nextAlarmClock!=null
 
-    private fun datePattern(style:String,cells:Int):String {
-        // Two cells in one row have room only for the short date.
-        val skeleton=if(style=="short" || cells<=2) "EEEdM" else "EEEEdMMMM"
-        return DateFormat.getBestDateTimePattern(appLocale(),skeleton)
+    /** Two cells, and four cells in one row, have room only for the short date ("Po 30. 11."). */
+    private fun shortDate(w:WidgetConfig,s:ClockSize):Boolean = w.date=="short" || s.cells<=2 || (s.row && s.cells==4)
+    private fun longDate(w:WidgetConfig,s:ClockSize):Boolean = w.date=="long" && !shortDate(w,s)
+    /**
+     * The date of [day] in the language of the app. TextClock formats in the language of the system (the launcher), so the
+     * date is passed to it as a quoted text, and an alarm at midnight writes the next one (scheduleDate).
+     */
+    internal fun dateText(w:WidgetConfig,s:ClockSize,day:LocalDate=LocalDate.now()):String {
+        val short=shortDate(w,s)
+        val pattern=DateFormat.getBestDateTimePattern(appLocale(),if(short) "EEEdM" else "EEEEdMMMM")
+        val text=DateTimeFormatter.ofPattern(pattern,appLocale()).format(day)
+        return if(short) text.replaceFirstChar { it.titlecase(appLocale()) } else text
     }
-    private fun longDate(w:WidgetConfig,s:ClockSize):Boolean = w.date=="long" && s.cells>2
+    private fun quoted(text:String):String = "'"+text.replace("'","''")+"'"
 
     private fun typeface(style:String):Typeface = when(style) {
         "regular"->Typeface.create("sans-serif",Typeface.NORMAL)
@@ -85,11 +102,17 @@ internal object ClockRender {
 
     /** The clock: the size of the time in sp and the height of the whole block in dp. */
     private class ClockFit(val timeSp:Float,val dateSp:Float,val heightDp:Float)
-    /** The largest time up to [spec] sp that leaves the date (and [below] dp) room in [roomDp]; never under [least] sp. */
+    /**
+     * The largest time up to [spec] sp that leaves the date (and [below] dp) room in [roomDp]; never under [least] sp.
+     * The date is [DateGrow] sp larger than it was in 1.5.0 and its lower edge stays where it was: the time gives up the
+     * extra height.
+     */
     private fun fitClock(c:Context,w:WidgetConfig,spec:Float,dateSp:Float,roomDp:Float,below:Float=0f,least:Float=16f):ClockFit {
         val fs=c.resources.configuration.fontScale
         val dateH=if(w.date=="none") 0f else dateSp*fs*DateLine+1f
-        val timeSp=((roomDp-dateH-below)/(TimeLine*fs)).coerceAtMost(spec).coerceAtLeast(least)
+        val formerH=if(w.date=="none") 0f else (dateSp-DateGrow)*fs*DateLine+1f
+        val former=((roomDp-formerH-below)/(TimeLine*fs)).coerceAtMost(spec)
+        val timeSp=(former-(dateH-formerH)/(TimeLine*fs)).coerceAtLeast(least)
         return ClockFit(timeSp,dateSp,timeSp*fs*TimeLine+dateH+below)
     }
 
@@ -102,7 +125,7 @@ internal object ClockRender {
         val time=p.measureText("22:22")+(if(alarm) 16f else 0f)
         val date=if(w.date=="none") 0f else {
             p.typeface=Typeface.DEFAULT;p.textSize=f.dateSp*scale
-            p.measureText(DateTimeFormatter.ofPattern(datePattern(w.date,s.cells),appLocale()).format(LocalDate.now()))
+            p.measureText(dateText(w,s))
         }
         return max(time,date)
     }
@@ -116,7 +139,7 @@ internal object ClockRender {
         v.setViewVisibility(R.id.wg_alarm,if(alarm) View.VISIBLE else View.GONE)
         v.setInt(R.id.wg_alarm,"setColorFilter",pal.fg)
         if(w.date=="none") v.setViewVisibility(R.id.wg_date,View.GONE) else {
-            val pattern=datePattern(w.date,s.cells)
+            val pattern=quoted(dateText(w,s))
             v.setViewVisibility(R.id.wg_date,View.VISIBLE)
             v.setCharSequence(R.id.wg_date,"setFormat12Hour",pattern);v.setCharSequence(R.id.wg_date,"setFormat24Hour",pattern)
             v.setTextViewTextSize(R.id.wg_date,TypedValue.COMPLEX_UNIT_SP,f.dateSp)
@@ -134,6 +157,7 @@ internal object ClockRender {
     fun render(c:Context,kind:Class<*>,id:Int,w:WidgetConfig,l:Location,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,pal:Palette,o:Bundle,series:HourlySeries?):RemoteViews {
         val s=size(o);val dn=c.resources.displayMetrics.density
         val v=RemoteViews(c.packageName,layoutOf(kind,s))
+        scheduleDate(c)
         val alarm=alarmSet(c)
         val art=ClockArt(dn,pal,d,ex,u,l)
         val updated=uiText(R.string.wg_updated,d.time.format(Hm))
@@ -145,7 +169,7 @@ internal object ClockRender {
                 s.row -> {
                     // The time shrinks until the date fits under it in the height of the row.
                     val rowH=s.hDp-8f-4f
-                    val f=fitClock(c,w,when(s.cells) { 2->30f;3->36f;4->40f;else->44f },11f,rowH)
+                    val f=fitClock(c,w,when(s.cells) { 2->30f;3->36f;4->40f;else->44f },13f,rowH)
                     clock(c,v,id,w,s,kind,pal,f,alarm)
                     val refresh=s.cells>=5
                     v.setViewVisibility(R.id.wg_refresh,if(refresh) View.VISIBLE else View.GONE)
@@ -164,7 +188,7 @@ internal object ClockRender {
                     v.setViewVisibility(R.id.wg_sp3,if(even) View.VISIBLE else View.GONE)
                 }
                 s.cells<=2 -> {
-                    val f=fitClock(c,w,40f,12f,s.hDp-18f-20f-34f)
+                    val f=fitClock(c,w,40f,14f,s.hDp-18f-20f-34f)
                     clock(c,v,id,w,s,kind,pal,f,alarm)
                     v.setImageViewBitmap(R.id.wg_weather,art.tall((s.wDp-16f).coerceAtLeast(40f),(s.hDp-18f-20f-f.heightDp-4f).coerceAtLeast(24f),extra))
                     v.setImageViewBitmap(R.id.wg_place,art.place((s.wDp-16f).coerceAtLeast(40f),20f,a,null,centre=true))
@@ -173,10 +197,13 @@ internal object ClockRender {
                     val topH=(s.hDp-20f-26f).coerceAtLeast(30f)
                     // Three cells: the chosen value only without the date, under the clock.
                     val under=s.cells==3 && w.date=="none" && extra!=null
-                    val f=fitClock(c,w,when(s.cells) { 3->36f;4->54f;else->60f },if(s.cells==3) 12f else 13f,topH,if(under) 22f else 0f)
+                    val f=fitClock(c,w,when(s.cells) { 3->36f;4->54f;else->60f },if(s.cells==3) 14f else 15f,topH,if(under) 22f else 0f)
                     clock(c,v,id,w,s,kind,pal,f,alarm)
                     if(under) { v.setViewVisibility(R.id.wg_extra,View.VISIBLE);v.setImageViewBitmap(R.id.wg_extra,art.extraOnly(extra!!,13f)) }
-                    val room=(s.wDp-26f-clockWidthDp(c,w,s,f,alarm)-10f).coerceAtLeast(40f)
+                    // Three cells: the weather keeps to the line of the time, so only the time takes its room; four and five cells
+                    // have the weather column beside the date too.
+                    val clockW=if(s.cells==3) clockWidthDp(c,w.copy(date="none"),s,f,alarm) else clockWidthDp(c,w,s,f,alarm)
+                    val room=(s.wDp-26f-clockW-10f).coerceAtLeast(40f)
                     // The weather stands with its middle at the middle of the time.
                     val timeMid=f.timeSp*c.resources.configuration.fontScale*TimeLine/2
                     v.setImageViewBitmap(R.id.wg_weather,art.box(room,topH,s.cells,if(s.cells==3) null else extra,timeMid))
@@ -196,12 +223,15 @@ internal object ClockRender {
             // without the date the columns get the freed room.
             val withDate=w.copy(date="long")
             val fs=c.resources.configuration.fontScale
-            val sized=fitClock(c,withDate,if(s.cells>=5) 46f else 40f,12f,avail-rowsNatural,least=26f)
+            val sized=fitClock(c,withDate,if(s.cells>=5) 46f else 40f,14f,avail-rowsNatural,least=26f)
             val timeH=sized.timeSp*fs*TimeLine
             val f=ClockFit(sized.timeSp,sized.dateSp,if(w.date=="none") timeH else sized.heightDp)
             clock(c,v,id,w,s,kind,pal,f,alarm)
-            val clockW=clockWidthDp(c,withDate,s,sized,alarm)
-            v.setImageViewBitmap(R.id.wg_weather,art.head((s.wDp-22f-clockW-8f).coerceAtLeast(60f),timeH.coerceAtLeast(30f),a))
+            // The head beside the time only, where it keeps to the line of the time; otherwise beside the long date as well.
+            val headH=timeH.coerceAtLeast(30f)
+            val besideTime=art.head((s.wDp-22f-clockWidthDp(c,w.copy(date="none"),s,sized,alarm)-8f).coerceAtLeast(60f),headH,a)
+            val head=if(besideTime.height<=((timeH+2f)*dn).roundToInt()) besideTime else art.head((s.wDp-22f-clockWidthDp(c,withDate,s,sized,alarm)-8f).coerceAtLeast(60f),headH,a)
+            v.setImageViewBitmap(R.id.wg_weather,head)
             // A little room is kept free, as the real heights of the texts may differ slightly from the estimate.
             val rowsH=(avail-max(f.heightDp,timeH.coerceAtLeast(30f))-4f).coerceAtLeast(30f)
             val cols=if(hours) art.hourColumns(series,bottom) else art.dayColumns(series,bottom)
@@ -211,6 +241,29 @@ internal object ClockRender {
             v.setContentDescription(R.id.wg_weather,l.name+" "+WidgetRender.t(u,d.temperature)+(a?.let { ", "+alertName(it) } ?: ""))
         }
         return v
+    }
+
+    /** An alarm shortly after the next midnight (within 10 minutes, without the exact alarm permission) writes the new date. */
+    fun scheduleDate(c:Context) {
+        val manager=c.getSystemService(AlarmManager::class.java) ?: return
+        val midnight=LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()+2000L
+        val intent=PendingIntent.getBroadcast(c,39000,Intent(c,ClockAlarmReceiver::class.java).setAction(ActionDate),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        runCatching { manager.setWindow(AlarmManager.RTC,midnight,10*60_000L,intent) }
+    }
+
+    /** Writes today's date into every clock widget in the language of the app; a partial update keeps the rest of the widget. */
+    fun updateDate(c:Context) {
+        val manager=AppWidgetManager.getInstance(c)
+        Kinds.forEach { kind -> PerunWidgets.ids(c,kind).forEach { id ->
+            val w=PerunWidgets.read(c,id)
+            if(w.date=="none") return@forEach
+            val s=size(manager.getAppWidgetOptions(id))
+            val pattern=quoted(dateText(w,s))
+            val v=RemoteViews(c.packageName,layoutOf(kind,s))
+            v.setCharSequence(R.id.wg_date,"setFormat12Hour",pattern);v.setCharSequence(R.id.wg_date,"setFormat24Hour",pattern)
+            manager.partiallyUpdateAppWidget(id,v)
+        } }
+        scheduleDate(c)
     }
 
     /** Shows or hides the alarm mark of every clock widget; a partial update keeps the rest of the widget. */

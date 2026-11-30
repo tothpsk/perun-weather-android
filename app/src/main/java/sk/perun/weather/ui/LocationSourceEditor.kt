@@ -31,7 +31,8 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
 /**
  * Per-location sources, structured like Settings: a hub with one row per section, each opening a plain list.
  * Tapping a model selects it at once (as Breezy Weather does); availability is verified in the background and an
- * unavailable model is reverted with a one-line note.
+ * unavailable model is reverted with a one-line note. Save keeps the editor open; closing it (a tap outside, Back or
+ * Close) with changes that are not saved asks first, with Close without saving.
  */
 @Composable internal fun LocationSourceEditor(location:Location,controller:ModelAvailabilityController,onDismiss:()->Unit) {
     val context=LocalContext.current
@@ -43,6 +44,10 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
     var alerts by remember(key,saved) {mutableStateOf(saved.alertSource)}
     var nowcast by remember(key,saved) {mutableStateOf(saved.nowcastSource)}
     var section by remember(key) {mutableStateOf<SourceSection?>(null)}
+    // What was saved last in this editor, to tell whether the choices differ from it.
+    var baseline by remember(key) {mutableStateOf(saved)}
+    var savedNote by remember(key) {mutableStateOf(false)}
+    var askClose by remember(key) {mutableStateOf(false)}
     var note by remember(key) {mutableStateOf<String?>(null)}
     val weatherStatus=controller.statusOf(weather)
     val ensembleStatus=controller.statusOf(ensemble)
@@ -59,6 +64,15 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
         }
     }
     val valid=weatherStatus==ModelStatus.Available && ensembleStatus==ModelStatus.Available
+    val choices=LocationSourcePreferences(weather,ensemble,alerts,nowcast)
+    val dirty=choices!=baseline
+    LaunchedEffect(choices) { if(dirty) savedNote=false }
+    fun save() { store.save(location,choices);baseline=choices;savedNote=true }
+    val close={ if(dirty) askClose=true else onDismiss() }
+    if(askClose) AlertDialog(onDismissRequest={askClose=false},containerColor=EditorPanel,titleContentColor=EditorText,textContentColor=EditorText,
+        title={Text(uiText(R.string.src_unsaved_title))},text={Text(uiText(R.string.src_unsaved_text),color=EditorMuted)},
+        confirmButton={TextButton(enabled=valid,onClick={save();askClose=false;onDismiss()}) {Text(uiText(R.string.src_save_close),color=if(valid) EditorAccent else EditorMuted)}},
+        dismissButton={TextButton(onClick={askClose=false;onDismiss()}) {Text(uiText(R.string.src_close_unsaved),color=EditorMuted)}})
     fun weatherLabel()=LocationModelCatalogue.weather.firstOrNull {it.id==weather}?.label ?: weather
     fun ensembleLabel()=LocationModelCatalogue.ensemble.firstOrNull {it.id==ensemble}?.label ?: ensemble
     fun alertsLabel():String {val ids=alertSourceSet(alerts);return if(ids.isEmpty()) uiText(R.string.alert_sources_off) else AlertSourceIds.filter {it in ids}.joinToString(", ") {alertSourceShort(it)}}
@@ -70,7 +84,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
         SourceSection.Nowcast->uiText(R.string.ui_nowcast_zrazok_753057c8)
         SourceSection.Alerts->uiText(R.string.ui_vystrahy_d88f15ec)
     }
-    AlertDialog(onDismissRequest=onDismiss,containerColor=EditorPanel,titleContentColor=EditorText,textContentColor=EditorText,title={
+    AlertDialog(onDismissRequest=close,containerColor=EditorPanel,titleContentColor=EditorText,textContentColor=EditorText,title={
         Row(verticalAlignment=Alignment.CenterVertically) {
             if(section!=null) IconButton(onClick={section=null}) {Icon(PerunIcons.Back,uiText(R.string.ui_spat_000d5419),tint=EditorAccent)}
             Text(title,Modifier.weight(1f),maxLines=2);if(section==SourceSection.Alerts) SettingsInfo(uiText(R.string.alert_sources_note))
@@ -88,6 +102,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                     HorizontalDivider(color=EditorEdge.copy(alpha=.6f))
                     SourceHubRow(uiText(R.string.ui_vystrahy_d88f15ec),alertsLabel(),false) {section=SourceSection.Alerts}
                     note?.let {Text(it,Modifier.padding(top=10.dp),fontSize=12.sp,color=Color(0xFFFFB74D))}
+                    if(savedNote) Text(uiText(R.string.src_saved),Modifier.padding(top=10.dp),fontSize=12.sp,color=EditorAccent)
                 }
                 SourceSection.Weather->LocationModelCatalogue.weather.forEach {m->
                     SourceChoiceRow(m.label,weather==m.id,weather==m.id && weatherStatus==ModelStatus.Checking) {note=null;weather=m.id;controller.check(m.id,false)}
@@ -102,8 +117,8 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                 }
             }
         }
-    },confirmButton={TextButton(enabled=valid,onClick={store.save(location,LocationSourcePreferences(weather,ensemble,alerts,nowcast));onDismiss()}) {Text(uiText(R.string.ui_ulozit_bf7cd927),color=if(valid) EditorAccent else EditorMuted)}},
-    dismissButton={TextButton(onClick=onDismiss) {Text(uiText(R.string.ui_zrusit_520e257a),color=EditorMuted)}})
+    },confirmButton={TextButton(enabled=valid && dirty,onClick={save()}) {Text(uiText(R.string.ui_ulozit_bf7cd927),color=if(valid && dirty) EditorAccent else EditorMuted)}},
+    dismissButton={TextButton(onClick=close) {Text(uiText(R.string.ui_zavriet_7c32fd0b),color=EditorMuted)}})
 }
 @Composable private fun SourceHubRow(title:String,value:String,busy:Boolean,onOpen:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=60.dp).clickable(role=Role.Button,onClick=onOpen).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
