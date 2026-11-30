@@ -55,4 +55,12 @@ class CurrentLocationTest {
         assertEquals("Bratislava \u2316", notifyPlace(gps))
         assertEquals("Bratislava", notifyPlace(b))
     }
+
+    @Test fun widgetsTakeThePositionAtTheIntervalOfTheBackgroundRefresh() {
+        assertEquals(29 * 60_000L, widgetMinAgeMs(30))
+        assertEquals(59 * 60_000L, widgetMinAgeMs(60))
+        assertEquals(14 * 60_000L, widgetMinAgeMs(15))
+        assertEquals(30 * 60_000L, widgetMinAgeMs(0))
+        assertEquals(15 * 60_000L, CurrentLocation.LastKnownMaxAgeMs)
+    }
 }

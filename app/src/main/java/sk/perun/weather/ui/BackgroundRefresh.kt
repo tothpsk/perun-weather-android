@@ -54,11 +54,18 @@ internal object BackgroundRefresh {
     /** Key of the position itself, for caches that must not outlive a move of the Current location. */
     fun positionKey(l:Location):String = String.format(Locale.US,"%.4f,%.4f",l.latitude,l.longitude)
     fun locationKey(l:Location):String = if(l.current) CurrentLocation.Key else String.format(Locale.US,"%.4f,%.4f",l.latitude,l.longitude)
+    /**
+     * The interval of the background refresh in minutes, 0 when it does not run. Notifications (current conditions, alerts,
+     * rules) and widgets can only work through background refreshes: with "Never" they fall back to 30 minutes.
+     */
+    fun effectiveMinutes(context:Context):Int {
+        val s=read(prefs(context))
+        return if(s.intervalMinutes>0) s.intervalMinutes else if(Notifier.needsBackground(context) || PerunWidgets.any(context)) 30 else 0
+    }
     /** Re-creates the periodic work from the stored settings; "never" cancels it. */
     fun schedule(context:Context) {
         val s=read(prefs(context));val wm=WorkManager.getInstance(context.applicationContext)
-        // Notifications (current conditions, alerts, rules) can only work through background refreshes: with "Never" they fall back to 30 minutes.
-        val minutes=if(s.intervalMinutes>0) s.intervalMinutes else if(Notifier.needsBackground(context) || PerunWidgets.any(context)) 30 else 0
+        val minutes=effectiveMinutes(context)
         if(minutes<=0) { wm.cancelUniqueWork(PeriodicWork);return }
         val constraints=Constraints.Builder().setRequiredNetworkType(if(s.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
         val request=PeriodicWorkRequestBuilder<RefreshWorker>(minutes.toLong(),TimeUnit.MINUTES).setConstraints(constraints).build()
