@@ -231,6 +231,12 @@ internal object WidgetRender {
         "feels"->t(u,d.apparent)
         else->"-"
     }
+    /** The row of chosen values (wg_cells) of the 6 days and 6 hours with clock, filled as in the Next 6 hours widget. */
+    internal fun cells(v:RemoteViews,w:WidgetConfig,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,pal:Palette,wide:Boolean) {
+        v.setViewVisibility(R.id.wg_c3,if(wide) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.wg_c3s,if(wide) View.VISIBLE else View.GONE)
+        w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="rain" && snowing(d)) "snow" else key,pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));v.setTextColor(CellValue[i],pal.fg);widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
+    }
     /** The warning of the shown period (widgetAlert) as a symbol in the colour of its level; local model estimates are left to the app. */
     private fun alert(v:RemoteViews,d:OverviewData,hours:Long) {
         val now=Instant.now()
@@ -512,7 +518,7 @@ private fun meteoLabel(key:String):String = when(key) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         label(R.string.wg_location,true)
         PerunChips(names,keys.indexOf(loc).coerceAtLeast(0),{ loc=keys[it] },marked=keys.indexOf(CurrentLocation.Key))
-        if(kind.endsWith("NowWidget") || kind.endsWith("SixDayWidget")) {
+        if(kind.endsWith("NowWidget") || kind.endsWith("SixDayWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {
             for(i in 0..3) {
                 HorizontalDivider(color=Color(0x804B586C))
                 // The fourth value is shown only on a wide widget; the note is behind the (i) button.
@@ -527,10 +533,9 @@ private fun meteoLabel(key:String):String = when(key) {
                 })
             }
         }
-        if(kind.endsWith("CompactWidget") || kind.endsWith(".ClockWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {
+        if(kind.endsWith("CompactWidget") || kind.endsWith(".ClockWidget")) {
             val extras=listOf("none")+options
-            // The 6 days and 6 hours with clock show the chosen value as a row under the columns, from three rows of height.
-            if(kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) label(R.string.wg_bottom_row) else label(R.string.wg_extra)
+            label(R.string.wg_extra)
             PerunChips(listOf(uiText(R.string.wg_none))+labels,extras.indexOf(extra).coerceAtLeast(0),{ extra=extras[it] })
         }
         if(kind.endsWith("ClockWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {
