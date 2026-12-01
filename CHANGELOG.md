@@ -4,6 +4,11 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Current location: while the app is on the screen, the position follows the movement instead of a check every minute: a new position after every 300 m, at most once a minute. Android rests the GPS while the phone stands still, so on foot a position comes about every four minutes and by train or car every minute. In the background the refresh rules stay as they were.
+- 6 days and Next 6 hours: they can be made two rows high. The row of chosen values is then left out and, where the columns need the room, the time of the update too; the columns keep their size and their place above the bottom.
+
 ## [1.5.1] - 2026-11-30
 
 ### Fixed

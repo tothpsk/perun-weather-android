@@ -45,17 +45,13 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
         Box(Modifier.fillMaxSize().background(background),contentAlignment=Alignment.Center) {Button(onClick={sheet=true}) {Icon(PerunIcons.Plus,null);Text(uiText(R.string.ui_pridat_lokalitu_70dce8af))}}
         return
     }
-    // While the app is on the screen, the Current location follows the precise position: at once when it opens, then every minute.
+    // While the app is on the screen, the Current location follows the precise position: at once when it opens, then after
+    // every 300 m of movement, at most once a minute (CurrentLocation.follow). In the background the refresh rules apply.
     val owner=LocalLifecycleOwner.current
     val hasCurrent=locations.hasCurrent
     LaunchedEffect(owner,hasCurrent) {
         if(!hasCurrent) return@LaunchedEffect
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while(true) {
-                CurrentLocation.update(context,precise=true,fromBackground=false,minAgeMs=50_000L)
-                delay(60_000L)
-            }
-        }
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { CurrentLocation.follow(context) }
     }
     val fixTime=rememberCurrentFixTime()
     // The warning of a notification, opened in the detail of the Alerts screen once it has loaded.
