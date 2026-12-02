@@ -231,6 +231,12 @@ internal object WidgetRender {
         "feels"->t(u,d.apparent)
         else->"-"
     }
+    /** The row of chosen values (wg_cells) of the 6 days and 6 hours with clock, filled as in the Next 6 hours widget. */
+    internal fun cells(v:RemoteViews,w:WidgetConfig,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,pal:Palette,wide:Boolean) {
+        v.setViewVisibility(R.id.wg_c3,if(wide) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.wg_c3s,if(wide) View.VISIBLE else View.GONE)
+        w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="rain" && snowing(d)) "snow" else key,pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));v.setTextColor(CellValue[i],pal.fg);widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
+    }
     /** The warning of the shown period (widgetAlert) as a symbol in the colour of its level; local model estimates are left to the app. */
     private fun alert(v:RemoteViews,d:OverviewData,hours:Long) {
         val now=Instant.now()
@@ -401,6 +407,7 @@ internal object WidgetRender {
         v.setViewVisibility(R.id.wg_c3,if(wide) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.wg_c3s,if(wide) View.VISIBLE else View.GONE)
         w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="rain" && snowing(d)) "snow" else key,pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
+        compactRows(c,v,o,ColumnsNeedHours)
         d.hours.take(6).forEachIndexed { i,h ->
             v.setTextViewText(HourTime[i],h.time.format(Hm))
             v.setImageViewBitmap(HourIcon[i],widgetSymbolBitmap(h.code,dayAt(d,h.time),64))
@@ -413,6 +420,25 @@ internal object WidgetRender {
         alert(v,d,6)
         return v
     }
+    /**
+     * Next 6 hours and 6 days at a low height: the row of chosen values goes first, then the time of the update, so that the
+     * columns keep their size and their place above the bottom. [full] is the height in dp that all rows need.
+     */
+    internal fun compactRows(c:Context,v:RemoteViews,o:Bundle,full:Int) {
+        val hDp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it>0 } ?: full
+        val cells=hDp>=full
+        val foot=hDp>=full-CellsRowDp
+        v.setViewVisibility(R.id.wg_cells,if(cells) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.wg_cells_sp,if(cells) View.VISIBLE else View.GONE)
+        v.setViewVisibility(R.id.wg_foot,if(foot) View.VISIBLE else View.GONE)
+        // Without the time of the update the padding above and below is smaller, 8 dp instead of 14.
+        val dn=c.resources.displayMetrics.density;val side=(14*dn).roundToInt();val edge=((if(foot) 14 else 8)*dn).roundToInt()
+        v.setViewPadding(R.id.wg_root,side,edge,side,edge)
+    }
+    /** The padding, the head, the row of chosen values, the columns, the time of the update and the least gaps, in dp. */
+    private const val CellsRowDp=22
+    internal const val ColumnsNeedHours=28+44+CellsRowDp+62+19+8
+    internal const val ColumnsNeedDays=28+44+CellsRowDp+78+19+8
     /** The chart itself is drawn in MeteogramChart.kt, at the real size of the widget down to two cells. */
     private fun meteo(c:Context,w:WidgetConfig,l:Location,d:OverviewData,u:WeatherUnits,o:Bundle,pal:Palette,more:Map<String,Map<LocalDateTime,Double>>):RemoteViews {
         val v=RemoteViews(c.packageName,R.layout.wg_meteo)
@@ -492,7 +518,7 @@ private fun meteoLabel(key:String):String = when(key) {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         label(R.string.wg_location,true)
         PerunChips(names,keys.indexOf(loc).coerceAtLeast(0),{ loc=keys[it] },marked=keys.indexOf(CurrentLocation.Key))
-        if(kind.endsWith("NowWidget") || kind.endsWith("SixDayWidget")) {
+        if(kind.endsWith("NowWidget") || kind.endsWith("SixDayWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {
             for(i in 0..3) {
                 HorizontalDivider(color=Color(0x804B586C))
                 // The fourth value is shown only on a wide widget; the note is behind the (i) button.
@@ -507,10 +533,9 @@ private fun meteoLabel(key:String):String = when(key) {
                 })
             }
         }
-        if(kind.endsWith("CompactWidget") || kind.endsWith(".ClockWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {
+        if(kind.endsWith("CompactWidget") || kind.endsWith(".ClockWidget")) {
             val extras=listOf("none")+options
-            // The 6 days and 6 hours with clock show the chosen value as a row under the columns, from three rows of height.
-            if(kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) label(R.string.wg_bottom_row) else label(R.string.wg_extra)
+            label(R.string.wg_extra)
             PerunChips(listOf(uiText(R.string.wg_none))+labels,extras.indexOf(extra).coerceAtLeast(0),{ extra=extras[it] })
         }
         if(kind.endsWith("ClockWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {

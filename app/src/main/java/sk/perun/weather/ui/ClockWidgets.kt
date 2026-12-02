@@ -47,7 +47,7 @@ internal data class ClockSize(val wDp:Int,val hDp:Int) {
     val row:Boolean get()=hDp<100
     /** Cells of width, as in the Compact widget, with a fifth from about five cells (PerunWidgets.WideDp). */
     val cells:Int get()=when { wDp<180->2;wDp<250->3;wDp<PerunWidgets.WideDp->4;else->5 }
-    /** Three rows of height or more: room for the bottom row of the 6 days and 6 hours with clock. */
+    /** Three rows of height or more: room for the row of chosen values of the 6 days and 6 hours with clock. */
     val tall:Boolean get()=hDp>=200
 }
 
@@ -65,6 +65,10 @@ internal object ClockRender {
     private const val DateLine=1.33f
     /** How much larger the date is than in 1.5.0, in sp. */
     private const val DateGrow=2f
+    /** The height of the row of chosen values (wg_cells), in dp. */
+    private const val CellsRow=20f
+    /** The least gap above and below the row of chosen values, in dp. */
+    private const val CellsGap=4f
     internal const val ActionDate="sk.perun.weather.CLOCK_DATE"
 
     fun size(o:Bundle):ClockSize = ClockSize(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it>0 } ?: 250,o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it>0 } ?: 110)
@@ -215,10 +219,19 @@ internal object ClockRender {
             val hours=kind==ClockHoursWidget::class.java
             val now=Instant.now()
             val a=if(hours) widgetAlert(d.alerts,now,now.plusSeconds(6*3600)) else widgetDays(now,d.zone,6).let { (from,to)->widgetAlert(d.alerts,from,to) }
-            val bottom=if(s.tall) extra else null
-            val avail=s.hDp-12f-22f-2f
+            // From three rows the row of chosen values stands between the clock and the columns, as in the 6 days widget.
+            val cellsOn=s.tall
+            // Two rows of height leave out the time of the update and the refresh button, so that the columns keep their size.
+            val foot=s.tall
+            val padBottom=if(foot) 2f else 8f
+            val avail=s.hDp-10f-padBottom-(if(foot) 22f else 0f)
+            v.setViewVisibility(R.id.wg_foot_row,if(foot) View.VISIBLE else View.GONE)
+            v.setViewPadding(R.id.wg_root,(14*dn).roundToInt(),(10*dn).roundToInt(),(8*dn).roundToInt(),(padBottom*dn).roundToInt())
             // The columns keep the heights of the 6 days widget; the clock takes what is left, the columns shrink only below the smallest clock.
-            val rowsNatural=ClockArt.columnsHeight(bottom!=null)
+            // 6 hours has one temperature a column.
+            // From three rows the clock leaves room for the row of chosen values and two small gaps around it.
+            val colsH=ClockArt.columnsHeight(false,second=!hours)
+            val rowsNatural=colsH+(if(cellsOn) CellsRow+2*CellsGap else 0f)
             // The time is sized as with the long date, so that it, the place and the weather keep their size and place across the date styles;
             // without the date the columns get the freed room.
             val withDate=w.copy(date="long")
@@ -234,12 +247,27 @@ internal object ClockRender {
             val besideTime=art.head((s.wDp-22f-clockWidthDp(c,w.copy(date="none"),s,sized,alarm)-8f).coerceAtLeast(60f),headH,a,words)
             val head=if(besideTime.height<=((timeH+2f)*dn).roundToInt()) besideTime else art.head((s.wDp-22f-clockWidthDp(c,withDate,s,sized,alarm)-8f).coerceAtLeast(60f),headH,a,words)
             v.setImageViewBitmap(R.id.wg_weather,head)
+            // The columns always stand where they stand with the date: without it the room of the date stays above them.
+            val headDp=head.height/dn
+            val reserved=max(sized.heightDp,headDp);val actual=max(f.heightDp,headDp)
             // A little room is kept free, as the real heights of the texts may differ slightly from the estimate.
-            val rowsH=(avail-max(f.heightDp,timeH.coerceAtLeast(30f))-4f).coerceAtLeast(30f)
-            val cols=if(hours) art.hourColumns(series,bottom) else art.dayColumns(series,bottom)
-            v.setImageViewBitmap(R.id.wg_rows,art.columns((s.wDp-28f).coerceAtLeast(120f)+ClockArt.ColumnsGutter,rowsH,cols,bottom))
+            val rowsH=(avail-reserved-4f).coerceAtLeast(30f)
+            // The free room is shared evenly above and below the row of chosen values (wg_gap0, wg_gap1), as in the 6 days widget;
+            // the columns then take their own height at the bottom.
+            val shift=2f+reserved-actual
+            val cells=cellsOn && avail-reserved-CellsRow-colsH>=2*CellsGap-0.5f
+            for(id in intArrayOf(R.id.wg_cells,R.id.wg_gap0,R.id.wg_gap1)) v.setViewVisibility(id,if(cells) View.VISIBLE else View.GONE)
+            // Without the row of chosen values the columns stand under the clock and the rest of the room stays above the footer.
+            v.setViewVisibility(R.id.wg_gap2,if(cells) View.GONE else View.VISIBLE)
+            if(cells) {
+                WidgetRender.cells(v,w,d,ex,u,pal,s.wDp>=PerunWidgets.WideDp)
+                v.setViewLayoutMargin(R.id.wg_gap0,RemoteViews.MARGIN_TOP,shift,TypedValue.COMPLEX_UNIT_DIP)
+                v.setViewLayoutMargin(R.id.wg_rows,RemoteViews.MARGIN_TOP,0f,TypedValue.COMPLEX_UNIT_DIP)
+            } else v.setViewLayoutMargin(R.id.wg_rows,RemoteViews.MARGIN_TOP,shift,TypedValue.COMPLEX_UNIT_DIP)
+            val cols=if(hours) art.hourColumns(series,null) else art.dayColumns(series,null)
+            v.setImageViewBitmap(R.id.wg_rows,art.columns((s.wDp-28f).coerceAtLeast(120f)+ClockArt.ColumnsGutter,if(cells) colsH else rowsH,cols,null))
             v.setTextViewText(R.id.wg_foot,updated);v.setTextColor(R.id.wg_foot,pal.muted)
-            v.setViewVisibility(R.id.wg_refresh,View.VISIBLE)
+            v.setViewVisibility(R.id.wg_refresh,if(foot) View.VISIBLE else View.GONE)
             v.setContentDescription(R.id.wg_weather,l.name+" "+WidgetRender.t(u,d.temperature)+(a?.let { ", "+alertName(it) } ?: ""))
         }
         return v
@@ -316,7 +344,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
         const val Label=15f;const val Icon=26f;const val IconGap=2f;const val Main=17f;const val Second=16f;const val Bottom=16f
         /** The room left of the columns, in the left padding of the widget (layout_marginStart of wg_rows). */
         const val ColumnsGutter=12f
-        fun columnsHeight(bottom:Boolean):Float = Label+Icon+2*IconGap+Main+Second+(if(bottom) Bottom else 0f)
+        fun columnsHeight(bottom:Boolean,second:Boolean=true):Float = Label+Icon+2*IconGap+Main+(if(second) Second else 0f)+(if(bottom) Bottom else 0f)
     }
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val temp=WidgetRender.t(u,d.temperature)
@@ -534,7 +562,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
         }
     }
 
-    /** Six hours from the next one: the time, the weather, the temperature and the apparent temperature; the bottom row is a value of the hour. */
+    /** Six hours from the next one: the time, the weather and the temperature; the bottom row is a value of the hour. */
     fun hourColumns(series:HourlySeries?,bottom:String?):List<ClockColumn> {
         val now=Instant.now().epochSecond
         if(series!=null) {
@@ -543,7 +571,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
                 val time=Instant.ofEpochSecond(series.times[i]).atZone(series.zone)
                 val code=series.of("weather_code")[i]
                 ClockColumn(time.format(DateTimeFormatter.ofPattern("HH:mm")),if(code.isFinite()) code.toInt() else -1,series.of("is_day")[i]!=0.0,
-                    WidgetRender.t(u,series.of("temperature_2m")[i]),WidgetRender.t(u,series.of("apparent_temperature")[i]),
+                    WidgetRender.t(u,series.of("temperature_2m")[i]),"",
                     bottom?.let { clockBottomValue(it,series.of(ClockBottomKeys.getValue(it))[i],u) } ?: "")
             }
         }
@@ -551,24 +579,20 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
     }
 
     /**
-     * Six columns with the heights of the 6 days widget. A lower picture shrinks them evenly instead of cutting them; a higher one
-     * (without the date or the bottom row) widens the gaps between the rows a little. The bottom row is smaller and quieter than the
-     * temperatures and has one icon of its value, on the left of the whole row; the columns then leave room for it.
+     * Six columns with the heights of the 6 days widget, from the top of the picture, so that they keep their place: the date and the
+     * height of the widget do not move or squeeze them. The bottom row is smaller and quieter than the temperatures and has one icon
+     * of its value, on the left of the whole row.
      */
     fun columns(wDp:Float,hDp:Float,cols:List<ClockColumn>,bottomKey:String?):Bitmap {
-        val (b,cv)=canvas(wDp,hDp);val w=wDp*dn;val h=hDp*dn
+        val (b,cv)=canvas(wDp,hDp);val w=wDp*dn
         val bottom=bottomKey!=null
-        val natural=columnsHeight(bottom)
+        val second=cols.any { it.second.isNotEmpty() }
+        val natural=columnsHeight(bottom,second)
+        // The columns stand from the top at their own size, the same with and without the date and at every height; they
+        // shrink only where even the smallest clock leaves too little room.
         val k=min(1f,hDp/natural)
-        // The rows stand as without the bottom row where it still fits under them, so that the columns do not move when it is added.
-        val plain=columnsHeight(false)
-        val plainGap=if(hDp>plain) min(6f,(hDp-plain)/5) else 0f
-        val plainTop=(hDp-plain-plainGap*3)/2
-        val keep=bottom && hDp>=plain && plainTop+plain+plainGap*4+Bottom<=hDp
-        val gaps=if(bottom) 4 else 3
-        val gap=if(keep) plainGap else if(hDp>natural) min(6f,(hDp-natural)/(gaps+2)) else 0f
-        val used=natural*k+gap*gaps
-        val top=if(keep) plainTop*dn else (h-used*dn)/2
+        val gap=0f
+        val top=0f
         // The picture reaches into the left padding by ColumnsGutter (wg_rows), where the icon of the bottom row stands,
         // so that the columns keep their place with and without the bottom row.
         val gutter=ColumnsGutter*dn
@@ -580,8 +604,10 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
             text(cv,fit(col.label,11f*k,false,cw),cx,y+Label*k*dn/2,11f*k,pal.muted,false,Paint.Align.CENTER);y+=(Label*k+gap)*dn
             y+=IconGap*k*dn;weather(cv,col.code,col.day,cx-Icon*k*dn/2,y,Icon*k*dn);y+=((Icon+IconGap)*k+gap)*dn
             text(cv,col.main,cx,y+Main*k*dn/2,13f*k,pal.fg,true,Paint.Align.CENTER);y+=(Main*k+gap)*dn
-            if(col.second.isNotEmpty()) text(cv,col.second,cx,y+Second*k*dn/2,12f*k,pal.muted,false,Paint.Align.CENTER)
-            y+=(Second*k+gap)*dn
+            if(second) {
+                if(col.second.isNotEmpty()) text(cv,col.second,cx,y+Second*k*dn/2,12f*k,pal.muted,false,Paint.Align.CENTER)
+                y+=(Second*k+gap)*dn
+            }
             val left=if(bottomKey!=null && col.bottom.isNotEmpty()) bottomValue(cv,col.bottom,cx,y+Bottom*k*dn/2,cw-2f*dn,10f*k) else cx
             // The one icon of the row stands one space of its text before the first value.
             if(bottomKey!=null && i==0) pic(cv,widgetParamIcon(bottomKey,pal.muted,iconSize.roundToInt().coerceAtLeast(1),Double.NaN,11f*k),(left-width(" ",10f*k,false)-iconSize).coerceAtLeast(0f),y+Bottom*k*dn/2-iconSize/2,iconSize)

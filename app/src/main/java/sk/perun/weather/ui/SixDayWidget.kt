@@ -151,6 +151,7 @@ internal object SixDayWidgets {
             v.setTextViewText(CellValue[i],param(key,d,ex,u))
             widgetWindArrowView(v,CellArrow[i],key,d.direction,fg)
         }
+        WidgetRender.compactRows(c,v,manager.getAppWidgetOptions(id),WidgetRender.ColumnsNeedDays)
         for(i in 0 until 6) {
             val day=days.getOrNull(i)
             v.setViewVisibility(DayIcon[i],if(day==null) View.INVISIBLE else View.VISIBLE)

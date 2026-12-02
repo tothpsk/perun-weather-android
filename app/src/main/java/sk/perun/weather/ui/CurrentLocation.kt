@@ -87,6 +87,8 @@ internal object CurrentLocation {
     private const val BalancedWaitMs = 10_000L
     /** The last known position of the system stands in for a new one only when it is at most this old. */
     internal const val LastKnownMaxAgeMs = 15 * 60_000L
+    /** While the app is open, a new position after this movement (as the card moves after [MoveKm]). */
+    internal const val FollowMetres = 300f
 
     /**
      * The position of the device: up to 15 s (GPS) or 10 s (network) for a new one, otherwise the last known one of the
@@ -140,35 +142,76 @@ internal object CurrentLocation {
             if (if (fromBackground) !background(c) else !foreground(c)) return@withLock false
             if (System.currentTimeMillis() - fixTime(c) < minAgeMs) return@withLock false
             val fix = fix(c, precise) ?: return@withLock false
-            // A position older than the one of the card (a last known one) would move the card back along the way.
-            if (fix.time <= fixTime(c)) return@withLock false
-            val p = prefs(c)
-            p.edit().putLong("fixTime", maxOf(fix.time, fixTime(c))).apply()
-            val lat = roundPosition(fix.latitude); val lon = roundPosition(fix.longitude)
-            val namedLat = if (p.contains("namedLat")) p.getFloat("namedLat", 0f).toDouble() else null
-            val namedLon = if (p.contains("namedLon")) p.getFloat("namedLon", 0f).toDouble() else null
-            val step = currentMove(card, namedLat, namedLon, lat, lon)
-            var next = card
-            if (step.move) next = next.copy(latitude = lat, longitude = lon, elevation = null)
-            if (step.rename) {
-                val place = withContext(Dispatchers.IO) { try { reversePlace(lat, lon) } catch (e: Exception) { null } }
-                if (place != null) {
-                    next = next.copy(name = place.name, country = place.country, countryCode = place.countryCode, region = place.region,
-                        admin = place.admin, admin3 = place.admin3, latitude = lat, longitude = lon, elevation = null, timezone = "auto")
-                    p.edit().putFloat("namedLat", lat.toFloat()).putFloat("namedLon", lon.toFloat()).apply()
-                }
-            }
-            if (next == card) return@withLock false
-            // The list is read again, so that a change made meanwhile in the app is kept.
-            val latest = store.load()
-            val at = latest.indexOfFirst { it.current }
-            if (at < 0) return@withLock false
-            store.save(latest.toMutableList().also { it[at] = next }, store.loadSelected())
-            true
+            apply(c, store, card, fix)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /** Moves the saved card to [fix]; true when the saved card changed. Called under [lock]. */
+    private suspend fun apply(c: Context, store: LocationStore, card: Location, fix: DeviceFix): Boolean {
+        // A position older than the one of the card (a last known one) would move the card back along the way.
+        if (fix.time <= fixTime(c)) return false
+        val p = prefs(c)
+        p.edit().putLong("fixTime", maxOf(fix.time, fixTime(c))).apply()
+        val lat = roundPosition(fix.latitude); val lon = roundPosition(fix.longitude)
+        val namedLat = if (p.contains("namedLat")) p.getFloat("namedLat", 0f).toDouble() else null
+        val namedLon = if (p.contains("namedLon")) p.getFloat("namedLon", 0f).toDouble() else null
+        val step = currentMove(card, namedLat, namedLon, lat, lon)
+        var next = card
+        if (step.move) next = next.copy(latitude = lat, longitude = lon, elevation = null)
+        if (step.rename) {
+            val place = withContext(Dispatchers.IO) { try { reversePlace(lat, lon) } catch (e: Exception) { null } }
+            if (place != null) {
+                next = next.copy(name = place.name, country = place.country, countryCode = place.countryCode, region = place.region,
+                    admin = place.admin, admin3 = place.admin3, latitude = lat, longitude = lon, elevation = null, timezone = "auto")
+                p.edit().putFloat("namedLat", lat.toFloat()).putFloat("namedLon", lon.toFloat()).apply()
+            }
+        }
+        if (next == card) return false
+        // The list is read again, so that a change made meanwhile in the app is kept.
+        val latest = store.load()
+        val at = latest.indexOfFirst { it.current }
+        if (at < 0) return false
+        store.save(latest.toMutableList().also { it[at] = next }, store.loadSelected())
+        return true
+    }
+
+    /**
+     * While the app is on the screen: the precise position at once, then the system reports a new one after every
+     * [FollowMetres] of movement, at most once a minute. Android tells from the motion sensors whether the device moves,
+     * so the GPS rests while it stands still: on foot a new position comes about every four minutes, by train or car every
+     * minute. Runs until the calling coroutine is cancelled.
+     */
+    @SuppressLint("MissingPermission")
+    suspend fun follow(c: Context) {
+        update(c, precise = true, fromBackground = false, minAgeMs = 50_000L)
+        if (!foreground(c)) return
+        val manager = c.getSystemService(LocationManager::class.java) ?: return
+        val quality = if (precise(c)) LocationRequest.QUALITY_HIGH_ACCURACY else LocationRequest.QUALITY_BALANCED_POWER_ACCURACY
+        val request = LocationRequest.Builder(60_000L).setQuality(quality).setMinUpdateIntervalMillis(60_000L).setMinUpdateDistanceMeters(FollowMetres).build()
+        val fixes = kotlinx.coroutines.channels.Channel<android.location.Location>(kotlinx.coroutines.channels.Channel.CONFLATED)
+        val listener = android.location.LocationListener { fixes.trySend(it) }
+        try {
+            manager.requestLocationUpdates(LocationManager.FUSED_PROVIDER, request, c.mainExecutor, listener)
+        } catch (e: Exception) {
+            return
+        }
+        try {
+            for (l in fixes) lock.withLock {
+                try {
+                    val store = LocationStore(c)
+                    val card = store.load().firstOrNull { it.current }
+                    if (card != null) apply(c, store, card, DeviceFix(l.latitude, l.longitude, l.time))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                }
+            }
+        } finally {
+            manager.removeUpdates(listener)
         }
     }
 
