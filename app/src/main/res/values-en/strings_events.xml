@@ -9,8 +9,8 @@
     <string name="events_empty">No earthquakes recorded within %1$s km in the selected period.</string>
     <string name="events_failed">Events could not be loaded. That does not mean there were none.</string>
     <string name="events_note">Recorded earthquakes, not a forecast or an early warning.</string>
-    <string name="events_summary">Within %1$s km · M ≥ %2$s · %3$s</string>
-    <string name="events_radius">Radius</string>
+    <string name="events_summary">Within %1$s km · M ≥ %2$s · %3$s · lightning %4$s</string>
+    <string name="events_area">Area</string>
     <string name="events_min_magnitude">Minimum magnitude</string>
     <string name="events_period">Period</string>
     <string name="events_period_1">1 day</string>
@@ -19,7 +19,7 @@
     <string name="events_note_title">Earthquakes</string>
     <string name="events_info">About the data</string>
     <string name="events_close">Close</string>
-    <string name="events_map_description">Earthquake map, radius %1$s km</string>
+    <string name="events_map_description">Map of nearby events, radius %1$s km</string>
     <string name="events_map_home">Back to the location and radius</string>
     <string name="events_map_world">Whole world</string>
     <string name="events_class_minor">Micro to minor earthquake – usually not felt</string>
@@ -44,4 +44,28 @@
     <string name="events_detail_position">Position</string>
     <string name="events_detail_distance">Distance</string>
     <string name="events_detail_region">Region</string>
+    <string name="events_type_quakes">Earthquakes</string>
+    <string name="events_type_lightning">Lightning</string>
+    <string name="events_type_fires">Fires</string>
+    <string name="events_type_later">Coming later</string>
+    <string name="events_storm">Storm</string>
+    <string name="events_storm_class">Thunderstorm – last strike %1$s</string>
+    <plurals name="events_strikes">
+        <item quantity="one">%1$s strike</item>
+        <item quantity="other">%1$s strikes</item>
+    </plurals>
+    <string name="events_detail_last">Last</string>
+    <string name="events_detail_first">First</string>
+    <string name="events_detail_strikes">Strikes</string>
+    <string name="events_detail_nearest">nearest %1$s</string>
+    <string name="events_strikes_in">%1$s in %2$s min</string>
+    <string name="events_popup_lightning">⚡ lightning</string>
+    <string name="events_empty_lightning">No lightning recorded within %1$s km in the last %2$s min.</string>
+    <string name="events_note_lightning">Lightning is detected by satellites (EUMETSAT MTG LI over Europe and Africa, NOAA GOES GLM over the Americas), including flashes within clouds. Positions are approximate (a few km) and the data may be delayed by a few minutes, up to about half an hour (Meteosat sends strikes in batches); the colours show the age of each strike from its own time: red – the last 15 min, yellow – 15 to 30 min, grey – older than 30 min. It is not an early warning.</string>
+    <string name="events_type_count">%1$s: %2$d</string>
+    <string name="events_age_fresh">under 15 min</string>
+    <string name="events_age_recent">15–30 min</string>
+    <string name="events_age_old">over 30 min</string>
+    <string name="events_age_legend">Colour by the age of the strike</string>
+    <string name="events_minutes">%1$d min</string>
 </resources>

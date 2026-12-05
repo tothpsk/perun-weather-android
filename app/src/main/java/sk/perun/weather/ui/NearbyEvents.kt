@@ -28,9 +28,13 @@ internal data class NearbyEvent(
     // Detail only, when the source gives them: magnitude type ("ml", "mww"), USGS felt reports and tsunami flag, event page.
     val magType: String?=null, val felt: Int?=null, val tsunami: Boolean=false, val url: String?=null,
 )
+/**
+ * Settings > Nearby events. The radius (key "radius_km", the earthquake radius of 1.6.0 builds, so an earlier choice
+ * carries over) is the one area of all event types: earthquakes, lightning and later fires. 2000 km is the LibreWXR limit.
+ */
 internal data class NearbySettings(val radiusKm: Int=1000, val minMagnitude: Double=2.5, val days: Int=7) {
     companion object {
-        val Radii=listOf(100,300,500,1000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
+        val Radii=listOf(100,300,500,1000,2000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
         private const val Store="perun_events"
         fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(Store,Context.MODE_PRIVATE)
         fun read(p: SharedPreferences)=NearbySettings(

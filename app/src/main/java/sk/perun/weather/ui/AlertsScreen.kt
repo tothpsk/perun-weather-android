@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +44,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.time.Duration
@@ -161,7 +163,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     } else withStyle(SpanStyle(color=ForecastMuted)) { append(date.format(DayDate)) }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={}) {
+@Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={}) {
     val preferences=rememberForecastPreferences(); val source=preferences.alertSource; val model=preferences.model
     var data by remember(location) { mutableStateOf<AlertsData?>(null) }
     var loading by remember(location) { mutableStateOf(true) }
@@ -172,27 +174,46 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         try { data=loadAlerts(location,source,model); failed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { failed=true } finally { loading=false }
     }
     // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(focus) { if (focus!=null) tab=0 }
-    // The radius, magnitude and period are set in Settings, Earthquakes.
+    // The tab is kept by PerunApp (rememberAlertsTab), so a new location or a visit elsewhere does not reset it.
+    LaunchedEffect(focus) { if (focus!=null) onTab(0) }
+    // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
     val eventSettings=rememberNearbySettings()
+    val lightSettings=rememberLightningSettings()
+    val (types,setTypes)=rememberNearbyTypes()
+    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types
     var events by remember(location) { mutableStateOf<NearbyData?>(null) }
     var eventsLoading by remember(location) { mutableStateOf(false) }
     var eventsFailed by remember(location) { mutableStateOf(false) }
     var eventsReload by remember { mutableIntStateOf(0) }
-    LaunchedEffect(location,tab==1,eventSettings,eventsReload) {
-        if (tab!=1) return@LaunchedEffect
+    LaunchedEffect(location,tab==1,quakesOn,eventSettings,eventsReload) {
+        if (tab!=1 || !quakesOn) return@LaunchedEffect
         eventsLoading=true
         try { events=withContext(Dispatchers.IO) { loadNearby(location,eventSettings) }; eventsFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { eventsFailed=true } finally { eventsLoading=false }
     }
-    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading else loading,onRefresh={
-        if (tab==1) { if (!eventsLoading) { NetCache.invalidate(); eventsLoading=true; eventsReload++ } }
+    // Lightning: loaded when the tab opens and every 2 minutes while it is on the screen (the app in the foreground).
+    var light by remember(location) { mutableStateOf<LightningData?>(null) }
+    var lightLoading by remember(location) { mutableStateOf(false) }
+    var lightFailed by remember(location) { mutableStateOf(false) }
+    val lifecycle=LocalLifecycleOwner.current
+    LaunchedEffect(location,tab==1,lightOn,lightSettings,eventsReload) {
+        if (tab!=1 || !lightOn) return@LaunchedEffect
+        var first=true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (first) lightLoading=true
+                try { light=withContext(Dispatchers.IO) { loadLightning(location,lightSettings) }; lightFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { lightFailed=true } finally { lightLoading=false; first=false }
+                delay(LightningRefreshMs)
+            }
+        }
+    }
+    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading || lightLoading else loading,onRefresh={
+        if (tab==1) { if (!eventsLoading && !lightLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; eventsReload++ } }
         else if (!loading) { NetCache.invalidate(); loading=true; reload++ }
     },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            val count=events?.events?.size ?: 0
-            PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,{ tab=it },equal=true)
-            if (tab==1) NearbyEventsContent(location,events,eventsFailed)
+            val count=nearbyItems(events?.events,light?.storms,types).size
+            PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
+            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed))
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }

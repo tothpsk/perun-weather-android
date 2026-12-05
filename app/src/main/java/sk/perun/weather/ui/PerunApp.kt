@@ -56,6 +56,8 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
     val fixTime=rememberCurrentFixTime()
     // The warning of a notification, opened in the detail of the Alerts screen once it has loaded.
     var focusAlert by remember { mutableStateOf<String?>(null) }
+    // Tab of the Alerts screen (Alerts / Nearby events), outside key(location) so it stays when the location changes.
+    val (alertsTab,setAlertsTab)=rememberAlertsTab()
     LaunchedEffect(notificationToken) {
         val requested=notificationRoute ?: return@LaunchedEffect
         if(requested=="alerts") focusAlert=notificationAlert?.takeIf { it.isNotBlank() }
@@ -101,7 +103,7 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
                 } else Text(here.name)},actions={IconButton(onClick={sourceEditor=true},modifier=Modifier.semantics {contentDescription=uiText(R.string.ui_upravit_zdroje_lokality_7fabf29d)}) {LocationSourcePencil()}},colors=TopAppBarDefaults.topAppBarColors(containerColor=background,titleContentColor=text,navigationIconContentColor=text,actionIconContentColor=text))
         },bottomBar={
             NavigationBar(containerColor=background,contentColor=text,tonalElevation=0.dp) {
-                Tab.entries.forEach {tab->NavigationBarItem(selected=current==tab.route,onClick={nav.navigate(tab.route) {popUpTo(Tab.Overview.route);launchSingleTop=true}},icon={Icon(tab.icon,tab.label)},label={Text(tab.label)},colors=NavigationBarItemDefaults.colors(selectedIconColor=accent,selectedTextColor=accent,indicatorColor=Color.Transparent,unselectedIconColor=muted,unselectedTextColor=muted))}
+                Tab.entries.forEach {tab->NavigationBarItem(selected=current==tab.route,onClick={if(tab==Tab.Alerts&&current==tab.route) setAlertsTab(alertsTabAfterNavTap(alertsTab,true)) else nav.navigate(tab.route) {popUpTo(Tab.Overview.route);launchSingleTop=true}},icon={Icon(tab.icon,tab.label)},label={Text(tab.label)},colors=NavigationBarItemDefaults.colors(selectedIconColor=accent,selectedTextColor=accent,indicatorColor=Color.Transparent,unselectedIconColor=muted,unselectedTextColor=muted))}
             }
         }) {padding->
             NavHost(nav,startDestination=Tab.Overview.route,modifier=Modifier.padding(padding)) {
@@ -116,7 +118,7 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
                         val events=OverviewNavigation(openForecast={chart->if(chart=="marine") nav.navigate("more/marine") {launchSingleTop=true} else if(chart in setOf("temperature","uv","precipitation","probability","cloud","wind","pressure","humidity","visibility")) nav.navigate("forecast?chart=$chart") {launchSingleTop=true} else if(chart=="forecast") nav.navigate(Tab.Forecast.route) {launchSingleTop=true}},openAlerts={nav.navigate(Tab.Alerts.route) {launchSingleTop=true}},openSunMoon={nav.navigate("more/sun-moon") {launchSingleTop=true}},openMarine={metric->nav.navigate("more/marine?metric=$metric") {launchSingleTop=true}},openAir={mode->nav.navigate("more/air?mode=$mode") {launchSingleTop=true}})
                         CompositionLocalProvider(LocalOverviewNavigation provides events) {Box(Modifier.fillMaxSize().horizontalSwipe(Unit) {step->val all=locations.locations;val next=all.indexOf(locations.current)+step;if(next in all.indices) locations.select(next)}) {Overview(locations.current)}}
                     } else if(tab==Tab.Maps) key(locations.current) {MapsScreen(locations.current)}
-                    else if(tab==Tab.Alerts) key(locations.current) {AlertsScreen(locations.current,focusAlert) { focusAlert=null }}
+                    else if(tab==Tab.Alerts) key(locations.current) {AlertsScreen(locations.current,focusAlert,{ focusAlert=null },alertsTab,setAlertsTab)}
                     else if(tab==Tab.More) MoreScreen(onAir={nav.navigate("more/air") {launchSingleTop=true}},onSettings={nav.navigate("settings") {launchSingleTop=true}},onSunMoon={nav.navigate("more/sun-moon") {launchSingleTop=true}},onMarine={nav.navigate("more/marine") {launchSingleTop=true}},location=locations.current)
                 }}
             }
