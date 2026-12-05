@@ -6,6 +6,8 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ### Changed
 
+- Sea data: the charts mark the daylight, from sunrise to sunset, with a lighter band, as the long-term forecast does.
+- Sea temperature: the curve runs through the middle of the steps of 0.1 °C in which the model gives it, so it no longer climbs like a staircase. The values at the cursor stay as the model gives them.
 - Test builds: the debug build is called Perun Debug and installs next to Perun Weather, with its own locations, settings and widgets. All debug builds share one signature, so a new one installs over the previous one without uninstalling.
 
 ## [1.5.2] - 2026-12-02
