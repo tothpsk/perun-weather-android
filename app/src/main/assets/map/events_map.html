@@ -33,7 +33,7 @@ html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 s
 'use strict';
 const $=id=>document.getElementById(id);
 let touched=false;
-const S={map:null,loc:null,km:0,circle:null,pin:null,dots:null,ring:null,sel:null,data:[]};
+const S={map:null,loc:null,km:0,circles:[],pin:null,dots:null,ring:null,sel:null,data:[]};
 // Errors go into #msg, so a screenshot of the phone shows the cause.
 function show(text){const m=$('msg');if(!m)return;m.textContent=String(text).slice(0,300);m.hidden=false}
 window.onerror=function(message,source,line){show('JS: '+message+(line?' ('+line+')':''));return false};
@@ -80,20 +80,33 @@ function initMap(cfg){
   if(!create(labels))return;
   const moved=!S.loc||S.loc[0]!==cfg.lat||S.loc[1]!==cfg.lon||S.km!==cfg.radiusKm;
   S.loc=[cfg.lat,cfg.lon];S.km=cfg.radiusKm;
-  if(S.circle)S.circle.remove();
-  S.circle=L.circle(S.loc,{radius:cfg.radiusKm*1000,color:'#9575CD',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(S.map);
+  // One dashed circle per selected type (earthquakes, lightning), the same style for both.
+  S.circles.forEach(c=>c.remove());
+  const radii=Array.isArray(cfg.circles)&&cfg.circles.length?cfg.circles:[cfg.radiusKm];
+  S.circles=radii.map(km=>L.circle(S.loc,{radius:km*1000,color:'#9575CD',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(S.map));
   const icon=L.divIcon({className:'pin',iconSize:[26,35],iconAnchor:[13,34],html:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="35" viewBox="0 0 36 48" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))"><path d="M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z" fill="#e53935" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="18" r="6" fill="#fff"/></svg>'});
   if(S.pin)S.pin.setLatLng(S.loc);else S.pin=L.marker(S.loc,{icon,title:cfg.name||'',keyboard:false,interactive:false,zIndexOffset:1000}).addTo(S.map);
   if(moved)home(false);
   setTimeout(checkSize,1500);
 }
+// A lightning strike: a cross on the canvas, with a dark edge so it shows on any tile. Hit test of the circle marker (radius + tolerance).
+const Cross=window.L?L.CircleMarker.extend({_updatePath(){
+  const r=this._renderer;if(!r||!r._drawing||this._empty())return;
+  const p=this._point,ctx=r._ctx,s=this._radius,o=this.options;
+  ctx.save();ctx.globalAlpha=o.opacity;ctx.lineCap='round';ctx.beginPath();
+  ctx.moveTo(p.x-s,p.y);ctx.lineTo(p.x+s,p.y);ctx.moveTo(p.x,p.y-s);ctx.lineTo(p.x,p.y+s);
+  ctx.lineWidth=o.weight+2;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.stroke();
+  ctx.lineWidth=o.weight;ctx.strokeStyle=o.color;ctx.stroke();ctx.restore();
+}}):null;
 function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}
 function setDots(list){
   if(!S.map)return;
   S.data=Array.isArray(list)?list:[];
   S.dots.clearLayers();
+  // The app sends earthquakes first and strikes after them, so the crosses are drawn above the dots.
   S.data.forEach(q=>{
-    const m=L.circleMarker([q.lat,q.lon],{radius:q.r,color:q.in?'rgba(0,0,0,.55)':'rgba(0,0,0,.35)',weight:1,fillColor:q.c,fillOpacity:q.in?.9:.7});
+    const m=q.k==='l'&&Cross?new Cross([q.lat,q.lon],{radius:q.r,color:q.c,weight:2,opacity:q.in?1:.6})
+      :L.circleMarker([q.lat,q.lon],{radius:q.r,color:q.in?'rgba(0,0,0,.55)':'rgba(0,0,0,.35)',weight:1,fillColor:q.c,fillOpacity:q.in?.9:.7});
     m.on('click',()=>{if(Date.now()-pressed>800)call('tap',q.id)});
     S.dots.addLayer(m);
   });
@@ -118,7 +131,8 @@ function popupContent(q){
   const el=div('qp');el.setAttribute('role','button');
   el.appendChild(div('qt',q.title));
   if(q.country)el.appendChild(div('qc',q.country));
-  const l=div('ql');const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(q.time));el.appendChild(l);
+  // Earthquake: "2,8 ML" and the time after a gap; lightning: "(bolt) blesk - 5. 12. 16:02" (sep from the app).
+  const l=div('ql');const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;if(q.sep)m.style.marginRight='0';l.appendChild(m);l.appendChild(document.createTextNode((q.sep||'')+q.time));el.appendChild(l);
   // A tap on the bubble opens the detail in the list.
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
   return el;
@@ -135,7 +149,7 @@ function showPopup(q){
 let pressed=0,lpTimer=null,lpAt=null;
 function nearest(pt){
   let best=null,bd=1e9;
-  S.data.forEach(q=>{const d=S.map.latLngToContainerPoint([q.lat,q.lon]).distanceTo(pt);if(d<=q.r+10&&d<bd){bd=d;best=q}});
+  S.data.forEach(q=>{const d=S.map.latLngToContainerPoint([q.lat,q.lon]).distanceTo(pt);if(d<=q.r+10&&d<=bd){bd=d;best=q}});
   return best;
 }
 function longPress(pt){if(!S.map||Date.now()-pressed<1000)return;const q=nearest(pt);if(q){pressed=Date.now();call('open',q.id)}}

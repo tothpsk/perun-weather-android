@@ -7,12 +7,14 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -25,6 +27,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,20 +53,30 @@ private const val MapHeightDp=250
 internal fun magnitudeColor(m: Double?)=Color(magnitudeArgb(m))
 
 internal fun periodName(days: Int)=uiText(when (days) { 1 ->R.string.events_period_1; 3 ->R.string.events_period_3; else ->R.string.events_period_7 })
-private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSource to "https://earthquake.usgs.gov/")
+private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSource to "https://earthquake.usgs.gov/",LibreWxrSource to LibreWxrSite)
 private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismological Centre (EMSC)",UsgsSource to "U.S. Geological Survey (USGS)")
 
-/** Settings of the Nearby events tab (Settings > Earthquakes), read again whenever they change. */
-@Composable internal fun rememberNearbySettings(): NearbySettings {
+/** One setting of the perun_events store, read again whenever the store changes. */
+@Composable private fun <T> rememberEventsPref(read: (SharedPreferences)->T): T {
     val context=LocalContext.current
     val prefs=remember(context) { NearbySettings.prefs(context) }
-    var settings by remember { mutableStateOf(NearbySettings.read(prefs)) }
+    var value by remember { mutableStateOf(read(prefs)) }
     DisposableEffect(prefs) {
-        val listener=SharedPreferences.OnSharedPreferenceChangeListener { p,_ -> settings=NearbySettings.read(p) }
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener { p,_ -> value=read(p) }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    return settings
+    return value
+}
+/** Settings of the Nearby events tab (Settings > Earthquakes). */
+@Composable internal fun rememberNearbySettings(): NearbySettings = rememberEventsPref { NearbySettings.read(it) }
+/** Radius and period of lightning (defaults until their settings screen comes). */
+@Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
+/** The selected types of the tab, saved in perun_events. */
+@Composable internal fun rememberNearbyTypes(): Pair<Set<NearbyType>,(Set<NearbyType>)->Unit> {
+    val context=LocalContext.current
+    val types=rememberEventsPref { readTypes(it) }
+    return types to { t: Set<NearbyType> -> writeTypes(NearbySettings.prefs(context),t) }
 }
 
 @Composable private fun EventPanel(content: @Composable ColumnScope.()->Unit) {
@@ -74,7 +88,7 @@ private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismologica
 /**
  * Place names of the cards on the screen: a card asks while it is visible, one worker looks them up one by one (cache
  * first, Nominatim at most once a second) and skips cards scrolled away meanwhile, so hundreds of Europe events never
- * turn into hundreds of requests.
+ * turn into hundreds of requests. Earthquakes ask for their epicentre, storms for their centroid (stormPlacePoint).
  */
 private class PlaceResolver {
     val places=mutableStateMapOf<String,QuakePlace?>()
@@ -82,90 +96,171 @@ private class PlaceResolver {
     private val queued=HashSet<String>()
     // Failed lookups (offline, server error) wait for the next visit of the tab, never a retry on every scroll frame.
     private val failed=HashSet<String>()
-    val queue=Channel<NearbyEvent>(Channel.UNLIMITED)
-    fun seen(e: NearbyEvent,shown: Boolean) {
-        val k=placeKey(e.latitude,e.longitude)
+    val queue=Channel<Pair<Double,Double>>(Channel.UNLIMITED)
+    fun seen(point: Pair<Double,Double>,shown: Boolean) {
+        val k=placeKey(point.first,point.second)
         if (!shown) { visible.remove(k); return }
         visible.add(k)
-        if (k !in places && k !in failed && queued.add(k)) queue.trySend(e)
+        if (k !in places && k !in failed && queued.add(k)) queue.trySend(point)
     }
     // A tapped dot or an opened detail outside the list wants its place even without a card on the screen.
     private val wanted=HashSet<String>()
-    fun want(e: NearbyEvent) {
-        val k=placeKey(e.latitude,e.longitude)
+    fun want(point: Pair<Double,Double>) {
+        val k=placeKey(point.first,point.second)
         if (k in places || k in failed) return
         wanted.add(k)
-        if (queued.add(k)) queue.trySend(e)
+        if (queued.add(k)) queue.trySend(point)
     }
     fun stillShown(k: String)=k in visible || k in wanted
     fun done(k: String,ok: Boolean) { queued.remove(k); wanted.remove(k); if (!ok) failed.add(k) }
+    fun place(point: Pair<Double,Double>)=places[placeKey(point.first,point.second)]
 }
 
+/** Where the place of a row is looked up: the epicentre, or the centroid of a storm on its grid. */
+private fun NearbyItem.placePoint(): Pair<Double,Double> = when (this) {
+    is NearbyItem.Quake ->event.latitude to event.longitude
+    is NearbyItem.Lightning ->stormPlacePoint(storm)
+}
+private fun NearbyItem.target(): MapTarget = when (this) {
+    is NearbyItem.Quake ->MapTarget(id,event.latitude,event.longitude,quakeDotPx(event.magnitude))
+    is NearbyItem.Lightning ->MapTarget(id,storm.latitude,storm.longitude,8.0)
+}
+// How close a card and the zoom button fly: earthquakes in their wide radius, storms closer.
+private fun NearbyItem.cardZoom()=if (this is NearbyItem.Lightning) 8 else 6
+private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
+
 /**
- * The "Nearby events" tab of the Alerts screen: map, list title, list with details in place, source. A tap on a dot shows
- * its popup; a tap on the popup or a long press opens the detail (for a grey dot outside the radius at the top of the list).
+ * The "Nearby events" tab of the Alerts screen: map, type pills, list title, one list of the selected types with details
+ * in place, sources. A tap on a dot or a cross shows its popup; a tap on the popup or a long press opens the detail (for
+ * a point outside the radius at the top of the list).
  */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,failed: Boolean) {
+@Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,light: LightningData?,types: Set<NearbyType>,onTypes: (Set<NearbyType>)->Unit,failed: Boolean) {
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
-    var tapped by remember { mutableStateOf<NearbyEvent?>(null) }; var tapTick by remember { mutableIntStateOf(0) }
-    var outside by remember { mutableStateOf<NearbyEvent?>(null) }
+    var tapped by remember { mutableStateOf<String?>(null) }; var tapTick by remember { mutableIntStateOf(0) }
+    var outside by remember { mutableStateOf<NearbyItem?>(null) }
     val mapView=remember { BringIntoViewRequester() }; val coroutines=rememberCoroutineScope()
     val context=LocalContext.current
     val resolver=remember { PlaceResolver() }
     LaunchedEffect(resolver) {
         val language=appLocale().language
-        for (e in resolver.queue) {
-            val k=placeKey(e.latitude,e.longitude)
+        for ((lat,lon) in resolver.queue) {
+            val k=placeKey(lat,lon)
             var ok=true
             if (resolver.stillShown(k)) {
-                val (known,place)=withContext(Dispatchers.IO) { QuakePlaces.resolve(context,e.latitude,e.longitude,language) }
+                val (known,place)=withContext(Dispatchers.IO) { QuakePlaces.resolve(context,lat,lon,language) }
                 if (known) resolver.places[k]=place else ok=false
             }
             resolver.done(k,ok)
         }
     }
-    fun open(e: NearbyEvent?,zoom: Int?) { selected=e?.id; focus=MapFocus(e,zoom,focus.tick+1); if (e==null || e.id!=outside?.id) outside=null }
+    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types
+    val quakes=data.takeIf { quakesOn }; val storms=light.takeIf { lightOn }
+    val items=nearbyItems(quakes?.events,storms?.storms,types)
+    // The row behind a map point: an earthquake by its ID, the storm of a strike, or a storm by its ID.
+    fun itemFor(id: String): NearbyItem? = when {
+        id.startsWith("L:") ->storms?.stormOf(id)?.let { NearbyItem.Lightning(it) }
+        id.startsWith("S:") ->storms?.storm(id)?.let { NearbyItem.Lightning(it) }
+        else ->quakes?.mapEvents?.firstOrNull { it.id==id }?.let { NearbyItem.Quake(it) }
+    }
+    fun open(item: NearbyItem?,zoom: Int?) { selected=item?.id; focus=MapFocus(item?.target(),zoom,focus.tick+1); if (item==null || item.id!=outside?.id) outside=null }
+    fun zoomTo(item: NearbyItem) { open(item,item.detailZoom()); coroutines.launch { mapView.bringIntoView() } }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         // Same text as the empty Sea panel.
         if (failed) Text(uiText(R.string.events_failed),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-        data?.let { d ->
-            // The list shows the radius only; a dot on the map opens its card, a grey one (outside the radius) is only marked.
-            val list=d.events
-            val popup=tapped?.let { e -> quakePopupJson(e,resolver.places[placeKey(e.latitude,e.longitude)],DetailTime.format(e.time.atZone(d.zone)),tapTick) }
-            EventsMap(location,d,focus,popup,onTap={ id -> d.mapEvents.firstOrNull { it.id==id }?.let { e -> tapped=e; tapTick++; resolver.want(e) } },
-                onOpen={ id -> d.mapEvents.firstOrNull { it.id==id }?.let { e ->
-                    open(e,null)
-                    if (list.none { it.id==id }) { outside=e; resolver.want(e) }
-                } },heightDp=MapHeightDp,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
-            ListTitle(uiText(R.string.events_list_title))
-            // A grey dot has no card: its detail stays above the list until it is closed.
-            outside?.let { e -> key("outside:"+e.id) {
-                QuakeDetail(e,resolver.places[placeKey(e.latitude,e.longitude)],d,onClose={ open(null,null) },onZoom={ open(e,8); coroutines.launch { mapView.bringIntoView() } })
-            } }
-            when {
-                // Same text as the empty Sea panel.
-                list.isEmpty() ->Text(uiText(R.string.events_empty,d.settings.radiusKm),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-                else ->list.forEach { e -> key(e.id) {
-                    val place=resolver.places[placeKey(e.latitude,e.longitude)]
-                    val shown=Modifier.onGloballyPositioned { resolver.seen(e,it.boundsInWindow().height>0f) }
-                    Box(shown) {
-                        if (e.id==selected && outside==null) QuakeDetail(e,place,d,onClose={ open(null,null) },onZoom={ open(e,8); coroutines.launch { mapView.bringIntoView() } })
-                        else QuakeCard(e,place,d) { open(e,6) }
-                    }
-                } }
+        if (quakes!=null || storms!=null) {
+            val circles=listOfNotNull(quakes?.settings?.radiusKm,storms?.settings?.radiusKm).distinct()
+            val fit=circles.maxOrNull() ?: 100
+            val now=storms?.fetched ?: java.time.Instant.now()
+            // Built once per load: a few thousand strikes are not turned into JSON again on every tap.
+            val model=remember(quakes,storms) {
+                MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
+                    storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty()),uiText(R.string.events_map_description,fit))
             }
-            SourceLine(d.sources) { note=true }
+            val popup=tapped?.let { id ->
+                if (id.startsWith("L:")) storms?.let { l -> l.strike(id)?.let { s ->
+                    val place=l.stormOf(id)?.let { resolver.place(stormPlacePoint(it)) }
+                    strikePopupJson(s,place,uiText(R.string.events_popup_lightning),DetailTime.format(s.time.atZone(l.zone)),now,tapTick)
+                } }
+                else quakes?.let { d -> d.mapEvents.firstOrNull { it.id==id }?.let { e -> quakePopupJson(e,resolver.place(e.latitude to e.longitude),DetailTime.format(e.time.atZone(d.zone)),tapTick) } }
+            }
+            EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; resolver.want(item.placePoint()) } },
+                onOpen={ id -> itemFor(id)?.let { item ->
+                    open(item,null)
+                    if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
+                } },heightDp=MapHeightDp,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
+        TypePills(types,quakes?.events?.size,storms?.storms?.size,onTypes)
+        ListTitle(uiText(R.string.events_list_title))
+        // A point outside the radius has no card: its detail stays above the list until it is closed.
+        outside?.let { item -> key("outside:"+item.id) {
+            ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,onClose={ open(null,null) },onZoom={ zoomTo(item) })
+        } }
+        if (items.isEmpty()) {
+            // Same text as the empty Sea panel, one sentence per selected type that has loaded.
+            quakes?.let { Text(uiText(R.string.events_empty,it.settings.radiusKm),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
+            storms?.let { Text(uiText(R.string.events_empty_lightning,it.settings.radiusKm,it.settings.minutes),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
+        } else items.forEach { item -> key(item.id) {
+            val point=item.placePoint()
+            val place=resolver.place(point)
+            val shown=Modifier.onGloballyPositioned { resolver.seen(point,it.boundsInWindow().height>0f) }
+            Box(shown) {
+                if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,onClose={ open(null,null) },onZoom={ zoomTo(item) })
+                else when (item) {
+                    is NearbyItem.Quake ->quakes?.let { d -> QuakeCard(item.event,place,d) { open(item,item.cardZoom()) } }
+                    is NearbyItem.Lightning ->storms?.let { l -> StormCard(item.storm,place,l) { open(item,item.cardZoom()) } }
+                }
+            }
+        } }
+        val sources=quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null })
+        if (sources.isNotEmpty()) SourceLine(sources) { note=true }
     }
     if (note) AlertDialog(onDismissRequest={ note=false },containerColor=EvPanel,titleContentColor=EvText,textContentColor=ForecastMuted,
-        title={ Text(uiText(R.string.events_note_title)) },text={ Text(uiText(R.string.events_note)) },
+        title={ Text(uiText(R.string.events_info)) },
+        text={ Text(listOfNotNull(uiText(R.string.events_note).takeIf { quakes!=null },uiText(R.string.events_note_lightning).takeIf { storms!=null }).joinToString("\n\n")) },
         confirmButton={ TextButton(onClick={ note=false }) { Text(uiText(R.string.events_close),color=EvAccent) } })
 }
 
-/** "EMSC · USGS (i)" centred: each name opens its site, (i) the note. Style of AttributionFooter. */
+/** The opened row: an earthquake or a storm, in the same layout. */
+@Composable private fun ItemDetail(item: NearbyItem,place: QuakePlace?,quakes: NearbyData?,light: LightningData?,onClose: ()->Unit,onZoom: ()->Unit) {
+    when (item) {
+        is NearbyItem.Quake ->quakes?.let { QuakeDetail(item.event,place,it,onClose,onZoom) }
+        is NearbyItem.Lightning ->light?.let { StormDetail(item.storm,place,it,onClose,onZoom) }
+    }
+}
+
+private val TypeSelected=Color(0xFF254459)
+private val TypeSelectedEdge=Color(0xFF4FC3F7)
+/** Earthquakes · N | Lightning · N | Fires: three equal pills under the map, any combination, at least one on. */
+@Composable private fun TypePills(types: Set<NearbyType>,quakes: Int?,storms: Int?,onTypes: (Set<NearbyType>)->Unit) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        listOf(
+            Triple(NearbyType.Earthquake,Glyph.SetQuake,uiText(R.string.events_type_quakes)+(quakes?.let { " · $it" } ?: "")),
+            Triple(NearbyType.Lightning,Glyph.Bolt,uiText(R.string.events_type_lightning)+(storms?.let { " · $it" } ?: "")),
+            Triple(NearbyType.Fire,Glyph.Fire,uiText(R.string.events_type_fires)),
+        ).forEach { (type,glyph,label) ->
+            TypePill(glyph,label,type in types,type in EnabledTypes,Modifier.weight(1f)) { onTypes(toggleType(types,type)) }
+        }
+    }
+}
+
+@Composable private fun TypePill(glyph: Glyph,label: String,selected: Boolean,enabled: Boolean,modifier: Modifier,onClick: ()->Unit) {
+    val shape=RoundedCornerShape(50)
+    val on=selected && enabled
+    val later=uiText(R.string.events_type_later)
+    val color=if (on) EvText else ForecastMuted
+    Row(modifier.alpha(if (enabled) 1f else .45f).heightIn(min=36.dp).clip(shape).background(if (on) TypeSelected else Color.Transparent).border(1.dp,if (on) TypeSelectedEdge else EvEdge,shape)
+        .then(if (enabled) Modifier.toggleable(value=selected,role=Role.Checkbox,onValueChange={ onClick() }) else Modifier.semantics { disabled(); stateDescription=later })
+        .padding(horizontal=6.dp,vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+        GlyphIcon(glyph,color,13.dp)
+        Spacer(Modifier.width(4.dp))
+        Text(label,color=color,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+    }
+}
+
+/** "EMSC · USGS · LibreWXR (i)" centred, the sources of the selected types: each name opens its site, (i) the note. Style of AttributionFooter. */
 @Composable private fun SourceLine(sources: List<String>,onInfo: ()->Unit) {
     val uri=LocalUriHandler.current
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
@@ -224,6 +319,12 @@ private val DetailTime get()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm
     EventCard({ QuakeGlyph(color,24.dp) },color,quakeTitle(e,place),quakeSubtitle(e,place,d.now),magnitudeText(e.magnitude),onClick)
 }
 
+/** A storm: bolt and strike count in the colour of its last strike's age. */
+@Composable private fun StormCard(s: Storm,place: QuakePlace?,l: LightningData,onClick: ()->Unit) {
+    val color=Color(strikeAge(s.last,l.fetched).argb)
+    EventCard({ GlyphIcon(Glyph.Bolt,color,24.dp) },color,stormTitle(place),stormSubtitle(s,place,l.fetched),s.count.toString(),onClick)
+}
+
 /** "M 2,8" or "2,8 ML": the magnitude pill of the detail header. */
 internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNotBlank() }?.let { magnitudeText(e.magnitude)+" "+it.uppercase(appLocale()) } ?: "M "+magnitudeText(e.magnitude)
 
@@ -239,37 +340,60 @@ internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNo
     }
 }
 
-/** The cells of the detail, left column first: position, region, time / distance, depth, magnitude; felt and tsunami when given. */
 // Its own names for the icons, so the cells can be tested without the Glyph enum (its paths need the Android runtime).
-internal enum class QuakeIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami }
-private val QuakeIcon.glyph get()=when (this) {
-    QuakeIcon.Position ->Glyph.QuakePin; QuakeIcon.Region ->Glyph.QuakeRegion; QuakeIcon.Time ->Glyph.QuakeTime; QuakeIcon.Distance ->Glyph.QuakeDistance
-    QuakeIcon.Depth ->Glyph.QuakeDepth; QuakeIcon.Magnitude ->Glyph.SetQuake; QuakeIcon.Felt ->Glyph.QuakeFelt; QuakeIcon.Tsunami ->Glyph.Wave
+internal enum class EventIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami, Strikes }
+private val EventIcon.glyph get()=when (this) {
+    EventIcon.Position ->Glyph.QuakePin; EventIcon.Region ->Glyph.QuakeRegion; EventIcon.Time ->Glyph.QuakeTime; EventIcon.Distance ->Glyph.QuakeDistance
+    EventIcon.Depth ->Glyph.QuakeDepth; EventIcon.Magnitude ->Glyph.SetQuake; EventIcon.Felt ->Glyph.QuakeFelt; EventIcon.Tsunami ->Glyph.Wave; EventIcon.Strikes ->Glyph.Bolt
 }
-internal data class QuakeCell(val icon: QuakeIcon,val label: String,val value: String,val note: String?=null)
-internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction: (Double)->String=::cardinal): Pair<List<QuakeCell>,List<QuakeCell>> {
+/** One cell of a detail grid (earthquake or storm); note: a muted line under the value. */
+internal data class EventCell(val icon: EventIcon,val label: String,val value: String,val note: String?=null)
+/** The cells of the earthquake detail, left column first: position, region, time / distance, depth, magnitude; felt and tsunami when given. */
+internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction: (Double)->String=::cardinal): Pair<List<EventCell>,List<EventCell>> {
     val left=listOf(
-        QuakeCell(QuakeIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
-        QuakeCell(QuakeIcon.Region,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
-        QuakeCell(QuakeIcon.Time,uiText(R.string.events_detail_time),time),
+        EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
+        EventCell(EventIcon.Region,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
+        EventCell(EventIcon.Time,uiText(R.string.events_detail_time),time),
     )
     val right=listOf(
-        QuakeCell(QuakeIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
-        QuakeCell(QuakeIcon.Depth,uiText(R.string.events_detail_depth),e.depthKm?.let { uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) } ?: "–"),
-        QuakeCell(QuakeIcon.Magnitude,uiText(R.string.events_detail_magnitude),listOfNotNull(magnitudeText(e.magnitude),e.magType?.takeIf { it.isNotBlank() }?.uppercase(appLocale())).joinToString(" ")),
+        EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
+        EventCell(EventIcon.Depth,uiText(R.string.events_detail_depth),e.depthKm?.let { uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) } ?: "–"),
+        EventCell(EventIcon.Magnitude,uiText(R.string.events_detail_magnitude),listOfNotNull(magnitudeText(e.magnitude),e.magType?.takeIf { it.isNotBlank() }?.uppercase(appLocale())).joinToString(" ")),
     )
-    val felt=e.felt?.let { QuakeCell(QuakeIcon.Felt,uiText(R.string.events_detail_felt),uiQuantityText(R.plurals.events_felt_reports,it,it)) }
-    val tsunami=if (e.tsunami) QuakeCell(QuakeIcon.Tsunami,uiText(R.string.events_detail_tsunami),uiText(R.string.events_detail_tsunami_value)) else null
+    val felt=e.felt?.let { EventCell(EventIcon.Felt,uiText(R.string.events_detail_felt),uiQuantityText(R.plurals.events_felt_reports,it,it)) }
+    val tsunami=if (e.tsunami) EventCell(EventIcon.Tsunami,uiText(R.string.events_detail_tsunami),uiText(R.string.events_detail_tsunami_value)) else null
     return (left+listOfNotNull(felt)) to (right+listOfNotNull(tsunami))
 }
 
-/** The opened card, in the container of the alert detail: header with the pill, class, a grid of two columns, buttons, sources. */
-@OptIn(ExperimentalFoundationApi::class)
+/** The opened earthquake, in the layout of EventDetail. */
 @Composable private fun QuakeDetail(e: NearbyEvent,place: QuakePlace?,d: NearbyData,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=magnitudeColor(e.magnitude)
+    EventDetail(e.id,c,{ QuakeGlyph(c,22.dp) },quakeTitle(e,place),magnitudePill(e),magnitudeClass(e.magnitude)?.let { uiText(it) },
+        quakeCells(e,place,DetailTime.format(e.time.atZone(d.zone))),e.url?.let { e.source+" ↗" to it },
+        SourceNames[e.source] ?: e.source,SourceSites[e.source],listOf(e.source)+listOfNotNull(NominatimCredit.takeIf { place!=null }),
+        e.updated?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
+}
+
+/** The opened storm: same layout, one button (LibreWXR has no page per storm), the satellites as sources. */
+@Composable private fun StormDetail(s: Storm,place: QuakePlace?,l: LightningData,onClose: ()->Unit,onZoom: ()->Unit) {
+    val c=Color(strikeAge(s.last,l.fetched).argb)
+    EventDetail(s.id,c,{ GlyphIcon(Glyph.Bolt,c,22.dp) },stormTitle(place),stormPill(s),stormClass(s,l.fetched),
+        stormCells(s,place,{ DetailTime.format(it.atZone(l.zone)) },l.settings.minutes),null,
+        LibreWxrSource,LibreWxrSite,s.satellites+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(l.fetched.atZone(l.zone)),onClose,onZoom)
+}
+
+// Credit for the place name; the map itself links the OpenStreetMap copyright.
+private const val NominatimCredit="OpenStreetMap Nominatim"
+
+/**
+ * An opened row in the container of the alert detail, tinted by its colour: header with the glyph, title and pill, a
+ * muted line, a grid of two columns, the zoom button (and a link when there is one), issuer, sources, update time.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
+    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit) {
     val view=remember { BringIntoViewRequester() }
-    LaunchedEffect(e.id) { delay(80); view.bringIntoView() }
-    val title=quakeTitle(e,place)
+    LaunchedEffect(id) { delay(80); view.bringIntoView() }
     val uri=LocalUriHandler.current
     CompositionLocalProvider(LocalContentColor provides EvText) {
     Column(Modifier.bringIntoViewRequester(view).fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(lerp(EvPanel,c,.08f)).border(1.dp,lerp(EvPanel,c,.45f),RoundedCornerShape(15.dp)).padding(12.dp),
@@ -277,14 +401,14 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
         Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
             // A tap on the header closes the detail, as on the Alerts tab.
             Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                QuakeGlyph(c,22.dp)
+                glyph()
                 Text(title,Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold)
                 val shape=RoundedCornerShape(50)
-                Text(magnitudePill(e),Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
+                Text(pill,Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
             }
-            magnitudeClass(e.magnitude)?.let { Text(uiText(it),fontSize=13.sp,color=ForecastMuted) }
+            line?.let { Text(it,fontSize=13.sp,color=ForecastMuted) }
         }
-        val (left,right)=quakeCells(e,place,DetailTime.format(e.time.atZone(d.zone)))
+        val (left,right)=cells
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             listOf(left,right).forEach { column ->
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) { column.forEach { DetailCell(it.icon.glyph,it.label,it.value,it.note) } }
@@ -292,20 +416,18 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick=onZoom,Modifier.weight(1f),shape=RoundedCornerShape(50),border=BorderStroke(1.dp,EvAccent)) { Text(uiText(R.string.events_detail_zoom),color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis) }
-            e.url?.let { url -> OutlinedButton(onClick={ uri.openUri(url) },Modifier.weight(1f),shape=RoundedCornerShape(50),border=BorderStroke(1.dp,EvAccent)) { Text(e.source+" ↗",color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1) } }
+            link?.let { (label,url) -> OutlinedButton(onClick={ uri.openUri(url) },Modifier.weight(1f),shape=RoundedCornerShape(50),border=BorderStroke(1.dp,EvAccent)) { Text(label,color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1) } }
         }
         Section(uiText(R.string.alert_detail_issuer)) {
-            Text(linkText(SourceNames[e.source] ?: e.source,SourceSites[e.source]),fontSize=14.sp)
+            Text(linkText(issuer,issuerSite),fontSize=14.sp)
         }
         Section(uiText(R.string.alert_detail_sources)) {
-            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 val shape=RoundedCornerShape(50)
-                Text(e.source,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText)
-                // Credit for the place name; the map itself links the OpenStreetMap copyright.
-                if (place!=null) Text("OpenStreetMap Nominatim",Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText)
+                sources.forEach { Text(it,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText) }
             }
         }
-        e.updated?.let { Text(uiText(R.string.alert_detail_updated,DetailTime.format(it.atZone(d.zone))),fontSize=12.sp,color=ForecastMuted) }
+        updated?.let { Text(uiText(R.string.alert_detail_updated,it),fontSize=12.sp,color=ForecastMuted) }
     }
     }
 }
