@@ -21,9 +21,10 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
     }
 
     @Test fun quakeMarker() {
-        // At least 14 px across for the seismogram inside, bigger for stronger earthquakes.
-        assertEquals(7.0,quakeDotPx(0.5),0.0); assertEquals(7.0,quakeDotPx(null),0.0)
-        assertTrue(quakeDotPx(6.2)>quakeDotPx(2.8)); assertTrue(quakeDotPx(9.0)<=15.0)
+        // About the size of the lightning bolt (13 px), a little bigger for stronger earthquakes, at most 16 px.
+        assertEquals(BoltPx,quakeDotPx(0.5),0.0); assertEquals(BoltPx,quakeDotPx(null),0.0)
+        assertTrue(quakeDotPx(6.2)>quakeDotPx(2.8)); assertEquals(8.0,quakeDotPx(9.0),0.0)
+        assertEquals(7.5,quakeDotPx(5.0),1e-9)
         // Dark seismogram on the light colours, white on the dark red and magenta.
         assertEquals(GlyphDark,glyphOn(0xFF9CCC65)); assertEquals(GlyphDark,glyphOn(0xFFD4E157)); assertEquals(GlyphDark,glyphOn(0xFFFFB74D))
         assertEquals(GlyphLight,glyphOn(0xFFE53935)); assertEquals(GlyphLight,glyphOn(0xFFAD1457))

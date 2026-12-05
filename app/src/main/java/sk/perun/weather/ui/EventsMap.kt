@@ -28,8 +28,11 @@ private const val EventsPage="https://appassets.androidplatform.net/assets/map/e
 
 /** Hex colour for the page, "#RRGGBB". */
 internal fun cssColor(argb: Long)=String.format(Locale.ROOT,"#%06X",argb and 0xFFFFFF)
-/** Marker radius on the map in CSS pixels: a bigger disc for a stronger earthquake, at least 14 px across for the seismogram inside. */
-internal fun quakeDotPx(m: Double?)=(7.0+((m ?: 1.0)-1.0).coerceIn(0.0,7.0)*1.1)
+/** Marker radius on the map in CSS pixels: about as high as the lightning bolt (13 px at M 1 and less), growing a little
+ *  with the magnitude up to 16 px at M 7 and more. */
+internal fun quakeDotPx(m: Double?)=(QuakeMinPx+((m ?: 1.0)-1.0).coerceIn(0.0,6.0)*0.25)
+/** The smallest earthquake marker radius, the same as the bolt's half height. */
+internal const val QuakeMinPx=6.5
 /** Colour of the seismogram on an earthquake marker: dark on the light colours, white on the dark ones (relative luminance). */
 internal fun glyphOn(argb: Long): String {
     fun ch(shift: Int)=((argb shr shift) and 0xFF)/255.0
