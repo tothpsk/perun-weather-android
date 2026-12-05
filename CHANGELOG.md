@@ -4,6 +4,10 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Test builds: the debug build is called Perun Debug and installs next to Perun Weather, with its own locations, settings and widgets. All debug builds share one signature, so a new one installs over the previous one without uninstalling.
+
 ## [1.5.2] - 2026-12-02
 
 ### Changed

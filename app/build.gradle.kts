@@ -14,9 +14,29 @@ android {
         targetSdk = 35
         versionCode = ((System.currentTimeMillis() / 1000 - 1767225600) / 60).toInt()
         versionName = "1.5.2"
+        manifestPlaceholders["appLabel"] = "Perun Weather"
+    }
+
+    signingConfigs {
+        // A fixed debug key kept in the repository (debug keys are not secret), so every test build,
+        // local or from GitHub Actions, has the same signature and installs over the previous one.
+        getByName("debug") {
+            storeFile = file("perun-debug.p12")
+            storeType = "pkcs12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            // The test build installs next to the released app, with its own data and widgets.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["appLabel"] = "Perun Debug"
+        }
         release {
             isMinifyEnabled = false
         }
