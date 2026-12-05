@@ -184,6 +184,8 @@ GitHub Actions builds the debug APK, runs unit tests and Android lint. The workf
 gradle :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
+The debug APK is the app `sk.perun.weather.debug`, named Perun Debug, so it installs next to the released app. It is signed with the fixed debug key in `app/perun-debug.p12` (password `android`), so every debug build, local or from GitHub Actions, installs over the previous one. This key is for test builds only; releases are signed with the release key in the Release workflow.
+
 ## Feedback
 
 Bug reports and ideas are welcome in [Issues](../../issues). This is a hobby project, so replies may take a while.

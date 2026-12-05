@@ -11,3 +11,4 @@ local.properties
 *.aab
 *.jks
 *.keystore
+!app/perun-debug.p12
