@@ -384,6 +384,8 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
     val tm=rememberTextMeasurer();val style=TextStyle(color=FText,fontSize=9.sp)
     var press by remember(day.date) { mutableStateOf<Int?>(null) };var drag by remember(day.date) { mutableStateOf<Int?>(null) }
     val selected=drag ?: press
+    // The hours the cursor can choose: the day and, when known, 24:00 (the first hour of the next day).
+    val pts=remember(day,next) { day.hours+listOfNotNull(next) }
     var now by remember(day.date) { mutableLongStateOf(Instant.now().epochSecond) }
     LaunchedEffect(day.date) { while (true) { now=Instant.now().epochSecond;delay(30_000L) } }
     val rows=ForecastPlotRows;val graphHeight=(98+rows.size*rowDp).dp
@@ -393,10 +395,10 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
         val duration=day.end-day.start
         Canvas(Modifier.fillMaxSize().semantics { contentDescription=uiText(R.string.ui_hodinovy_meteogram_value_zrazky_zahrnaju_sneh_vo_vodnom_ek_27b999fc, day.date) }
             .pointerInput(day) {
-                fun nearest(px:Float):Int { val left=36.dp.toPx();val width=(size.width-left-12.dp.toPx()).coerceAtLeast(1f);val t=day.start+((px-left)/width).toDouble().coerceIn(0.0,1.0)*duration;return day.hours.indices.minByOrNull { abs(day.hours[it].time-t) } ?: 0 }
+                fun nearest(px:Float):Int { val left=36.dp.toPx();val width=(size.width-left-12.dp.toPx()).coerceAtLeast(1f);val t=day.start+((px-left)/width).toDouble().coerceIn(0.0,1.0)*duration;return pts.indices.minByOrNull { abs(pts[it].time-t) } ?: 0 }
                 detectTapGestures(onPress={ p->press=nearest(p.x);try { tryAwaitRelease() } finally { press=null } })
             }.pointerInput(day) {
-                fun nearest(px:Float):Int { val left=36.dp.toPx();val width=(size.width-left-12.dp.toPx()).coerceAtLeast(1f);val t=day.start+((px-left)/width).toDouble().coerceIn(0.0,1.0)*duration;return day.hours.indices.minByOrNull { abs(day.hours[it].time-t) } ?: 0 }
+                fun nearest(px:Float):Int { val left=36.dp.toPx();val width=(size.width-left-12.dp.toPx()).coerceAtLeast(1f);val t=day.start+((px-left)/width).toDouble().coerceIn(0.0,1.0)*duration;return pts.indices.minByOrNull { abs(pts[it].time-t) } ?: 0 }
                 detectHorizontalDragGestures(onDragStart={drag=nearest(it.x)},onDragEnd={drag=null},onDragCancel={drag=null}) { c,_->c.consume();drag=nearest(c.position.x) }
             }) {
             val left=36.dp.toPx();val right=size.width-12.dp.toPx();val width=(right-left).coerceAtLeast(1f)
@@ -441,7 +443,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                     val p=previous;val n=next
                     if(p!=null && n!=null && n.time-p.time==3600L) { val a=convert(v,n.v(row.key),u);if(a.isFinite()) drawLine(col(n),Offset(x(p.time),y(convert(v,p.v(row.key),u))),Offset(x(n.time),y(a)),1.4.dp.toPx()) }
                 }
-                val selectedHour=selected?.let { day.hours[it] }
+                val selectedHour=selected?.let { pts[it] }
                 fun label(h:ForecastHour,chosen:Boolean):String {
                     if(!chosen) return number(h)
                     if(v==FV.Rain) {
@@ -456,8 +458,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 val chosenLabel=selectedHour?.let { label(it,true) }
                 val chosenWidth=chosenLabel?.let { tm.measure(it,style).size.width } ?: 0
                 var lastEnd=left-100f
-                day.hours.forEachIndexed { i,h->val xx=x(h.time);val hour=Instant.ofEpochSecond(h.time).atZone(zone).hour
-                    if((i==selected || hour%3==0) && (v!=FV.Pressure || i==selected)) {
+                pts.forEachIndexed { i,h->val xx=x(h.time);val hour=Instant.ofEpochSecond(h.time).atZone(zone).hour
+                    // The first hour of the next day (24:00) gets its value only at the cursor.
+                    if((i==selected || (hour%3==0 && h.time<day.end)) && (v!=FV.Pressure || i==selected)) {
                         val s=label(h,i==selected);val tw=tm.measure(s,style).size.width
                         val at=xx.coerceAtMost((right-tw).coerceAtLeast(left))
                         val chosenX=selectedHour?.let { x(it.time).coerceAtMost((right-chosenWidth).coerceAtLeast(left)) }
@@ -484,7 +487,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 drawLine(color,Offset(xx,badgeY+m.size.height+2*pad),Offset(xx,40.dp.toPx()),.7.dp.toPx())
             }
             if(now in day.start until day.end) cursor(now,FText,uiText(R.string.ui_teraz_e6989b57)+clock(now),0f)
-            selected?.let { cursor(day.hours[it].time,RainBlue,clock(day.hours[it].time),20.dp.toPx()) }
+            selected?.let { cursor(pts[it].time,RainBlue,if(pts[it].time>=day.end) "24:00" else clock(pts[it].time),20.dp.toPx()) }
         }
         var previous=-1000f
         day.hours.forEach { h->
@@ -496,7 +499,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 Box(Modifier.offset(x=dx,y=40.dp).size(24.dp)) { WeatherSymbol(if(wc.isFinite()) wc.toInt() else -1,24.dp,isDay=h.v("is_day")==1.0) }
             }
             // On a day with snow, an hour of rain is marked too, with the drop.
-            if((h.v("snowfall")>0 || (h.v(FV.Rain.key)>0 && day.hours.any { it.v("snowfall")>0 })) && (Instant.ofEpochSecond(h.time).atZone(zone).hour%3==0 || selected?.let { day.hours[it].time==h.time }==true)) {
+            if((h.v("snowfall")>0 || (h.v(FV.Rain.key)>0 && day.hours.any { it.v("snowfall")>0 })) && (Instant.ofEpochSecond(h.time).atZone(zone).hour%3==0 || selected?.let { pts[it].time==h.time }==true)) {
                 // Rain with snow: a drop beside a snowflake, each as large as a single mark.
                 val mixed=h.v("snowfall")>0 && (h.v("rain")>0 || h.v("showers")>0);val markW=if(mixed) 24.dp else 12.dp
                 val snowX=(dx-markW/2).coerceIn(36.dp,(maxWidth-24.dp).coerceAtLeast(36.dp))
@@ -504,7 +507,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
             }
         }
         rows.forEachIndexed { i,row->
-            Box(Modifier.offset(y=(68+i*rowDp).dp).width(36.dp).height(rowDp.dp),contentAlignment=Alignment.Center) { ForecastPlotIcon(row,u,selected?.let { day.hours[it] }) }
+            Box(Modifier.offset(y=(68+i*rowDp).dp).width(36.dp).height(rowDp.dp),contentAlignment=Alignment.Center) { ForecastPlotIcon(row,u,selected?.let { pts[it] }) }
         }
     }
 }

@@ -193,16 +193,8 @@ private fun aqDayName(date:LocalDate,zone:ZoneId):String {
 @Composable private fun AqExpandedDay(day:AqDay,d:AirQualityData,mode:AqMode,air:AirPreferences,location:Location,onStep:(Int)->Unit,onClose:()->Unit) {
     val step by rememberUpdatedState(onStep)
     val rows=aqRows(mode,air.scale)
-    val daylight=remember(day,location.latitude,location.longitude) {
-        buildList<Pair<Long,Long>> {
-            var time=day.start
-            while(time<day.end) {
-                val end=minOf(time+300,day.end)
-                if(SunMoonMath.position(Instant.ofEpochSecond(time+(end-time)/2),location.latitude,location.longitude).sun>=-0.833) add(time to end)
-                time=end
-            }
-        }
-    }
+    // Daylight from sunrise to sunset, the same calculation as the Sun and Moon screen.
+    val daylight=remember(day,location.latitude,location.longitude) { SunMoonMath.daylight(day.start,day.end,location.latitude,location.longitude) }
     Surface(Modifier.fillMaxSize().padding(horizontal=6.dp,vertical=4.dp),color=AqPanel,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,AqEdge)) {
         Column(Modifier.fillMaxSize().padding(horizontal=6.dp)) {
             // A swipe over the header opens the next day (to the left) or the previous one (to the right).
@@ -221,6 +213,8 @@ private fun aqDayName(date:LocalDate,zone:ZoneId):String {
     val tm=rememberTextMeasurer();val style=TextStyle(color=AqText,fontSize=9.sp)
     var press by remember(day.date) { mutableStateOf<Int?>(null) };var drag by remember(day.date) { mutableStateOf<Int?>(null) }
     val selected=drag ?: press
+    // The hours of the day and, when known, 24:00 (the first hour of the next day): the curves run on to it and the cursor can reach it.
+    val idx=remember(day,d) { day.indices+listOfNotNull(day.indices.lastOrNull()?.plus(1)?.takeIf { it<d.times.size && d.times[it]==day.end }) }
     var now by remember(day.date) { mutableLongStateOf(Instant.now().epochSecond) }
     LaunchedEffect(day.date) { while(true) { now=Instant.now().epochSecond;delay(30_000L) } }
     val graphHeight=(70+rows.size*rowDp).dp
@@ -230,35 +224,35 @@ private fun aqDayName(date:LocalDate,zone:ZoneId):String {
         Canvas(Modifier.fillMaxSize().semantics { contentDescription=uiText(R.string.ui_hodinovy_prehlad_value_svetlejsie_pozadie_oznacuje_den_pod_ca158a37, day.date) }
             .pointerInput(day) {
                 fun nearest(px:Float):Int { val left=36.dp.toPx();val width=(size.width-left-12.dp.toPx()).coerceAtLeast(1f);val t=day.start+((px-left)/width).toDouble().coerceIn(0.0,1.0)*duration
-                    return day.indices.indices.minByOrNull { kotlin.math.abs(d.times[day.indices[it]]-t) } ?: 0 }
+                    return idx.indices.minByOrNull { kotlin.math.abs(d.times[idx[it]]-t) } ?: 0 }
                 detectTapGestures(onPress={ p->press=nearest(p.x);try { tryAwaitRelease() } finally { press=null } })
             }
             .pointerInput(day) {
                 fun nearest(px:Float):Int { val left=36.dp.toPx();val width=(size.width-left-12.dp.toPx()).coerceAtLeast(1f);val t=day.start+((px-left)/width).toDouble().coerceIn(0.0,1.0)*duration
-                    return day.indices.indices.minByOrNull { kotlin.math.abs(d.times[day.indices[it]]-t) } ?: 0 }
+                    return idx.indices.minByOrNull { kotlin.math.abs(d.times[idx[it]]-t) } ?: 0 }
                 detectHorizontalDragGestures(onDragStart={ drag=nearest(it.x) },onDragEnd={ drag=null },onDragCancel={ drag=null }) { c,_->c.consume();drag=nearest(c.position.x) }
             }) {
             val left=36.dp.toPx();val right=size.width-12.dp.toPx();val width=(right-left).coerceAtLeast(1f)
             val top=40.dp.toPx();val rh=rowDp.dp.toPx();val bottom=top+rows.size*rh
             fun x(t:Long)=left+(t-day.start).toFloat()/duration*width
             fun text(s:String,xx:Float,yy:Float,c:Color=AqText) { val m=tm.measure(s,style.copy(color=c));drawText(m,topLeft=Offset(xx.coerceIn(left,(right-m.size.width).coerceAtLeast(left)),yy)) }
-            val selectedIndex=selected?.let { day.indices.getOrNull(it) }
+            val selectedIndex=selected?.let { idx.getOrNull(it) }
             rows.forEachIndexed { ri,row->
                 val y0=top+ri*rh
                 drawRect(if(ri%2==0) Color(0xFF202833) else Color(0xFF2A3543),Offset(0f,y0),Size(size.width,rh))
                 daylight.forEach { (a,b)->drawRect(Color(0x0CFFFFFF),Offset(x(a),y0),Size((x(b)-x(a)).coerceAtLeast(0f),rh)) }
                 drawRect(Color(0xFF18212C),Offset(0f,y0),Size(size.width,1.dp.toPx()))
-                val values=day.indices.map { aqValue(d,row,it,air.gas) }
+                val values=idx.map { aqValue(d,row,it,air.gas) }
                 val high=max(values.filter { it.isFinite() }.maxOrNull() ?: 0.0,aqMinTop(row,air.scale,air.gas))
                 // The scale starts at the bottom of the row, as in the expanded day of Forecast.
                 val span=(rh-19.dp.toPx()).coerceAtLeast(1f)
                 fun ya(v:Double)=y0+rh-3.dp.toPx()-(v/high*span).toFloat()
                 var previous:Int?=null
-                day.indices.forEachIndexed { pos,i->
+                idx.forEachIndexed { pos,i->
                     val v=values[pos]
                     if(v.isFinite()) {
                         val color=aqColorAt(d,row,i,air.scale);val point=Offset(x(d.times[i]),ya(v));val p=previous
-                        if(p!=null && d.times[i]-d.times[day.indices[p]]==3600L) drawLine(color,Offset(x(d.times[day.indices[p]]),ya(values[p])),point,1.4.dp.toPx())
+                        if(p!=null && d.times[i]-d.times[idx[p]]==3600L) drawLine(color,Offset(x(d.times[idx[p]]),ya(values[p])),point,1.4.dp.toPx())
                         drawCircle(color,1.3.dp.toPx(),point);previous=pos
                     } else previous=null
                 }
@@ -266,11 +260,11 @@ private fun aqDayName(date:LocalDate,zone:ZoneId):String {
                 val unit=aqUnit(row,air.gas)
                 val chosenLabel=selected?.takeIf { values.getOrNull(it)?.isFinite()==true }?.let { label(it)+(if(unit.isEmpty()) "" else " "+unit) }
                 val chosenWidth=chosenLabel?.let { tm.measure(it,style).size.width } ?: 0
-                val chosenX=selected?.let { x(d.times[day.indices[it]]).coerceAtMost(right-chosenWidth).coerceAtLeast(left) }
+                val chosenX=selected?.let { x(d.times[idx[it]]).coerceAtMost(right-chosenWidth).coerceAtLeast(left) }
                 var lastEnd=left-100f
-                day.indices.forEachIndexed { pos,i->
+                idx.forEachIndexed { pos,i->
                     val xx=x(d.times[i]);val hour=Instant.ofEpochSecond(d.times[i]).atZone(d.zone).hour
-                    if(hour%3==0 && values[pos].isFinite() && pos!=selected) {
+                    if(hour%3==0 && d.times[i]<day.end && values[pos].isFinite() && pos!=selected) {
                         val s=label(pos);val tw=tm.measure(s,style).size.width;val at=xx.coerceAtMost(right-tw).coerceAtLeast(left)
                         val overlap=chosenX!=null && at<chosenX+chosenWidth+3.dp.toPx() && at+tw>chosenX-3.dp.toPx()
                         if(!overlap && at>=lastEnd+3.dp.toPx()) { text(s,at,y0+3.dp.toPx(),aqColorAt(d,row,i,air.scale));lastEnd=at+tw }
@@ -288,7 +282,7 @@ private fun aqDayName(date:LocalDate,zone:ZoneId):String {
                 drawText(m,topLeft=Offset(bx,badgeY+pad));drawLine(color,Offset(xx,badgeY+m.size.height+2*pad),Offset(xx,top),.7.dp.toPx())
             }
             if(now in day.start until day.end) cursor(now,AqText,uiText(R.string.ui_teraz_e6989b57)+clock(now),0f)
-            selectedIndex?.let { cursor(d.times[it],AqBlue,clock(d.times[it]),20.dp.toPx()) }
+            selectedIndex?.let { cursor(d.times[it],AqBlue,if(d.times[it]>=day.end) "24:00" else clock(d.times[it]),20.dp.toPx()) }
         }
         rows.forEachIndexed { i,row->
             Box(Modifier.offset(y=(40f+i*rowDp).dp).width(36.dp).height(rowDp.dp),contentAlignment=Alignment.Center) { AqPlotIcon(row,air.gas) }

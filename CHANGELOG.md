@@ -10,6 +10,8 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ### Fixed
 
+- Forecast and Air quality and pollen, the expanded day: the cursor reaches 24:00 (the first hour of the next day). In Air quality and pollen the curves now run on to midnight too, and the day band follows sunrise and sunset exactly as on the Sun and Moon screen.
+- Alerts: the tabs Warnings and Nearby events share the width equally, with the labels centred.
 - Day bands in the charts (the expanded day, the widget Day by hours, the long-term forecast, the Sun and Moon screen) run from sunrise to sunset as the Sun and Moon screen calculates them. Before, they covered whole hours, so they could start or end up to an hour off.
 - Forecast, the expanded day, and the widget Day by hours: the curves run on to midnight. The values are for the full hours, so the lines used to end at 23:00 and the last hour stayed empty; now they continue to 0:00 of the next day when the forecast has it.
 

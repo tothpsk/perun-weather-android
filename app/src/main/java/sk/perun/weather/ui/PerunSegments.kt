@@ -19,14 +19,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable internal fun PerunSegments(labels:List<String>,selected:Int,onSelect:(Int)->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,compact:Boolean=false) {
+@Composable internal fun PerunSegments(labels:List<String>,selected:Int,onSelect:(Int)->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,compact:Boolean=false,equal:Boolean=false) {
+    // equal: the segments share the full width in equal parts, each label centred (tabs).
     val shape=RoundedCornerShape(50)
     Box((if(compact) modifier else modifier.fillMaxWidth()).clip(shape).background(Color(0xFF262B36)).border(1.dp,Color(0xFF4B586C),shape).padding(4.dp)) {
-        Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(if(compact) 2.dp else 4.dp)) {
+        Row((if(equal) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(if(compact) 2.dp else 4.dp)) {
             labels.forEachIndexed { index,label ->
                 val active=index==selected
                 // Compact segments are 48 dp tall overall (40 + 2×4 padding), matching the pills on Sun & Moon.
-                Box(Modifier.heightIn(min=if(compact) 40.dp else 44.dp).clip(shape).background(if(active && enabled) Color(0xFF4FC3F7) else Color.Transparent)
+                Box((if(equal) Modifier.weight(1f) else Modifier).heightIn(min=if(compact) 40.dp else 44.dp).clip(shape).background(if(active && enabled) Color(0xFF4FC3F7) else Color.Transparent)
                     .selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(index)}).padding(horizontal=if(compact) 14.dp else 16.dp,vertical=if(compact) 6.dp else 8.dp),contentAlignment=Alignment.Center) {
                     Text(label,color=if(!enabled) Color(0xFF9AA6B7) else if(active) Color(0xFF10131A) else Color(0xFFBBC4D2),fontSize=if(compact) 14.sp else 13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,softWrap=false)
                 }
