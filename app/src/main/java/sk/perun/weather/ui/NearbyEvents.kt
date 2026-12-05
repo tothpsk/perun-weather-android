@@ -135,9 +135,9 @@ internal fun eventAgo(time: Instant,now: Instant): String {
 }
 internal fun magnitudeText(m: Double?): String = if (m==null) "?" else String.format(appLocale(),"%.1f",m)
 /** "Czech Republic · 112 km N · hĺbka 10 km · pred 10 h". */
-internal fun eventLine(e: NearbyEvent,now: Instant): String = listOfNotNull(
+internal fun eventLine(e: NearbyEvent,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
     e.title.takeIf { it.isNotBlank() },
-    uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+cardinal(e.bearing),
+    uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
     e.depthKm?.let { uiText(R.string.events_depth,it.roundToInt()) },
     eventAgo(e.time,now),
 ).joinToString(" · ")
