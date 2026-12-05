@@ -84,7 +84,10 @@ class NearbyNotifyTest : ResourceStringsTestBase() {
         // A longer interval of the rule.
         val hour=lightRule.copy(extra=60.0)
         assertNull(lightningToNotify(listOf(newer),hour,lat,lon,state,later))
-        assertEquals(newer,lightningToNotify(listOf(newer),hour,lat,lon,state,now.plusSeconds(60*60)))
+        // Strikes older than 30 minutes no longer count.
+        assertNull(lightningToNotify(listOf(newer),hour,lat,lon,state,now.plusSeconds(60*60)))
+        val recent=Strike(now.plusSeconds(50*60),lat+0.1,lon,"MTG-I1")
+        assertEquals(recent,lightningToNotify(listOf(newer,recent),hour,lat,lon,state,now.plusSeconds(60*60)))
         // The state survives storing.
         assertEquals(state,LightningRuleState.decode(state.encode()))
         assertNull(LightningRuleState.decode(null)); assertNull(LightningRuleState.decode("x"))
