@@ -160,7 +160,7 @@
     <string name="nt_ev_freezing">"Freezing rain or drizzle"</string>
     <string name="nt_ev_heavy">"Heavy rain"</string>
     <string name="nt_event_detail">"According to the model forecast, not an observation"</string>
-    <string name="nt_events_note">"Phenomena are evaluated from the weather code in the model forecast for the chosen next hours. This is neither an observation nor an official alert – those have their own Alerts section. Lightning and earthquake notifications are in the group Nearby events."</string>
+    <string name="nt_events_note">"Phenomena are evaluated from the weather code in the model forecast for the chosen next hours. This is neither an observation nor an official alert – those have their own Alerts section. Lightning, earthquake and fire notifications are in the group Nearby events."</string>
     <string name="wg_name_compact">"Perun – compact"</string>
     <string name="wg_name_now">"Perun – current conditions"</string>
     <string name="wg_name_meteo">"Perun – meteogram"</string>
@@ -230,4 +230,20 @@
     <string name="nt_nb_depth">"depth %1$s"</string>
     <string name="nt_nb_last_strike">"Last strike %1$s"</string>
     <string name="nt_nb_delay">"Data may be up to %1$d min behind"</string>
+    <string name="nt_nb_fire_title">"Fire"</string>
+    <string name="nt_nb_danger_title">"Fire danger"</string>
+    <string name="nt_nb_fire_distance">"Fire closer than"</string>
+    <string name="nt_nb_danger_class">"Fire danger from class"</string>
+    <string name="nt_nb_danger_day">"For day"</string>
+    <string name="nt_nb_day_today">"today"</string>
+    <string name="nt_nb_day_tomorrow">"tomorrow"</string>
+    <string name="nt_nb_from_class">"from %1$s"</string>
+    <string name="nt_nb_fire_note">"Checked during the background refresh. Each fire notifies once; again only when satellites detect it at least 12 h after the last notification, meanwhile new detections silently update the same notification. In the group “Nearby events”. Satellite detections are about 3 h behind – this is not a fire report."</string>
+    <string name="nt_nb_danger_note">"Once a day per location and rule, not before 7:00, in the group “Nearby events”. EFFIS forecast (ECMWF), not an official warning."</string>
+    <string name="nt_nb_fire_notify">"Fire"</string>
+    <string name="nt_nb_fire_delay">"Satellite detection, about 3 h behind"</string>
+    <string name="nt_nb_danger_notify_today">"Fire danger today: %1$s"</string>
+    <string name="nt_nb_danger_notify_tomorrow">"Fire danger tomorrow: %1$s"</string>
+    <string name="nt_nb_danger_source">"EFFIS forecast (Copernicus, ECMWF), not a warning"</string>
+    <string name="nt_nb_fire_max">"max %1$s MW"</string>
 </resources>

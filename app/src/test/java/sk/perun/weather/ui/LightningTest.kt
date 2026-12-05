@@ -239,17 +239,22 @@ class LightningTest : ResourceStringsTestBase() {
 
     @Test fun togglesKeepOneTypeOn() {
         val both=setOf(NearbyType.Earthquake,NearbyType.Lightning)
+        val all=both+NearbyType.Fire
         assertEquals(setOf(NearbyType.Lightning),toggleType(both,NearbyType.Earthquake))
         assertEquals(setOf(NearbyType.Lightning),toggleType(setOf(NearbyType.Lightning),NearbyType.Lightning))
         assertEquals(both,toggleType(setOf(NearbyType.Lightning),NearbyType.Earthquake))
-        // Fires are disabled until their step.
-        assertEquals(both,toggleType(both,NearbyType.Fire))
+        // Fires are a type like the others now.
+        assertEquals(all,toggleType(both,NearbyType.Fire))
+        assertEquals(setOf(NearbyType.Fire),toggleType(setOf(NearbyType.Fire,NearbyType.Lightning),NearbyType.Lightning))
+        assertEquals(setOf(NearbyType.Fire),toggleType(setOf(NearbyType.Fire),NearbyType.Fire))
         val p=FakePrefs()
-        assertEquals(both,readTypes(p))
+        assertEquals(all,readTypes(p))
         writeTypes(p,setOf(NearbyType.Lightning))
         assertEquals(setOf(NearbyType.Lightning),readTypes(p))
         p.edit().putBoolean("showLightning",false).apply()
         assertEquals(setOf(NearbyType.Earthquake),readTypes(p))
+        writeTypes(p,setOf(NearbyType.Fire))
+        assertEquals(setOf(NearbyType.Fire),readTypes(p))
     }
 
     @Test fun combinedListNewestFirst() {
@@ -290,7 +295,7 @@ class LightningTest : ResourceStringsTestBase() {
 }
 
 /** SharedPreferences in memory for the JVM tests. */
-private class FakePrefs : SharedPreferences {
+internal class FakePrefs : SharedPreferences {
     val map=HashMap<String,Any?>()
     override fun getAll(): MutableMap<String,*> = map
     override fun getString(key: String,defValue: String?) = map[key] as? String ?: defValue

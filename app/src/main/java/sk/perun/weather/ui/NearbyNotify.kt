@@ -4,6 +4,7 @@ import android.content.Context
 import sk.perun.weather.R
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -12,11 +13,32 @@ import kotlin.math.roundToInt
  * Notification rules of the group Nearby events, checked in the background refresh (RefreshWorker, at most every 15
  * minutes, no worker of their own). Earthquake: magnitude at least threshold within extra km, each earthquake once.
  * Lightning: a strike within threshold km, again with a sound at the earliest after extra minutes and only for a newer
- * strike; in between, newer strikes update the same notification silently.
+ * strike; in between, newer strikes update the same notification silently. Fire: a detection within threshold km, one
+ * notification per fire (see firesToNotify). Fire danger: class at least threshold (FireDangerClass ordinal) for today
+ * (extra 0) or tomorrow (extra 1), once a day per place and rule.
  */
 internal object NearbyRules {
     const val Quake="nb_quake"
     const val Lightning="nb_lightning"
+    const val Fire="nb_fire"
+    const val Danger="nb_fire_danger"
+    val FireKm=listOf(10,25,50,100)
+    const val DefaultFireKm=25
+    /** Classes a fire danger rule can start from: high, very high, extreme (extreme includes very extreme). */
+    val DangerClasses=listOf(FireDangerClass.High,FireDangerClass.VeryHigh,FireDangerClass.Extreme)
+    val DefaultDangerClass=FireDangerClass.VeryHigh
+    const val DefaultDangerDay=1
+    /** Detections from this period count: GWIS is about 3 hours behind and the background interval can be long. */
+    const val FireWindowHours=24L
+    /** A fire already announced sounds again only for new detections at least this long after its last loud notification. */
+    const val FireRenotifyHours=12L
+    const val MaxFiresPerRun=3
+    /** A fire notification goes away this long after its last detection. */
+    const val FireKeepHours=12L
+    /** Remembered announced detections: a week, at most this many (a big fire has hundreds). */
+    const val KeepFireIds=3000
+    /** Fire danger is not announced before this hour of the place (a rule for tomorrow would otherwise ring after midnight). */
+    const val DangerFromHour=7
     val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,4.5,5.0,5.5,6.0)
     val QuakeKm=listOf(50,100,300,500,1000)
     val LightningKm=listOf(10,25,50,100)
@@ -37,7 +59,7 @@ internal object NearbyRules {
     /** Remembered announced earthquakes: a week, at most this many. */
     const val KeepNotifiedDays=7L
     const val KeepNotified=300
-    fun isNearby(metric: String)=metric==Quake || metric==Lightning
+    fun isNearby(metric: String)=metric==Quake || metric==Lightning || metric==Fire || metric==Danger
 }
 
 /** Magnitude as shown (one decimal), so that "M 3,0" on the screen also fulfils "M at least 3,0". */
@@ -99,15 +121,70 @@ internal fun lightningCheck(strikes: List<Strike>,r: NotifyRule,latitude: Double
 }
 
 /** Entries "place|id|epoch second" of announced earthquakes: older than a week dropped, at most the newest [NearbyRules.KeepNotified]. */
-internal fun trimNotified(entries: Collection<String>,now: Instant): Set<String> {
+internal fun trimNotified(entries: Collection<String>,now: Instant,keep: Int=NearbyRules.KeepNotified): Set<String> {
     val from=now.minus(Duration.ofDays(NearbyRules.KeepNotifiedDays)).epochSecond
     return entries.mapNotNull { e -> e.substringAfterLast('|').toLongOrNull()?.let { e to it } }.filter { it.second>=from }
-        .sortedByDescending { it.second }.take(NearbyRules.KeepNotified).map { it.first }.toSet()
+        .sortedByDescending { it.second }.take(keep).map { it.first }.toSet()
 }
 internal fun notifiedEntry(placeKey: String,id: String,at: Instant)=placeKey+"|"+id+"|"+at.epochSecond
 /** IDs of the earthquakes already announced for a place. */
 internal fun notifiedIds(entries: Collection<String>,placeKey: String): Set<String> =
     entries.filter { it.startsWith("$placeKey|") }.map { it.removePrefix("$placeKey|").substringBeforeLast('|') }.toSet()
+
+/** Detections already announced for a place with the time of the loud notification they count for. */
+internal fun announcedDetections(entries: Collection<String>,placeKey: String): Map<String,Instant> =
+    entries.filter { it.startsWith("$placeKey|") }.mapNotNull { e ->
+        val rest=e.removePrefix("$placeKey|"); val at=rest.substringAfterLast('|').toLongOrNull() ?: return@mapNotNull null
+        rest.substringBeforeLast('|') to Instant.ofEpochSecond(at)
+    }.groupBy({ it.first },{ it.second }).mapValues { (_,v) -> v.max() }
+
+/**
+ * A fire to show for a rule. anchor: the detection whose ID names the notification (the first one announced, so a fire
+ * keeps its notification while it grows); fresh: its detections not announced before, stored with [stamp] (now when
+ * loud, otherwise the time of the last loud notification, so silent updates never push the re-notify time ahead).
+ */
+internal data class FireFinding(val fire: Fire,val rule: NotifyRule,val loud: Boolean,val anchor: String,val fresh: List<String>,val stamp: Instant)
+
+/**
+ * Fires to show now: detections of the last [NearbyRules.FireWindowHours] grouped into fires, the nearest detection
+ * within a rule's km, at least one detection not announced before. A fire none of whose detections was announced is
+ * new (sound). One with announced detections sounds again only when the last loud notification is at least
+ * [NearbyRules.FireRenotifyHours] old (it flared up again on a later pass); otherwise it silently updates the
+ * notification still shown. Newest first, at most [NearbyRules.MaxFiresPerRun].
+ */
+internal fun firesToNotify(detections: List<FireDetection>,rules: List<NotifyRule>,latitude: Double,longitude: Double,announced: Map<String,Instant>,now: Instant): List<FireFinding> {
+    val fireRules=rules.filter { it.metric==NearbyRules.Fire }.sortedBy { it.threshold }
+    if (fireRules.isEmpty()) return emptyList()
+    val from=now.minus(Duration.ofHours(NearbyRules.FireWindowHours))
+    val recent=detections.filter { !it.time.isBefore(from) && !it.time.isAfter(now.plusSeconds(3600)) }
+    return firesOf(recent,latitude,longitude).mapNotNull { f ->
+        val rule=fireRules.firstOrNull { f.nearestKm<=it.threshold } ?: return@mapNotNull null
+        val ids=f.detections.map { it.id }
+        val fresh=ids.filter { it !in announced }
+        if (fresh.isEmpty()) return@mapNotNull null
+        val known=ids.mapNotNull { id -> announced[id]?.let { id to it } }
+        val last=known.maxOfOrNull { it.second }
+        val loud=last==null || !now.isBefore(last.plus(Duration.ofHours(NearbyRules.FireRenotifyHours)))
+        val anchor=known.minWithOrNull(compareBy<Pair<String,Instant>>({ it.second },{ it.first }))?.first ?: ids.first()
+        FireFinding(f,rule,loud,anchor,fresh,if (loud) now else last!!)
+    }.sortedWith(compareByDescending<FireFinding> { it.fire.last }.thenBy { it.anchor }).take(NearbyRules.MaxFiresPerRun)
+}
+
+/** A fire danger rule to announce: the day it is about and the values of that day. */
+internal data class DangerFinding(val rule: NotifyRule,val date: LocalDate,val values: FwiValues)
+internal fun dangerDate(r: NotifyRule,today: LocalDate): LocalDate = today.plusDays(if (r.extra>=0.5) 1 else 0)
+/**
+ * A fire danger rule fires when the class of its day (today or tomorrow) is at least its threshold, from
+ * [NearbyRules.DangerFromHour] of the place, and not yet for that day ([lastDate]: the day announced last, ISO).
+ */
+internal fun dangerCheck(r: NotifyRule,days: Map<LocalDate,FwiValues?>,today: LocalDate,hour: Int,lastDate: String?): DangerFinding? {
+    if (hour<NearbyRules.DangerFromHour) return null
+    val date=dangerDate(r,today)
+    if (lastDate==date.toString()) return null
+    val v=days[date] ?: return null
+    if (fireDangerClass(v.fwi).ordinal<r.threshold.roundToInt()) return null
+    return DangerFinding(r,date,v)
+}
 
 private val NotifyTime: DateTimeFormatter=DateTimeFormatter.ofPattern("HH:mm")
 private fun dayTime()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm"),appLocale())
@@ -146,11 +223,40 @@ internal fun lightningNotice(f: LightningFinding,latitude: Double,longitude: Dou
     return NearbyNotice(title,facts+"\n"+uiText(R.string.nt_nb_delay,minutes))
 }
 
+/**
+ * "Pozar 28 km SV · Senec · 13:12": distance and direction of the nearest detection, the place of the fire (when known)
+ * and the time of the last detection; expanded "6 detekcii · najvyssia 12,4 MW" and the satellite delay.
+ */
+internal fun fireNotice(f: Fire,place: QuakePlace?,zone: ZoneId,direction: (Double)->String=::cardinal): NearbyNotice {
+    val title=listOfNotNull(
+        uiText(R.string.nt_nb_fire_notify)+" "+km(f.nearestKm)+" "+direction(f.nearestBearing),
+        place?.let { fireTitle(it) }?.takeIf { it.isNotBlank() },
+        f.last.atZone(zone).format(NotifyTime),
+    ).joinToString(" · ")
+    val facts=listOfNotNull(firePill(f),f.maxFrp?.let { uiText(R.string.nt_nb_fire_max,frpText(it)) }).joinToString(" · ")
+    return NearbyNotice(title,facts+"\n"+uiText(R.string.nt_nb_fire_delay))
+}
+
+/** "Poziarne nebezpecenstvo zajtra: velmi vysoke · Petrzalka"; expanded "FWI 41,2 · Po 7. 12." and the source. */
+internal fun dangerNotice(f: DangerFinding,placeName: String,today: LocalDate): NearbyNotice {
+    val cls=uiText(fireDangerClass(f.values.fwi).label)
+    val head=uiText(if (f.date==today) R.string.nt_nb_danger_notify_today else R.string.nt_nb_danger_notify_tomorrow,cls)
+    val title=listOf(head,placeName).filter { it.isNotBlank() }.joinToString(" · ")
+    val facts="FWI "+String.format(appLocale(),"%.1f",f.values.fwi)+" · "+dangerDayLabel(f.date,today)+" "+f.date.format(DateTimeFormatter.ofPattern(appPattern("d. M."),appLocale()))
+    return NearbyNotice(title,facts+"\n"+uiText(R.string.nt_nb_danger_source))
+}
+
 /** How long a nearby notification stays: an earthquake a day after it happened, lightning an hour after the last strike (at least a minute). */
 internal fun quakeTimeout(e: NearbyEvent,now: Instant): Long =
     Duration.between(now,e.time.plusSeconds(NearbyRules.QuakeKeepHours*3600)).toMillis().coerceAtLeast(60_000L)
 internal fun lightningTimeout(f: LightningFinding,now: Instant): Long =
     Duration.between(now,f.last.plusSeconds(NearbyRules.LightningKeepMinutes*60)).toMillis().coerceAtLeast(60_000L)
+
+internal fun fireTimeout(f: Fire,now: Instant): Long =
+    Duration.between(now,f.last.plusSeconds(NearbyRules.FireKeepHours*3600)).toMillis().coerceAtLeast(60_000L)
+/** A fire danger notification stays until the end of its day. */
+internal fun dangerTimeout(date: LocalDate,zone: ZoneId,now: Instant): Long =
+    Duration.between(now,date.plusDays(1).atStartOfDay(zone).toInstant()).toMillis().coerceAtLeast(60_000L)
 
 /** The header of the nearby notifications of a place when there are two or more: "Udalosti v okoli · Petrzalka". */
 internal fun nearbyGroupTitle(placeName: String)=uiText(R.string.nt_group_nearby)+" · "+placeName
@@ -158,6 +264,10 @@ internal fun nearbyGroupTitle(placeName: String)=uiText(R.string.nt_group_nearby
 /** Label of a rule in the list of rules: "Zemetrasenie · M >= 3,0 · do 300 km", "Blesk · do 25 km · znova najskor o 30 min". */
 internal fun nearbyRuleLabel(r: NotifyRule): String = when (r.metric) {
     NearbyRules.Quake ->uiText(R.string.nt_nb_quake_title)+" · M ≥ "+magnitudeText(r.threshold)+" · "+uiText(R.string.nt_nb_within_km,r.extra.roundToInt())
+    NearbyRules.Fire ->uiText(R.string.nt_nb_fire_title)+" · "+uiText(R.string.nt_nb_within_km,r.threshold.roundToInt())
+    NearbyRules.Danger ->uiText(R.string.nt_nb_danger_title)+" · "+
+        uiText(R.string.nt_nb_from_class,uiText(FireDangerClass.entries[r.threshold.roundToInt().coerceIn(0,FireDangerClass.entries.lastIndex)].label))+" · "+
+        uiText(if (r.extra>=0.5) R.string.nt_nb_day_tomorrow else R.string.nt_nb_day_today)
     else ->uiText(R.string.nt_nb_lightning_title)+" · "+uiText(R.string.nt_nb_within_km,r.threshold.roundToInt())+" · "+uiText(R.string.nt_nb_renotify_short,r.extra.roundToInt())
 }
 
@@ -166,8 +276,10 @@ internal const val NearbyFocusPrefix="nearby:"
 internal fun nearbyFocus(alert: String?): String? = alert?.takeIf { it.startsWith(NearbyFocusPrefix) }?.removePrefix(NearbyFocusPrefix)?.ifBlank { null }
 
 /** One check of the nearby rules of a place; network errors leave everything for the next run. */
-internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,LightningFinding>>)
-internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant): NearbyFindings {
+internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,LightningFinding>>,
+    val fires: List<FireFinding> = emptyList(),val danger: List<DangerFinding> = emptyList())
+internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant,
+    fireAnnounced: Map<String,Instant> = emptyMap(),dangerStates: Map<String,String?> = emptyMap(),hideLow: Boolean=true): NearbyFindings {
     val quakeRules=rules.filter { it.metric==NearbyRules.Quake }
     val lightRules=rules.filter { it.metric==NearbyRules.Lightning }
     val quakes=if (quakeRules.isEmpty()) emptyList() else runCatching {
@@ -180,5 +292,20 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
         val km=lightRules.maxOf { it.threshold.roundToInt() }.coerceAtLeast(1)
         parseLightning(String(fetchBytes(lightningUrl(l.latitude,l.longitude,km,NearbyRules.LightningWindowMinutes,LightningRadiusLimit)),Charsets.UTF_8))
     }.getOrNull()?.let { all -> lightRules.mapNotNull { r -> lightningCheck(all,r,l.latitude,l.longitude,states[r.id],now)?.let { r to it } } }.orEmpty()
-    return NearbyFindings(quakes,strikes)
+    val fireRules=rules.filter { it.metric==NearbyRules.Fire }
+    val fires=if (fireRules.isEmpty()) emptyList() else runCatching {
+        // A few km more than the largest rule, so a fire at the edge is clustered whole.
+        val km=fireRules.maxOf { it.threshold.roundToInt() }.coerceAtLeast(1)+5
+        parseFires(String(fetchBytes(fireUrl(l.latitude,l.longitude,km,fireQueryStartHours(now,NearbyRules.FireWindowHours),hideLow)),Charsets.UTF_8)).detections
+            .filter { !(hideLow && isLowConfidence(it)) }
+    }.getOrNull()?.let { firesToNotify(it,fireRules,l.latitude,l.longitude,fireAnnounced,now) }.orEmpty()
+    val dangerRules=rules.filter { it.metric==NearbyRules.Danger }
+    val danger=if (dangerRules.isEmpty()) emptyList() else {
+        val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
+        val local=now.atZone(zone); val today=local.toLocalDate()
+        val due=dangerRules.filter { local.hour>=NearbyRules.DangerFromHour && dangerStates[it.id]!=dangerDate(it,today).toString() }
+        val days=due.map { dangerDate(it,today) }.distinct().associateWith { loadDangerDay(l.latitude,l.longitude,it) }
+        due.mapNotNull { dangerCheck(it,days,today,local.hour,dangerStates[it.id]) }
+    }
+    return NearbyFindings(quakes,strikes,fires,danger)
 }

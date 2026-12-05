@@ -180,8 +180,9 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
     val eventSettings=rememberNearbySettings()
     val lightSettings=rememberLightningSettings()
+    val fireSettings=rememberFireSettings()
     val (types,setTypes)=rememberNearbyTypes()
-    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types
+    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types
     var events by remember(location) { mutableStateOf<NearbyData?>(null) }
     var eventsLoading by remember(location) { mutableStateOf(false) }
     var eventsFailed by remember(location) { mutableStateOf(false) }
@@ -207,17 +208,41 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             }
         }
     }
-    // Pull-to-refresh and the refresh button of the map: earthquakes and lightning again, past the cache.
-    fun reloadEvents() { if (!eventsLoading && !lightLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; eventsReload++ } }
-    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading || lightLoading else loading,onRefresh={
+    // Fires: loaded when the tab opens and every 30 minutes while it is on the screen (cached as long; the URL changes hourly).
+    var fires by remember(location) { mutableStateOf<FireData?>(null) }
+    var firesLoading by remember(location) { mutableStateOf(false) }
+    var firesFailed by remember(location) { mutableStateOf(false) }
+    LaunchedEffect(location,tab==1,firesOn,fireSettings,eventsReload) {
+        if (tab!=1 || !firesOn) return@LaunchedEffect
+        var first=true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (first) firesLoading=true
+                try { fires=withContext(Dispatchers.IO) { loadFires(location,fireSettings) }; firesFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { firesFailed=true } finally { firesLoading=false; first=false }
+                delay(FireRefreshMs)
+            }
+        }
+    }
+    // Fire danger of the place: six days, cached per place and day; again on a manual refresh and on a new day.
+    var danger by remember(location) { mutableStateOf<FireDangerBand?>(null) }
+    var dangerFailed by remember(location) { mutableStateOf(false) }
+    val dangerDay=java.time.LocalDate.now()
+    LaunchedEffect(location,tab==1,firesOn,dangerDay,eventsReload) {
+        if (tab!=1 || !firesOn) return@LaunchedEffect
+        try { danger=withContext(Dispatchers.IO) { loadDanger(location) }; dangerFailed=danger?.failed==true } catch (e: CancellationException) { throw e } catch (e: Exception) { dangerFailed=true }
+    }
+    // Pull-to-refresh and the refresh button of the map: earthquakes, lightning and fires again, past the cache.
+    fun reloadEvents() { if (!eventsLoading && !lightLoading && !firesLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; if (firesOn) firesLoading=true; eventsReload++ } }
+    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading || lightLoading || firesLoading else loading,onRefresh={
         if (tab==1) reloadEvents()
         else if (!loading) { NetCache.invalidate(); loading=true; reload++ }
     },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            val count=nearbyItems(events?.events,light?.storms,types).size
+            val count=nearbyItems(events?.events,light?.storms,types,fires?.fires).size
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
-            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed),
-                loading=eventsLoading || lightLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed)
+            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed) || (firesOn && firesFailed),
+                loading=eventsLoading || lightLoading || firesLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed,
+                fireData=fires,danger=danger,dangerFailed=dangerFailed)
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }

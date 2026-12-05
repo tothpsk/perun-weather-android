@@ -63,7 +63,8 @@ import kotlin.math.sin
 
 /**
  * loc is "active" (follows the selected place) or a BackgroundRefresh.locationKey. Event rules keep the forecast window in hours as threshold.
- * Nearby rules (NearbyRules): earthquake threshold = magnitude, extra = km; lightning threshold = km, extra = re-notify minutes.
+ * Nearby rules (NearbyRules): earthquake threshold = magnitude, extra = km; lightning threshold = km, extra = re-notify minutes;
+ * fire threshold = km; fire danger threshold = FireDangerClass ordinal, extra = day (0 today, 1 tomorrow).
  */
 internal data class NotifyRule(val id:String,val metric:String,val above:Boolean,val threshold:Double,val loc:String="active",val extra:Double=0.0)
 internal data class NotificationSettings(
@@ -244,6 +245,8 @@ internal object Notifier {
         RuleMetric("ev_heavy",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_heavy)},
         RuleMetric(NearbyRules.Quake,K_NEARBY,G_NEARBY,1,0.0) {uiText(R.string.nt_nb_quake_title)},
         RuleMetric(NearbyRules.Lightning,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_lightning_title)},
+        RuleMetric(NearbyRules.Fire,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_fire_title)},
+        RuleMetric(NearbyRules.Danger,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_danger_title)},
     )
     val CurrentOptions=listOf("wind","gust","rain","prob","uv","humidity","pressure","cloud","visibility","dew","feels")
     val StatusOptions=listOf("feels","precip","snow","prob","wind","gust","cloud","uv","humidity","dew","pressure","visibility","aqi","pm2_5","pm10","nitrogen_dioxide","ozone","sulphur_dioxide","carbon_monoxide","alder_pollen","birch_pollen","grass_pollen","mugwort_pollen","ragweed_pollen","olive_pollen")
@@ -567,6 +570,9 @@ internal object Notifier {
     private fun nearbyId(key:String,ref:String)=NearbyIdBase+((key+"|"+ref).hashCode() and 0x7FFF)
     private const val NearbyNotified="nearbyQuakes"
     private fun lightningStateKey(r:NotifyRule,key:String)="rule_"+r.id+"_nbl_"+key
+    /** Announced fire detections ("place|D:id|epoch"), apart from the earthquakes so a big fire never pushes them out. */
+    private const val NearbyFires="nearbyFires"
+    private fun dangerStateKey(r:NotifyRule,key:String)="rule_"+r.id+"_nbd_"+key
     /**
      * Earthquake and lightning rules of a place, in the same background run as the other rules: each earthquake is
      * announced once (its ID is kept for a week), a lightning rule again only after its interval and for a newer strike.
@@ -579,14 +585,17 @@ internal object Notifier {
         val zone=runCatching { java.time.ZoneId.of(l.timezone) }.getOrNull() ?: java.time.ZoneId.systemDefault()
         val entries=p.getStringSet(NearbyNotified,null)?.toSet() ?: emptySet()
         val states=rules.filter { it.metric==NearbyRules.Lightning }.associate { it.id to LightningRuleState.decode(p.getString(lightningStateKey(it,key),null)) }
+        val fireEntries=p.getStringSet(NearbyFires,null)?.toSet() ?: emptySet()
+        val dangerStates=rules.filter { it.metric==NearbyRules.Danger }.associate { it.id to p.getString(dangerStateKey(it,key),null) }
+        val hideLow=FireSettings.read(NearbySettings.prefs(c)).hideLow
         val found=withContext(Dispatchers.IO) {
-            try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
+            try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now,announcedDetections(fireEntries,key),dangerStates,hideLow) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
         } ?: return
         val group=nearbyGroup(key)
         fun active()=runCatching { c.getSystemService(NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
             .filter { it.notification.group==group && it.id!=nearbySummaryId(key) }
         val posted=LinkedHashMap<Int,String>()
-        if(found.quakes.isNotEmpty() || found.strikes.isNotEmpty()) {
+        if(found.quakes.isNotEmpty() || found.strikes.isNotEmpty() || found.fires.isNotEmpty() || found.danger.isNotEmpty()) {
             val language=appLocale().language
             fun place(lat:Double,lon:Double):QuakePlace? = QuakePlaces.resolve(c,lat,lon,language).second
             val shown=active().map { it.id }.toSet()
@@ -614,6 +623,33 @@ internal object Notifier {
                     posted[id]=n.title
                 }
                 ed.putString(lightningStateKey(r,key),f.state(states[r.id],now).encode())
+            }
+            // Fires: one notification per fire, named by its first announced detection; quiet updates only while it is shown.
+            if(found.fires.isNotEmpty()) {
+                found.fires.forEach { f ->
+                    val id=nearbyId(key,"F|"+f.anchor)
+                    if(f.loud || id in shown) {
+                        val n=withContext(Dispatchers.IO) { fireNotice(f.fire,place(f.fire.latitude,f.fire.longitude),zone) }
+                        val color=fireAge(f.fire.last,now).argb.toInt();val icon=glyphPicture(Glyph.Fire,color,72,24f)
+                        val nearest=f.fire.detections.minBy { distanceKm(l.latitude,l.longitude,it.latitude,it.longitude) }
+                        show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+                            alert=NearbyFocusPrefix+nearest.id,color=color,group=group,sortKey="1"+(Long.MAX_VALUE-f.fire.last.epochSecond),timeout=fireTimeout(f.fire,now),
+                            silent=!f.loud,subText=notifyPlace(l))
+                        posted[id]=n.title
+                    }
+                }
+                ed.putStringSet(NearbyFires,trimNotified(fireEntries+found.fires.flatMap { f -> f.fresh.map { notifiedEntry(key,it,f.stamp) } },now,NearbyRules.KeepFireIds))
+            }
+            // Fire danger: once a day per rule; the day announced is kept so the next run stays quiet.
+            found.danger.forEach { d ->
+                val id=nearbyId(key,"FD|"+d.rule.id)
+                val today=now.atZone(zone).toLocalDate()
+                val n=dangerNotice(d,notifyPlace(l),today)
+                val color=fireDangerClass(d.values.fwi).argb.toInt();val icon=glyphPicture(Glyph.Fire,color,72,24f)
+                show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+                    alert=NearbyFocusPrefix+"FD",color=color,group=group,sortKey="2"+d.date,timeout=dangerTimeout(d.date,zone,now),subText=notifyPlace(l))
+                posted[id]=n.title
+                ed.putString(dangerStateKey(d.rule,key),d.date.toString())
             }
             ed.apply()
         }
@@ -894,6 +930,9 @@ private val DialogEdge=Color(0xFF4B586C)
     var quakeKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Quake }?.extra?.roundToInt() ?: NearbyRules.DefaultQuakeKm) }
     var lightKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.threshold?.roundToInt() ?: NearbyRules.DefaultLightningKm) }
     var renotify by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.extra?.roundToInt() ?: NearbyRules.DefaultRenotify) }
+    var fireKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Fire }?.threshold?.roundToInt() ?: NearbyRules.DefaultFireKm) }
+    var dangerClass by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Danger }?.threshold?.roundToInt() ?: NearbyRules.DefaultDangerClass.ordinal) }
+    var dangerDay by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Danger }?.extra?.roundToInt() ?: NearbyRules.DefaultDangerDay) }
     var loc by remember { mutableStateOf(initial?.loc ?: "active") }
     val m=Notifier.spec(metric);val event=m.kind==K_EVENT;val nearby=m.kind==K_NEARBY
     val parsed=threshold.replace(',','.').toDoubleOrNull()
@@ -917,13 +956,21 @@ private val DialogEdge=Color(0xFF4B586C)
                         PerunChips(NearbyRules.Magnitudes.map { magnitudeText(it) },NearbyRules.Magnitudes.indexOfFirst { abs(it-quakeMag)<0.01 },{ quakeMag=NearbyRules.Magnitudes[it] })
                         Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
                         PerunChips(NearbyRules.QuakeKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.QuakeKm.indexOf(quakeKm),{ quakeKm=NearbyRules.QuakeKm[it] })
+                    } else if(metric==NearbyRules.Fire) {
+                        Text(uiText(R.string.nt_nb_fire_distance),style=muted,color=DialogMuted)
+                        PerunChips(NearbyRules.FireKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.FireKm.indexOf(fireKm),{ fireKm=NearbyRules.FireKm[it] })
+                    } else if(metric==NearbyRules.Danger) {
+                        Text(uiText(R.string.nt_nb_danger_class),style=muted,color=DialogMuted)
+                        PerunChips(NearbyRules.DangerClasses.map { uiText(it.label) },NearbyRules.DangerClasses.indexOfFirst { it.ordinal==dangerClass },{ dangerClass=NearbyRules.DangerClasses[it].ordinal })
+                        Text(uiText(R.string.nt_nb_danger_day),style=muted,color=DialogMuted)
+                        PerunChips(listOf(uiText(R.string.nt_nb_day_today),uiText(R.string.nt_nb_day_tomorrow)),dangerDay.coerceIn(0,1),{ dangerDay=it })
                     } else {
                         Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
                         PerunChips(NearbyRules.LightningKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.LightningKm.indexOf(lightKm),{ lightKm=NearbyRules.LightningKm[it] })
                         Text(uiText(R.string.nt_nb_renotify),style=muted,color=DialogMuted)
                         PerunChips(NearbyRules.RenotifyMinutes.map { uiText(R.string.nt_nb_minutes,it) },NearbyRules.RenotifyMinutes.indexOf(renotify),{ renotify=NearbyRules.RenotifyMinutes[it] })
                     }
-                    Text(uiText(R.string.nt_nb_note),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
+                    Text(uiText(when(metric) { NearbyRules.Fire->R.string.nt_nb_fire_note;NearbyRules.Danger->R.string.nt_nb_danger_note;else->R.string.nt_nb_note }),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
                 } else if(event) {
                     Text(uiText(R.string.nt_rule_window),style=MaterialTheme.typography.labelLarge,color=DialogMuted)
                     PerunChips(Notifier.EventWindows.map { uiText(R.string.nt_hours_n,it) },Notifier.EventWindows.indexOf(window).coerceAtLeast(0),{ window=Notifier.EventWindows[it] })
@@ -945,7 +992,12 @@ private val DialogEdge=Color(0xFF4B586C)
         },
         confirmButton={ TextButton(enabled=event || nearby || parsed!=null,onClick={
             val id=initial?.id ?: java.lang.Long.toString(System.currentTimeMillis(),36)
-            if(nearby) onSave(if(metric==NearbyRules.Quake) NotifyRule(id,metric,true,quakeMag,loc,quakeKm.toDouble()) else NotifyRule(id,metric,true,lightKm.toDouble(),loc,renotify.toDouble()))
+            if(nearby) onSave(when(metric) {
+                NearbyRules.Quake->NotifyRule(id,metric,true,quakeMag,loc,quakeKm.toDouble())
+                NearbyRules.Fire->NotifyRule(id,metric,true,fireKm.toDouble(),loc,0.0)
+                NearbyRules.Danger->NotifyRule(id,metric,true,dangerClass.toDouble(),loc,dangerDay.toDouble())
+                else->NotifyRule(id,metric,true,lightKm.toDouble(),loc,renotify.toDouble())
+            })
             else {
                 val value=if(event) window.toDouble() else Notifier.toCanonical(m,parsed ?: 0.0,units,gas)
                 onSave(NotifyRule(id,metric,event || above==0,value,loc))

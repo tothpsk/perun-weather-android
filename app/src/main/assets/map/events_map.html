@@ -119,6 +119,17 @@ const Bolt=window.L&&BoltPath?L.CircleMarker.extend({_updatePath(){
   ctx.lineWidth=1.6/k;ctx.strokeStyle='rgba(16,19,26,.85)';ctx.stroke(BoltPath);
   ctx.fillStyle=o.color;ctx.fill(BoltPath);ctx.restore();
 }}):null;
+// A fire detection: the flame of the app (Glyph.Fire, 24-unit box, 16.3 units high around y 13.35), drawn like the
+// bolt: filled in the colour of its age, thin dark outline, 2*r high.
+const FlameD='M 12,21.5 C 8.4,21.5 5.8,18.9 5.8,15.4 C 5.8,11.6 8.7,9.6 9.6,5.2 C 11.6,6.8 12.6,8.5 12.8,10.6 C 13.9,9.7 14.5,8.4 14.6,7 C 17,8.9 18.2,12 18.2,15.4 C 18.2,18.9 15.6,21.5 12,21.5 Z';
+const FlamePath=window.Path2D?new Path2D(FlameD):null;
+const Flame=window.L&&FlamePath?L.CircleMarker.extend({_updatePath(){
+  const r=this._renderer;if(!r||!r._drawing||this._empty())return;
+  const p=this._point,ctx=r._ctx,k=this._radius*2/16.3,o=this.options;
+  clean(ctx,o.opacity);ctx.translate(p.x,p.y);ctx.scale(k,k);ctx.translate(-12,-13.35);
+  ctx.lineWidth=1.6/k;ctx.strokeStyle='rgba(16,19,26,.85)';ctx.stroke(FlamePath);
+  ctx.fillStyle=o.color;ctx.fill(FlamePath);ctx.restore();
+}}):null;
 // An earthquake: a disc in the magnitude colour (grey and faded outside the area) with the seismogram of the app's card
 // icon inside, in white or dark, whichever reads better on the colour (g from the app).
 // The markers are small (13 to 16 px), so the seismogram is simplified to one swing up and down.
@@ -137,6 +148,7 @@ function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function svg(w,h,inner){return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 24 24" aria-hidden="true">'+inner+'</svg>'}
 function quakeSvg(c,g,size,alpha){return svg(size,size,'<g opacity="'+(alpha||1)+'"><circle cx="12" cy="12" r="11" fill="'+c+'" stroke="rgba(16,19,26,.6)" stroke-width="1"/><path d="'+seisD(12,12,8.6)+'" fill="none" stroke="'+g+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>')}
 function boltSvg(c,size,alpha){return svg(size,size,'<path d="'+BoltD+'" fill="'+c+'" stroke="rgba(16,19,26,.85)" stroke-width="1.6" stroke-linejoin="round" opacity="'+(alpha||1)+'"/>')}
+function flameSvg(c,size,alpha){return svg(size,size,'<path d="'+FlameD+'" fill="'+c+'" stroke="rgba(16,19,26,.85)" stroke-width="1.6" stroke-linejoin="round" opacity="'+(alpha||1)+'"/>')}
 const pinSvg=svg(14,18,'<path d="M12 23C10 20 3 13 3 8.5a9 9 0 0 1 18 0C21 13 14 20 12 23Z" fill="#e53935" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="8.5" r="3.2" fill="#fff"/>');
 const ringSvg=svg(18,18,'<circle cx="12" cy="12" r="9" fill="none" stroke="#9575CD" stroke-width="2.2" stroke-dasharray="4 3"/>');
 function showLegend(){
@@ -146,8 +158,9 @@ function showLegend(){
   const bands=list=>'<div class="lb">'+list.map(b=>'<span>'+b.sym+esc(b.t)+'</span>').join('')+'</div>';
   if(L0.quake){h+=row(quakeSvg(L0.quake.bands[2].c,L0.quake.bands[2].g,18),L0.quake.label);h+=bands(L0.quake.bands.map(b=>({sym:quakeSvg(b.c,b.g,12),t:b.t})))}
   if(L0.bolt){h+=row(boltSvg(L0.bolt.bands[0].c,18),L0.bolt.label);h+=bands(L0.bolt.bands.map(b=>({sym:boltSvg(b.c,12),t:b.t})))}
+  if(L0.fire){h+=row(flameSvg(L0.fire.bands[0].c,18),L0.fire.label);h+=bands(L0.fire.bands.map(b=>({sym:flameSvg(b.c,12),t:b.t})))}
   h+=row(ringSvg,L0.area||'');h+=row(pinSvg,L0.location||'');
-  h+=row((L0.quake?quakeSvg(L0.outside.c,'#10131A',16,.7):'')+(L0.bolt?boltSvg(L0.outside.c,16,.6):''),L0.outside.t||'');
+  h+=row((L0.quake?quakeSvg(L0.outside.c,'#10131A',16,.7):'')+(L0.fire?flameSvg(L0.outside.c,16,.6):'')+(L0.bolt?boltSvg(L0.outside.c,16,.6):''),L0.outside.t||'');
   el.innerHTML=h;el.setAttribute('aria-label',L0.title||'');el.hidden=false;
 }
 function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}
@@ -155,10 +168,11 @@ function setDots(list){
   if(!S.map)return;
   S.data=Array.isArray(list)?list:[];
   S.dots.clearLayers();
-  // The app sends earthquakes first and strikes after them, so the bolts are drawn above the dots.
+  // The app sends earthquakes first, then fires and strikes, so the bolts are drawn above the flames and the dots.
   S.data.forEach(q=>{
     const m=q.k==='l'&&Bolt?new Bolt([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
-      :q.k!=='l'&&Quake?new Quake([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',weight:0,opacity:q.in?1:.7})
+      :q.k==='f'&&Flame?new Flame([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
+      :q.k==='q'&&Quake?new Quake([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',weight:0,opacity:q.in?1:.7})
       :L.circleMarker([q.lat,q.lon],{radius:q.r,color:q.in?'rgba(0,0,0,.55)':'rgba(0,0,0,.35)',weight:1,fillColor:q.c,fillOpacity:q.in?.9:.7});
     m.on('click',()=>{if(Date.now()-pressed>800)call('tap',q.id)});
     S.dots.addLayer(m);

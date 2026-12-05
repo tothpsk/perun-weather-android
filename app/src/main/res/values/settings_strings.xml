@@ -160,7 +160,7 @@
     <string name="nt_ev_freezing">Mrznúci dážď alebo mrholenie</string>
     <string name="nt_ev_heavy">Silný dážď</string>
     <string name="nt_event_detail">Podľa predpovede modelu, nejde o pozorovanie</string>
-    <string name="nt_events_note">Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky a zemetrasenia je v skupine Udalosti v okolí.</string>
+    <string name="nt_events_note">Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky, zemetrasenia a požiare je v skupine Udalosti v okolí.</string>
     <string name="wg_name_compact">Perun – kompaktný</string>
     <string name="wg_name_now">Perun – aktuálne podmienky</string>
     <string name="wg_name_meteo">Perun – meteogram</string>
@@ -230,4 +230,20 @@
     <string name="nt_nb_depth">hĺbka %1$s</string>
     <string name="nt_nb_last_strike">Posledný blesk %1$s</string>
     <string name="nt_nb_delay">Údaje môžu meškať až %1$d min</string>
+    <string name="nt_nb_fire_title">Požiar</string>
+    <string name="nt_nb_danger_title">Požiarne nebezpečenstvo</string>
+    <string name="nt_nb_fire_distance">Požiar bližšie ako</string>
+    <string name="nt_nb_danger_class">Požiarne nebezpečenstvo od triedy</string>
+    <string name="nt_nb_danger_day">Pre deň</string>
+    <string name="nt_nb_day_today">dnes</string>
+    <string name="nt_nb_day_tomorrow">zajtra</string>
+    <string name="nt_nb_from_class">od triedy %1$s</string>
+    <string name="nt_nb_fire_note">Kontroluje sa pri obnovení na pozadí. Každý požiar upozorní raz; znova len vtedy, keď ho družice zachytia aspoň 12 h po poslednom upozornení, medzitým nové detekcie potichu aktualizujú tú istú notifikáciu. V skupine „Udalosti v okolí“. Detekcie z družíc meškajú asi 3 h – nie je to hlásenie požiaru.</string>
+    <string name="nt_nb_danger_note">Raz denne pre lokalitu a pravidlo, najskôr o 7:00, v skupine „Udalosti v okolí“. Predpoveď EFFIS (ECMWF), nie oficiálna výstraha.</string>
+    <string name="nt_nb_fire_notify">Požiar</string>
+    <string name="nt_nb_fire_delay">Satelitná detekcia, meškanie asi 3 h</string>
+    <string name="nt_nb_danger_notify_today">Požiarne nebezpečenstvo dnes: %1$s</string>
+    <string name="nt_nb_danger_notify_tomorrow">Požiarne nebezpečenstvo zajtra: %1$s</string>
+    <string name="nt_nb_danger_source">Predpoveď EFFIS (Copernicus, ECMWF), nie výstraha</string>
+    <string name="nt_nb_fire_max">najvyššia %1$s MW</string>
 </resources>
