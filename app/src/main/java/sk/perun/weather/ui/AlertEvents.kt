@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,8 +96,6 @@ private class PlaceResolver {
 /** The "Nearby events" tab of the Alerts screen: map, list title, scope chips, list with details in place, source. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,failed: Boolean) {
-    var scopeIndex by rememberSaveable { mutableIntStateOf(0) }
-    val scope=QuakeScope.entries[scopeIndex]
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
@@ -121,17 +118,15 @@ private class PlaceResolver {
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         if (failed) Text(uiText(R.string.events_failed),color=EvWarn,fontSize=13.sp)
         data?.let { d ->
-            val list=d.scope(scope)
-            // A dot on the map opens its card; a grey one is in another scope, which is chosen with it.
+            // The list shows the radius only; a dot on the map opens its card, a grey one (outside the radius) is only marked.
+            val list=d.events
             EventsMap(location,d,focus,onSelect={ id -> d.mapEvents.firstOrNull { it.id==id }?.let { e ->
-                if (list?.any { it.id==id }!=true) QuakeScope.entries.firstOrNull { s -> d.scope(s)?.any { it.id==id }==true }?.let { scopeIndex=it.ordinal }
-                open(e,null)
-            } },onInfo={ note=true },modifier=Modifier.fillMaxWidth().height(250.dp).bringIntoViewRequester(mapView).clip(RoundedCornerShape(15.dp)).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
+                if (list.any { it.id==id }) open(e,null) else { selected=null; focus=MapFocus(e,null,focus.tick+1) }
+            } },onInfo={ note=true },modifier=Modifier.fillMaxWidth().height(250.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
             ListTitle(uiText(R.string.events_list_title))
-            ScopeChips(d,scope) { scopeIndex=it.ordinal }
             when {
-                list==null ->Text(uiText(R.string.events_scope_failed),color=EvWarn,fontSize=13.sp)
-                list.isEmpty() ->Text(if (scope==QuakeScope.Radius) uiText(R.string.events_empty,d.settings.radiusKm) else uiText(R.string.events_empty_scope),color=EvText,fontSize=15.sp,fontWeight=FontWeight.SemiBold)
+                // Same text as the empty Sea panel.
+                list.isEmpty() ->Text(uiText(R.string.events_empty,d.settings.radiusKm),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
                 else ->list.forEach { e -> key(e.id) {
                     val place=resolver.places[placeKey(e.latitude,e.longitude)]
                     val shown=Modifier.onGloballyPositioned { resolver.seen(e,it.boundsInWindow().height>0f) }
@@ -147,12 +142,6 @@ private class PlaceResolver {
     if (note) AlertDialog(onDismissRequest={ note=false },containerColor=EvPanel,titleContentColor=EvText,textContentColor=ForecastMuted,
         title={ Text(uiText(R.string.events_note_title)) },text={ Text(uiText(R.string.events_note)) },
         confirmButton={ TextButton(onClick={ note=false }) { Text(uiText(R.string.events_close),color=EvAccent) } })
-}
-
-@Composable private fun ScopeChips(d: NearbyData,scope: QuakeScope,onScope: (QuakeScope)->Unit) {
-    fun count(l: List<NearbyEvent>?)=l?.size?.toString() ?: "–"
-    val labels=listOf(uiText(R.string.events_scope_radius,d.settings.radiusKm,count(d.events)),uiText(R.string.events_scope_europe,count(d.europe)),uiText(R.string.events_scope_world,magnitudeText(WorldMinMagnitude)))
-    PerunChips(labels,scope.ordinal,{ onScope(QuakeScope.entries[it]) })
 }
 
 /** "EMSC · USGS (i)" centred: each name opens its site, (i) the note. Style of AttributionFooter. */
@@ -217,55 +206,78 @@ private val DetailTime get()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm
 /** "M 2,8" or "2,8 ML": the magnitude pill of the detail header. */
 internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNotBlank() }?.let { magnitudeText(e.magnitude)+" "+it.uppercase(appLocale()) } ?: "M "+magnitudeText(e.magnitude)
 
-/** The opened card, built like the alert detail: coloured container, header with the pill, labelled sections, sources at the end. */
+/** One cell of the detail grid: a small glyph, the label above and the value below, like the tiles of the overview. */
+@Composable private fun DetailCell(glyph: Glyph,label: String,value: String,note: String?=null,modifier: Modifier=Modifier) {
+    Row(modifier,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        GlyphIcon(glyph,ForecastMuted,18.dp,modifier=Modifier.padding(top=1.dp))
+        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
+            Text(label,fontSize=12.sp,color=ForecastMuted)
+            Text(value,fontSize=16.sp,fontWeight=FontWeight.Bold)
+            note?.let { Text(it,fontSize=12.sp,color=ForecastMuted) }
+        }
+    }
+}
+
+/** The cells of the detail, left column first: position, region, time / distance, depth, magnitude; felt and tsunami when given. */
+internal data class QuakeCell(val glyph: Glyph,val label: String,val value: String,val note: String?=null)
+internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,ago: String,direction: (Double)->String=::cardinal): Pair<List<QuakeCell>,List<QuakeCell>> {
+    val left=listOf(
+        QuakeCell(Glyph.QuakePin,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude)),
+        QuakeCell(Glyph.QuakeRegion,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
+        QuakeCell(Glyph.QuakeTime,uiText(R.string.events_detail_time),time,ago),
+    )
+    val right=listOf(
+        QuakeCell(Glyph.QuakeDistance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
+        QuakeCell(Glyph.QuakeDepth,uiText(R.string.events_detail_depth),e.depthKm?.let { uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) } ?: "–"),
+        QuakeCell(Glyph.SetQuake,uiText(R.string.events_detail_magnitude),listOfNotNull(magnitudeText(e.magnitude),e.magType?.takeIf { it.isNotBlank() }?.uppercase(appLocale())).joinToString(" ")),
+    )
+    val felt=e.felt?.let { QuakeCell(Glyph.QuakeFelt,uiText(R.string.events_detail_felt),uiQuantityText(R.plurals.events_felt_reports,it,it)) }
+    val tsunami=if (e.tsunami) QuakeCell(Glyph.Wave,uiText(R.string.events_detail_tsunami),uiText(R.string.events_detail_tsunami_value)) else null
+    return (left+listOfNotNull(felt)) to (right+listOfNotNull(tsunami))
+}
+
+/** The opened card, in the container of the alert detail: header with the pill, class, a grid of two columns, buttons, sources. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable private fun QuakeDetail(e: NearbyEvent,place: QuakePlace?,d: NearbyData,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=magnitudeColor(e.magnitude)
     val view=remember { BringIntoViewRequester() }
     LaunchedEffect(e.id) { delay(80); view.bringIntoView() }
     val title=quakeTitle(e,place)
+    val uri=LocalUriHandler.current
     CompositionLocalProvider(LocalContentColor provides EvText) {
     Column(Modifier.bringIntoViewRequester(view).fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(lerp(EvPanel,c,.08f)).border(1.dp,lerp(EvPanel,c,.45f),RoundedCornerShape(15.dp)).padding(12.dp),
-        verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        // A tap on the header closes the detail, as on the Warnings tab.
-        Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            QuakeGlyph(c,22.dp)
-            Text(title,Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold)
-            val shape=RoundedCornerShape(50)
-            Text(magnitudePill(e),Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
-        }
-        Section(uiText(R.string.events_detail_time)) {
-            Text(DetailTime.format(e.time.atZone(d.zone)),fontSize=14.sp)
-            Text(eventAgo(e.time,d.now),fontSize=13.sp,color=ForecastMuted)
-        }
-        Section(uiText(R.string.events_detail_location)) {
-            val area=placeArea(place)
-            if (place?.name?.isNotBlank()==true) Text(place.name,fontSize=14.sp)
-            Text(area ?: e.title,fontSize=14.sp)
-            if (area!=null && e.title.isNotBlank() && e.title!=title) Text(e.title,fontSize=13.sp,color=ForecastMuted)
-            Text(positionText(e.latitude,e.longitude),fontSize=13.sp,color=ForecastMuted)
-            Text(uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+cardinal(e.bearing),fontSize=13.sp,color=ForecastMuted)
-        }
-        e.depthKm?.let { Section(uiText(R.string.events_detail_depth)) { Text(uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()),fontSize=14.sp) } }
-        Section(uiText(R.string.events_detail_magnitude)) {
-            Text(listOfNotNull(magnitudeText(e.magnitude),e.magType?.uppercase(appLocale())).joinToString(" "),fontSize=14.sp)
+        verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            // A tap on the header closes the detail, as on the Alerts tab.
+            Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                QuakeGlyph(c,22.dp)
+                Text(title,Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold)
+                val shape=RoundedCornerShape(50)
+                Text(magnitudePill(e),Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
+            }
             magnitudeClass(e.magnitude)?.let { Text(uiText(it),fontSize=13.sp,color=ForecastMuted) }
         }
-        e.felt?.let { Section(uiText(R.string.events_detail_felt)) { Text(uiQuantityText(R.plurals.events_felt_reports,it,it),fontSize=14.sp) } }
-        if (e.tsunami) Section(uiText(R.string.events_detail_tsunami)) { Text(uiText(R.string.events_detail_tsunami_value),fontSize=14.sp) }
+        val (left,right)=quakeCells(e,place,DetailTime.format(e.time.atZone(d.zone)),eventAgo(e.time,d.now))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            listOf(left,right).forEach { column ->
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) { column.forEach { DetailCell(it.glyph,it.label,it.value,it.note) } }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick=onZoom,Modifier.weight(1f),shape=RoundedCornerShape(50),border=BorderStroke(1.dp,EvAccent)) { Text(uiText(R.string.events_detail_zoom),color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis) }
+            e.url?.let { url -> OutlinedButton(onClick={ uri.openUri(url) },Modifier.weight(1f),shape=RoundedCornerShape(50),border=BorderStroke(1.dp,EvAccent)) { Text(e.source+" ↗",color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1) } }
+        }
         Section(uiText(R.string.alert_detail_issuer)) {
             Text(linkText(SourceNames[e.source] ?: e.source,SourceSites[e.source]),fontSize=14.sp)
-            if (place!=null) Text(linkText("OpenStreetMap Nominatim",OsmSite),fontSize=14.sp)
         }
         Section(uiText(R.string.alert_detail_sources)) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                listOfNotNull(e.source,if (place!=null) "OSM" else null).forEach { s -> val shape=RoundedCornerShape(50); Text(s,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText) }
+                val shape=RoundedCornerShape(50)
+                Text(e.source,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText)
+                // Credit for the place name (ODbL), with a link to the copyright page.
+                if (place!=null) Text(linkText("OpenStreetMap Nominatim",OsmSite),Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText)
             }
         }
-        val zoom=uiText(R.string.events_detail_zoom)
-        Text(zoom,Modifier.clickable(onClickLabel=zoom,onClick=onZoom),fontSize=13.sp,color=EvAccent)
-        val uri=LocalUriHandler.current
-        e.url?.let { url -> val page=uiText(R.string.events_detail_page,e.source); Text(page,Modifier.clickable(onClickLabel=page) { uri.openUri(url) },fontSize=13.sp,color=EvAccent) }
         e.updated?.let { Text(uiText(R.string.alert_detail_updated,DetailTime.format(it.atZone(d.zone))),fontSize=12.sp,color=ForecastMuted) }
     }
     }

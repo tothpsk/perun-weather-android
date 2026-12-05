@@ -6,9 +6,9 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" onerror="window.__leafletFailed=true"></script>
 <style>
-html,body{margin:0;height:100%;background:#1A1D24;color:#E8EAF0;font:13px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
 [hidden]{display:none!important}
-#map{position:absolute;left:0;top:0;right:0;bottom:0;background:#1A1D24}
+#map{position:absolute;left:0;top:0;right:0;bottom:0;background:#1A1D24;border-radius:15px;overflow:hidden}
 .bubble{width:40px;height:40px;border:1px solid #4B586C;border-radius:50%;background:rgba(32,40,51,.92);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:0;color:#E8EAF0}
 .bubble svg{width:20px;height:20px;fill:none;stroke:#E8EAF0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .bubble:focus-visible{outline:2px solid #4FC3F7}
@@ -30,7 +30,11 @@ html,body{margin:0;height:100%;background:#1A1D24;color:#E8EAF0;font:13px/1.35 s
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
+let touched=false;
 const S={map:null,loc:null,km:0,circle:null,pin:null,dots:null,ring:null,sel:null,data:[]};
+// Errors go into #msg, so a screenshot of the phone shows the cause.
+function show(text){const m=$('msg');if(!m)return;m.textContent=String(text).slice(0,300);m.hidden=false}
+window.onerror=function(message,source,line){show('JS: '+message+(line?' ('+line+')':''));return false};
 function call(name,arg){try{const b=window.PerunEvents;if(b&&b[name])arg===undefined?b[name]():b[name](arg)}catch(e){}}
 function label(el,text){if(text){el.setAttribute('aria-label',text);el.title=text}}
 // Bounds of the radius from the centre alone: L.Circle.getBounds needs the circle on a map that already has a view.
@@ -38,11 +42,13 @@ function radiusBounds(){return L.latLng(S.loc).toBounds(S.km*2000)}
 function home(animate){
   if(!S.map||!S.loc)return;
   S.map.invalidateSize(false);
+  // No size yet (the WebView is laid out later): fitBounds would compute no zoom; resized() fits once it has one.
+  const size=S.map.getSize();if(!size.x||!size.y)return;
   S.map.fitBounds(radiusBounds(),{padding:[10,10],animate:!!animate});
 }
 function create(labels){
   if(S.map)return true;
-  if(!window.L||window.__leafletFailed){const m=$('msg');m.textContent=labels.failed||'Leaflet';m.hidden=false;return false}
+  if(!window.L||window.__leafletFailed){show((labels&&labels.failed)||'Leaflet could not be loaded (unpkg.com).');return false}
   // A view from the start, so layers and fitBounds always have one.
   const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
   S.map=map;map.attributionControl.setPrefix('Leaflet');
@@ -50,7 +56,9 @@ function create(labels){
   S.dots=L.layerGroup().addTo(map);
   return true;
 }
-function init(cfg){
+// Called by the app on ready and again when the page has finished loading: the same cfg changes nothing.
+function init(cfg){try{initMap(cfg)}catch(e){show('init: '+(e&&e.message||e))}}
+function initMap(cfg){
   const labels=cfg.labels||{};
   label($('bHome'),labels.home);label($('bWorld'),labels.world);label($('bInfo'),labels.info);label($('map'),labels.map);
   if(!create(labels))return;
@@ -62,7 +70,8 @@ function init(cfg){
   if(S.pin)S.pin.setLatLng(S.loc);else S.pin=L.marker(S.loc,{icon,title:cfg.name||'',keyboard:false,interactive:false,zIndexOffset:1000}).addTo(S.map);
   if(moved)home(false);
 }
-function setData(list){
+function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}
+function setDots(list){
   if(!S.map)return;
   S.data=Array.isArray(list)?list:[];
   S.dots.clearLayers();
@@ -71,9 +80,10 @@ function setData(list){
     m.on('click',()=>call('select',q.id));
     S.dots.addLayer(m);
   });
-  if(S.sel)select(Object.assign({},S.sel,{zoom:0}));
+  if(S.sel)selectDot(Object.assign({},S.sel,{zoom:0}));
 }
-function select(q){
+function select(q){try{selectDot(q)}catch(e){show('select: '+(e&&e.message||e))}}
+function selectDot(q){
   if(!S.map)return;
   if(S.ring){S.ring.remove();S.ring=null}
   S.sel=q;
@@ -86,12 +96,13 @@ $('bHome').addEventListener('click',()=>{touched=false;home(true)});
 $('bWorld').addEventListener('click',()=>{touched=true;if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
 $('bInfo').addEventListener('click',()=>call('info'));
 // The card may get its size after the page has started: refit while the user has not moved the map.
-let touched=false;
 function resized(){if(!S.map)return;S.map.invalidateSize(false);if(!touched&&S.loc)home(false)}
 if(window.ResizeObserver)new ResizeObserver(resized).observe($('map'));
 window.addEventListener('resize',resized);
 $('map').addEventListener('pointerdown',()=>{touched=true});
 window.PerunEventsMap={init:init,setData:setData,select:select};
+// The map and its tiles start with the page, centred on Central Europe; the app only adds the location and the data.
+try{create({})}catch(e){show('map: '+(e&&e.message||e))}
 call('ready');
 })();
 </script>

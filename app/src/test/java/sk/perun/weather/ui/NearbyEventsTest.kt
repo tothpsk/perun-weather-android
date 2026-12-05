@@ -109,6 +109,20 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals(e.title,quakeTitle(e,QuakePlace("","Jihočeský kraj","Česko")))
         assertTrue(magnitudePill(e),magnitudePill(e).endsWith(" ML"))
         assertTrue(magnitudePill(e.copy(magType=null)),magnitudePill(e.copy(magType=null)).startsWith("M "))
+        // Detail grid: position, region, time on the left; distance, depth, magnitude on the right; felt and tsunami only when given.
+        val (left,right)=quakeCells(e,place,"4. 12. 23:34","pred 11 h",west)
+        assertEquals(listOf(Glyph.QuakePin,Glyph.QuakeRegion,Glyph.QuakeTime),left.map { it.glyph })
+        assertEquals(listOf(Glyph.QuakeDistance,Glyph.QuakeDepth,Glyph.SetQuake),right.map { it.glyph })
+        assertEquals("Jihočeský kraj, Česko",left[1].value)
+        assertEquals("pred 11 h",left[2].note)
+        assertEquals("321 km W",right[0].value)
+        assertEquals("2 km",right[1].value)
+        assertTrue(right[2].value,right[2].value.endsWith(" ML"))
+        assertEquals(e.title,quakeCells(e,null,"","",west).first[1].value)
+        val usgs=quakeCells(e.copy(felt=3,tsunami=true,depthKm=null),null,"","",west)
+        assertEquals(Glyph.QuakeFelt,usgs.first.last().glyph)
+        assertEquals(Glyph.Wave,usgs.second.last().glyph)
+        assertEquals("–",usgs.second[1].value)
         assertEquals("práve teraz",eventAgo(now,now))
         assertEquals("pred 5 min",eventAgo(now.minusSeconds(300),now))
         assertEquals("pred 3 d",eventAgo(now.minusSeconds(3*86400),now))
@@ -123,6 +137,7 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals(listOf(2.0,2.5,3.0,3.5,4.0,5.0),NearbySettings.Magnitudes)
         assertEquals(listOf(100,300,500,1000),NearbySettings.Radii)
         assertEquals(listOf(1,3,7),NearbySettings.Days)
+        assertEquals(1000,NearbySettings().radiusKm)
     }
 
     @Test fun placeKeys() {

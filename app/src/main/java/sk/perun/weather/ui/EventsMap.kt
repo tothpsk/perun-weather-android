@@ -46,6 +46,15 @@ private class EventsBridge(private val view: ()->WebView?,private val onReady: (
     @JavascriptInterface fun info() { view()?.post { onInfo() } }
 }
 
+/**
+ * One call of the page as a script: each in its own evaluateJavascript, guarded, so a missing page object or an error
+ * in one call shows in the page (#msg) instead of failing silently. JSON is valid JavaScript; U+2028/9 escaped anyway.
+ */
+internal fun mapCall(name: String,json: String): String {
+    val arg=json.replace("\u2028","\\u2028").replace("\u2029","\\u2029")
+    return "(function(){var m=window.PerunEventsMap;if(!m){var e=document.getElementById('msg');if(e){e.textContent='PerunEventsMap missing';e.hidden=false}return}m.$name($arg)})()"
+}
+
 /** Selection request for the page: the event, and how close to fly (null: highlight only). */
 internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
 
@@ -57,6 +66,9 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
 @Composable internal fun EventsMap(location: Location,d: NearbyData,focus: MapFocus,onSelect: (String)->Unit,onInfo: ()->Unit,modifier: Modifier=Modifier) {
     var ready by remember { mutableStateOf(false) }
     val views=remember { arrayOfNulls<WebView>(1) }
+    // The last calls for the page (init, data, selection), sent on ready and again on onPageFinished; init is idempotent.
+    val calls=remember { arrayOfNulls<String>(3) }
+    fun push() { val v=views[0] ?: return; calls.forEach { js -> if (js!=null) v.evaluateJavascript(js,null) } }
     val select by rememberUpdatedState(onSelect); val info by rememberUpdatedState(onInfo)
     DisposableEffect(Unit) {
         onDispose {
@@ -68,7 +80,8 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
     AndroidView(modifier=modifier.semantics { contentDescription=description },factory={ ctx ->
         WebView(ctx).apply {
             views[0]=this
-            setBackgroundColor(0xFF1A1D24.toInt()); overScrollMode=View.OVER_SCROLL_NEVER
+            // The page draws the rounded map on the colour of the screen, so the view needs no clip.
+            setBackgroundColor(0xFF323E4F.toInt()); overScrollMode=View.OVER_SCROLL_NEVER
             // The map sits in the scrolling tab: a finger on the map pans the map, not the screen.
             setOnTouchListener { v,e -> if (e.actionMasked==MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true); false }
             settings.apply {
@@ -77,6 +90,10 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
                 userAgentString="$userAgentString PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)"
             }
             webViewClient=object : WebViewClient() {
+                override fun onPageFinished(view: WebView,url: String) {
+                    super.onPageFinished(view,url)
+                    if (url==EventsPage) { ready=true; push() }
+                }
                 override fun shouldInterceptRequest(view: WebView,request: WebResourceRequest): WebResourceResponse? = when {
                     request.method!="GET" ->null
                     request.url.toString()==EventsPage ->WebResourceResponse("text/html","UTF-8",ctx.assets.open("map/events_map.html"))
@@ -97,14 +114,16 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
     val labels=JSONObject().put("home",uiText(R.string.events_map_home)).put("world",uiText(R.string.events_map_world)).put("info",uiText(R.string.events_info))
         .put("failed",uiText(R.string.ui_kniznicu_mapy_leaflet_sa_nepodarilo_nacitat_skontroluj_pri_a323dd2e)).put("map",description)
     LaunchedEffect(ready,location,d) {
-        if (!ready) return@LaunchedEffect
         val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",d.settings.radiusKm).put("name",location.name).put("labels",labels)
-        views[0]?.evaluateJavascript("window.PerunEventsMap.init($cfg);window.PerunEventsMap.setData(${quakeMapJson(d.mapEvents,d.events.map { it.id }.toSet())})",null)
+        calls[0]=mapCall("init",cfg.toString())
+        calls[1]=mapCall("setData",quakeMapJson(d.mapEvents,d.events.map { it.id }.toSet()))
+        if (ready) push()
     }
     LaunchedEffect(ready,focus.tick) {
-        if (!ready) return@LaunchedEffect
         val e=focus.event
         val arg=if (e==null) "null" else JSONObject().put("id",e.id).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude)).put("zoom",focus.zoom ?: 0).toString()
-        views[0]?.evaluateJavascript("window.PerunEventsMap.select($arg)",null)
+        calls[2]=mapCall("select",arg)
+        // Only the selection: init and data are already on the page.
+        if (ready) views[0]?.evaluateJavascript(calls[2]!!,null)
     }
 }

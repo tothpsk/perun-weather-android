@@ -16,11 +16,6 @@
     <string name="events_period_1">1 deň</string>
     <string name="events_period_3">3 dni</string>
     <string name="events_period_7">7 dní</string>
-    <string name="events_scope_radius">Do %1$s km · %2$s</string>
-    <string name="events_scope_europe">Európa · %1$s</string>
-    <string name="events_scope_world">Svet · M ≥ %1$s</string>
-    <string name="events_empty_scope">Za zvolené obdobie tu nie je zaznamenané žiadne zemetrasenie.</string>
-    <string name="events_scope_failed">Tento zoznam sa nepodarilo načítať.</string>
     <string name="events_note_title">Zemetrasenia</string>
     <string name="events_info">Poznámka k údajom</string>
     <string name="events_close">Zavrieť</string>
@@ -48,6 +43,7 @@
         <item quantity="other">%1$s hlásení</item>
     </plurals>
     <string name="events_list_title">Prehľad udalostí</string>
-    <string name="events_detail_location">Miesto</string>
-    <string name="events_detail_page">Udalosť na stránke %1$s</string>
+    <string name="events_detail_position">Poloha</string>
+    <string name="events_detail_distance">Vzdialenosť</string>
+    <string name="events_detail_region">Región</string>
 </resources>

@@ -28,13 +28,13 @@ internal data class NearbyEvent(
     // Detail only, when the source gives them: magnitude type ("ml", "mww"), USGS felt reports and tsunami flag, event page.
     val magType: String?=null, val felt: Int?=null, val tsunami: Boolean=false, val url: String?=null,
 )
-internal data class NearbySettings(val radiusKm: Int=300, val minMagnitude: Double=2.5, val days: Int=7) {
+internal data class NearbySettings(val radiusKm: Int=1000, val minMagnitude: Double=2.5, val days: Int=7) {
     companion object {
         val Radii=listOf(100,300,500,1000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
         private const val Store="perun_events"
         fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(Store,Context.MODE_PRIVATE)
         fun read(p: SharedPreferences)=NearbySettings(
-            p.getInt("radius_km",300).takeIf { it in Radii } ?: 300,
+            p.getInt("radius_km",1000).takeIf { it in Radii } ?: 1000,
             p.getFloat("min_magnitude",2.5f).toDouble().let { m -> Magnitudes.firstOrNull { abs(it-m)<.01 } } ?: 2.5,
             p.getInt("days",7).takeIf { it in Days } ?: 7,
         )
@@ -152,7 +152,6 @@ internal fun mergeQuakes(lists: List<List<NearbyEvent>>): List<NearbyEvent> {
 /** europe and world are null when they could not be loaded; the radius list (events) fails the whole load. */
 internal class NearbyData(val events: List<NearbyEvent>,val source: String,val settings: NearbySettings,val now: Instant,
     val europe: List<NearbyEvent>?=null,val world: List<NearbyEvent>?=null,val zone: ZoneId=ZoneId.systemDefault()) {
-    fun scope(s: QuakeScope): List<NearbyEvent>? = when (s) { QuakeScope.Radius ->events; QuakeScope.Europe ->europe; QuakeScope.World ->world }
     val sources: List<String> get()=listOf(EmscSource,UsgsSource).filter { it==source || (it==EmscSource && europe!=null) || (it==UsgsSource && world!=null) }
     val mapEvents: List<NearbyEvent> by lazy { mergeQuakes(listOfNotNull(events,europe,world)) }
 }

@@ -123,4 +123,10 @@ class EarthquakeMapTest : ResourceStringsTestBase() {
         assertEquals("49,309° N, 14,835° E",positionText(49.309,14.835,letter))
         assertEquals("33,900° S, 18,400° W",positionText(-33.9,-18.4,letter))
     }
+
+    @Test fun pageCalls() {
+        val js=mapCall("setData","""[{"id":"a","name":"x\u2028y"}]""".replace("\\u2028","\u2028"))
+        assertTrue(js,js.contains("m.setData([{\"id\":\"a\",\"name\":\"x\\u2028y\"}])"))
+        assertTrue(js,js.contains("PerunEventsMap missing"))
+    }
 }
