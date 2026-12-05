@@ -129,7 +129,8 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals(null,left[2].note)
         assertEquals("321 km W",right[0].value)
         assertEquals("2 km",right[1].value)
-        assertTrue(right[2].value,right[2].value.endsWith(" ML"))
+        // The Magnitude item alone names the method, with its short name.
+        assertEquals(magnitudeText(e.magnitude)+" (ML, lokálna (Richter))",right[2].value)
         assertEquals(e.title,quakeCells(e,null,"",west).first[1].value)
         val usgs=quakeCells(e.copy(felt=3,tsunami=true,depthKm=null),null,"",west)
         assertEquals(EventIcon.Felt,usgs.first.last().icon)
