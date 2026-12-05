@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -170,11 +171,34 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         loading=true
         try { data=loadAlerts(location,source,model); failed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { failed=true } finally { loading=false }
     }
-    PullToRefreshBox(isRefreshing=loading,onRefresh={ if (!loading) { NetCache.invalidate(); loading=true; reload++ } },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
+    // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(focus) { if (focus!=null) tab=0 }
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val eventPrefs=remember(context) { NearbySettings.prefs(context) }
+    var eventSettings by remember { mutableStateOf(NearbySettings.read(eventPrefs)) }
+    var events by remember(location) { mutableStateOf<NearbyData?>(null) }
+    var eventsLoading by remember(location) { mutableStateOf(false) }
+    var eventsFailed by remember(location) { mutableStateOf(false) }
+    var eventsReload by remember { mutableIntStateOf(0) }
+    LaunchedEffect(location,tab==1,eventSettings,eventsReload) {
+        if (tab!=1) return@LaunchedEffect
+        eventsLoading=true
+        try { events=withContext(Dispatchers.IO) { loadNearby(location,eventSettings) }; eventsFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { eventsFailed=true } finally { eventsLoading=false }
+    }
+    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading else loading,onRefresh={
+        if (tab==1) { if (!eventsLoading) { NetCache.invalidate(); eventsLoading=true; eventsReload++ } }
+        else if (!loading) { NetCache.invalidate(); loading=true; reload++ }
+    },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            val count=events?.events?.size ?: 0
+            PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,{ tab=it })
+            if (tab==1) NearbyEventsContent(events,eventsFailed,eventSettings) { eventSettings=it; NearbySettings.write(eventPrefs,it) }
+            else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }
             AttributionFooter(meteoAlarm="meteo" in alertSourceSet(source) && hasMeteoAlarm(location.countryCode))
+            }
         }
     }
 }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="events_tab_warnings">Výstrahy</string>
+    <string name="events_tab_nearby">Udalosti v okolí</string>
+    <string name="events_quake_title">Zemetrasenie M %1$s</string>
+    <string name="events_depth">hĺbka %1$s km</string>
+    <string name="events_ago_now">práve teraz</string>
+    <string name="events_ago_min">pred %1$s min</string>
+    <string name="events_ago_hours">pred %1$s h</string>
+    <string name="events_ago_days">pred %1$s d</string>
+    <string name="events_empty">V okruhu %1$s km nie je za zvolené obdobie zaznamenané žiadne zemetrasenie.</string>
+    <string name="events_failed">Udalosti sa nepodarilo načítať. To neznamená, že žiadne neboli.</string>
+    <string name="events_source">Zdroj: %1$s</string>
+    <string name="events_note">Zaznamenané otrasy, nie predpoveď ani včasné varovanie.</string>
+    <string name="events_radar_description">Zemetrasenia voči lokalite, sever je hore, polomer %1$s km</string>
+    <string name="events_legend_quake">zemetrasenie</string>
+    <string name="events_summary">Do %1$s km · M ≥ %2$s · %3$s</string>
+    <string name="events_edit">Upraviť</string>
+    <string name="events_done">Hotovo</string>
+    <string name="events_radius">Okruh</string>
+    <string name="events_min_magnitude">Najmenšia magnitúda</string>
+    <string name="events_period">Obdobie</string>
+    <string name="events_period_1">1 deň</string>
+    <string name="events_period_3">3 dni</string>
+    <string name="events_period_7">7 dní</string>
+</resources>

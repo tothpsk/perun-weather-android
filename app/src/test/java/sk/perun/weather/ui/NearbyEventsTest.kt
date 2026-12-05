@@ -1,0 +1,110 @@
+package sk.perun.weather.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+class NearbyEventsTest : ResourceStringsTestBase() {
+    // Banská Bystrica.
+    private val lat=48.736; private val lon=19.146
+    private val now=Instant.parse("2026-12-05T10:00:00Z")
+
+    private val emsc="""{"type":"FeatureCollection","metadata":{"count":4},"features":[
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[14.835,49.309,-2.0]},"id":"20261204_0000310",
+       "properties":{"source_id":"2099902","lastupdate":"2026-12-04T22:50:08.636991Z","time":"2026-12-04T22:34:13.1Z","flynn_region":"CZECH REPUBLIC",
+       "lat":49.309,"lon":14.835,"depth":2.0,"evtype":"ke","auth":"GFU","mag":2.8,"magtype":"ml","unid":"20261204_0000310"}},
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[19.9,49.2,-0.0]},"id":"20261204_0000200",
+       "properties":{"time":"2026-12-04T09:10:00.0Z","flynn_region":"POLAND","lat":49.2,"lon":19.9,"depth":0.0,"evtype":"qb","mag":2.9,"unid":"20261204_0000200"}},
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[20.5,48.0,-8.0]},"id":"20261203_0000100",
+       "properties":{"lastupdate":"2026-12-03T12:00:00Z","time":"2026-12-03T11:00:00Z","flynn_region":"SLOVAKIA","lat":48.0,"lon":20.5,"depth":8.0,"evtype":"se","mag":2.5,"unid":"20261203_0000100"}},
+      {"type":"Feature","geometry":{"type":"Point","coordinates":[20.5,48.0,-8.0]},"id":"20261203_0000100",
+       "properties":{"lastupdate":"2026-12-03T14:00:00Z","time":"2026-12-03T11:00:00Z","flynn_region":"SLOVAKIA","lat":48.0,"lon":20.5,"depth":8.0,"evtype":"ke","mag":2.7,"unid":"20261203_0000100"}}
+    ]}"""
+
+    private val usgs="""{"type":"FeatureCollection","metadata":{"title":"USGS Earthquakes"},"features":[
+      {"type":"Feature","properties":{"mag":4.4,"place":"75 km SE of Iwaki, Japan","time":1796207425853,"updated":1796209385040,"type":"earthquake"},
+       "geometry":{"type":"Point","coordinates":[141.5853,36.6745,35]},"id":"us6000uf10"},
+      {"type":"Feature","properties":{"mag":2.6,"place":"10 km N of Somewhere, Japan","time":1796207000000,"updated":1796207100000,"type":"quarry blast"},
+       "geometry":{"type":"Point","coordinates":[140.0,36.0,0]},"id":"us6000qb01"}
+    ]}"""
+
+    @Test fun emscKeepsOnlyEarthquakes() {
+        val events=parseEmsc(emsc,lat,lon)
+        assertEquals(listOf("20261204_0000310","20261203_0000100","20261203_0000100"),events.map { it.id })
+        val cz=events.first()
+        assertEquals(NearbyKind.Earthquake,cz.kind)
+        assertEquals("Czech Republic",cz.title)
+        assertEquals(2.8,cz.magnitude!!,1e-9)
+        assertEquals(2.0,cz.depthKm!!,1e-9)
+        assertEquals(EmscSource,cz.source)
+        assertEquals(Instant.parse("2026-12-04T22:34:13.100Z"),cz.time)
+    }
+
+    @Test fun laterUpdateReplacesTheSameEvent() {
+        val shown=selectEvents(parseEmsc(emsc,lat,lon),NearbySettings(radiusKm=500,minMagnitude=2.5,days=7),now)
+        assertEquals(listOf("20261204_0000310","20261203_0000100"),shown.map { it.id })
+        assertEquals(2.7,shown[1].magnitude!!,1e-9)
+    }
+
+    @Test fun radiusMagnitudeAndPeriodFilter() {
+        val raw=parseEmsc(emsc,lat,lon)
+        // Czech event is about 321 km away, the Slovak one about 129 km.
+        assertEquals(listOf("20261203_0000100"),selectEvents(raw,NearbySettings(300,2.5,7),now).map { it.id })
+        assertEquals(listOf("20261204_0000310"),selectEvents(raw,NearbySettings(500,2.8,7),now).map { it.id })
+        assertEquals(listOf("20261204_0000310"),selectEvents(raw,NearbySettings(500,2.5,1),now).map { it.id })
+    }
+
+    @Test fun usgsKeepsOnlyEarthquakes() {
+        val events=parseUsgs(usgs,35.0,139.0)
+        assertEquals(1,events.size)
+        val e=events.single()
+        assertEquals("us6000uf10",e.id)
+        assertEquals("Iwaki, Japan",e.title)
+        assertEquals(35.0,e.depthKm!!,1e-9)
+        assertEquals(Instant.ofEpochMilli(1796207425853),e.time)
+        assertEquals(UsgsSource,e.source)
+        assertTrue(e.distanceKm in 280.0..310.0)
+    }
+
+    @Test fun distanceAndBearing() {
+        // Bratislava → Košice: about 315 km, roughly east.
+        val d=distanceKm(48.1486,17.1077,48.7164,21.2611)
+        assertTrue("distance $d",d in 305.0..325.0)
+        assertEquals(0.0,bearingDeg(48.0,19.0,49.0,19.0),1e-6)
+        assertEquals(180.0,bearingDeg(49.0,19.0,48.0,19.0),1e-6)
+        assertEquals(90.0,bearingDeg(0.0,10.0,0.0,11.0),1e-6)
+        assertEquals(270.0,bearingDeg(0.0,11.0,0.0,10.0),1e-6)
+        assertEquals(111.2,distanceKm(48.0,19.0,49.0,19.0),0.2)
+    }
+
+    @Test fun sourceFollowsTheLocation() {
+        assertEquals(EmscSource,quakeSourceFor(48.7,19.1))
+        assertEquals(EmscSource,quakeSourceFor(64.1,-21.9))
+        assertEquals(UsgsSource,quakeSourceFor(35.0,139.0))
+        assertEquals(UsgsSource,quakeSourceFor(40.7,-74.0))
+    }
+
+    @Test fun urlsUseWholeHoursAndDegrees() {
+        val s=NearbySettings(300,2.5,7)
+        val at=Instant.parse("2026-12-05T10:42:17Z")
+        val e=quakeUrl(EmscSource,48.736,19.146,s,at)
+        assertTrue(e,e.startsWith("https://www.seismicportal.eu/fdsnws/event/1/query?format=json&lat=48.7360&lon=19.1460&maxradius=2.698&minmag=2.5&starttime=2026-11-28T10:00:00"))
+        val u=quakeUrl(UsgsSource,35.0,139.0,s,at)
+        assertTrue(u,u.contains("maxradiuskm=300&minmagnitude=2.5&starttime=2026-11-28T10:00:00&orderby=time"))
+        assertEquals(e,quakeUrl(EmscSource,48.736,19.146,s,Instant.parse("2026-12-05T10:05:00Z")))
+    }
+
+    @Test fun cardLine() {
+        val e=selectEvents(parseEmsc(emsc,lat,lon),NearbySettings(500,2.5,7),now).first()
+        assertEquals("Czech Republic · 321 km Z · hĺbka 2 km · pred 11 h",eventLine(e,now))
+        assertEquals("práve teraz",eventAgo(now,now))
+        assertEquals("pred 5 min",eventAgo(now.minusSeconds(300),now))
+        assertEquals("pred 3 d",eventAgo(now.minusSeconds(3*86400),now))
+    }
+
+    @Test fun regionNames() {
+        assertEquals("Poland-Belarus-Ukraine Border Region",regionName("POLAND-BELARUS-UKRAINE BORDER RG"))
+        assertEquals("Strait of Gibraltar",regionName("STRAIT OF GIBRALTAR"))
+    }
+}

@@ -4,6 +4,10 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Warnings: the screen has two tabs, Warnings (as before) and Nearby events. Nearby events shows recorded earthquakes around the location on a circle with the location in the centre and in a list, newest first: magnitude, region, distance and direction, depth and how long ago. The radius (100 to 1000 km), the minimum magnitude and the period (1, 3 or 7 days) can be changed on the tab. The data come from EMSC in Europe and from USGS elsewhere; they are recorded earthquakes, not a forecast or an early warning. The badge on the bottom bar still counts only the official warnings.
+
 ### Fixed
 
 - Forecast, the expanded day, and the widget Day by hours: the curves run on to midnight. The values are for the full hours, so the lines used to end at 23:00 and the last hour stayed empty; now they continue to 0:00 of the next day when the forecast has it.
