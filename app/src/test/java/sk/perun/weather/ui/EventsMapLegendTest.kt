@@ -36,14 +36,6 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
         assertEquals(GlyphDark,items[0].getString("g")); assertEquals("#9AA6B7",items[0].getString("c"))
     }
 
-    @Test fun attributionOfTheSelectedSources() {
-        val all=mapAttribution(listOf(LibreWxrSource,UsgsSource,EmscSource))
-        assertEquals(listOf("EMSC","USGS","LibreWXR (EUMETSAT, NOAA)"),(0 until all.length()).map { all.getJSONObject(it).getString("name") })
-        assertEquals(listOf("https://www.emsc-csem.org/","https://earthquake.usgs.gov/","https://librewxr.net/"),(0 until all.length()).map { all.getJSONObject(it).getString("url") })
-        assertEquals(1,mapAttribution(listOf(LibreWxrSource)).length())
-        assertEquals(0,mapAttribution(emptyList()).length())
-    }
-
     @Test fun legendShowsTheColoursUsed() {
         val both=mapLegend(true,true,1000)
         val q=both.getJSONObject("quake").getJSONArray("bands")

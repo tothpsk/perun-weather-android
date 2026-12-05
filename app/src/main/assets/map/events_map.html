@@ -15,8 +15,14 @@ html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 s
 #tools{position:absolute;z-index:1000;top:8px;right:8px;display:flex;flex-direction:column;gap:8px}
 #msg{position:absolute;z-index:1000;top:8px;left:52px;right:56px;padding:6px 10px;border-radius:10px;background:rgba(32,40,51,.92);border:1px solid #4B586C;color:#FFB74D;font-size:12px}
 .leaflet-container{font:12px system-ui,sans-serif}
-.leaflet-control-attribution{font-size:10px;line-height:1.3;border-radius:6px 0 0 0;padding:2px 5px}
-.leaflet-bottom.leaflet-left .leaflet-control-scale{margin-bottom:4px}
+/* Scale and credit fixed in the bottom corners as on the Maps screen (MapsScreen.kt); the credit is short, one line. */
+#map .leaflet-bottom{bottom:4px}
+#map .leaflet-bottom.leaflet-left{left:8px}
+#map .leaflet-bottom.leaflet-right{right:8px;max-width:calc(100% - 128px)}
+#map .leaflet-control-scale{margin:0;max-width:104px}
+#map .leaflet-control-scale-line{max-width:104px;box-sizing:border-box}
+#map .leaflet-control-attribution{margin:0;float:none;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-align:right;font-size:10px;line-height:1.3;border-radius:6px;padding:3px 5px}
 .pin{background:none;border:0}
 .qpop .leaflet-popup-content-wrapper{background:rgba(32,40,51,.96);color:#E8EAF0;border:1px solid #4B586C;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .qpop .leaflet-popup-tip{background:#202833;border:1px solid #4B586C;box-shadow:none}
@@ -61,12 +67,10 @@ function create(labels){
   // A view from the start, so layers and fitBounds always have one.
   const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
   S.map=map;map.attributionControl.setPrefix('Leaflet');
-  // The OSM credit is part of the one attribution entry of setAttribution, so all parts are split by " | ".
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10}).addTo(map);setAttribution([]);
+  // Only the required credit "Leaflet | (c) OpenStreetMap contributors"; the event sources are in the source line under the list.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   // Scale bar as on the Maps screen.
   L.control.scale({position:'bottomleft',metric:true,imperial:false}).addTo(map);
-  if(window.ResizeObserver)new ResizeObserver(placeScale).observe(map.attributionControl.getContainer());else window.addEventListener('resize',placeScale);
-  placeScale();
   S.dots=L.layerGroup().addTo(map);
   return true;
 }
@@ -87,7 +91,7 @@ function initMap(cfg){
   const labels=cfg.labels||{};
   setHeight(cfg.height);
   label($('bHome'),labels.home);label($('bWorld'),labels.world);label($('bRefresh'),labels.refresh);label($('bInfo'),labels.legend);label($('map'),labels.map);
-  setAttribution(cfg.attribution);S.legend=cfg.legend||null;if(!$('legend').hidden)showLegend();
+  S.legend=cfg.legend||null;if(!$('legend').hidden)showLegend();
   if(!create(labels))return;
   const moved=!S.loc||S.loc[0]!==cfg.lat||S.loc[1]!==cfg.lon||S.km!==cfg.radiusKm;
   S.loc=[cfg.lat,cfg.lon];S.km=cfg.radiusKm;
@@ -128,22 +132,7 @@ const Quake=window.L?L.CircleMarker.extend({_updatePath(){
   ctx.beginPath();Seis.forEach((q,i)=>{const x=p.x+(q[0]-12)/12*half,y=p.y+(q[1]-12)/12*half;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
   ctx.lineWidth=Math.max(1.5,s*.2);ctx.strokeStyle=o.glyph;ctx.stroke();ctx.restore();
 }}):null;
-// Attribution "Leaflet | (c) OpenStreetMap contributors | EMSC | USGS | LibreWXR (EUMETSAT, NOAA)": one entry, so
-// Leaflet does not join the parts with commas; only the sources of the selected types, each a link.
-const OsmCredit='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-function setAttribution(list){
-  if(!S.map)return;
-  if(S.attr)S.map.attributionControl.removeAttribution(S.attr);
-  S.attr=[OsmCredit].concat((Array.isArray(list)?list:[]).map(a=>'<a href="'+esc(a.url)+'">'+esc(a.name)+'</a>')).join(' | ');
-  S.map.attributionControl.addAttribution(S.attr);
-  placeScale();
-}
-// The credit line can wrap on the narrow map; the scale bar then sits just above it instead of under it.
-function placeScale(){
-  const a=S.map&&S.map.attributionControl.getContainer(),c=a&&S.map.getContainer().querySelector('.leaflet-bottom.leaflet-left');
-  if(c)c.style.bottom=(a.offsetHeight||0)+'px';
-}
 // The legend behind the (i) on the map: symbols drawn like on the map, the texts from the app.
 function svg(w,h,inner){return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 24 24" aria-hidden="true">'+inner+'</svg>'}
 function quakeSvg(c,g,size,alpha){return svg(size,size,'<g opacity="'+(alpha||1)+'"><circle cx="12" cy="12" r="11" fill="'+c+'" stroke="rgba(16,19,26,.6)" stroke-width="1"/><path d="'+seisD(12,12,8.6)+'" fill="none" stroke="'+g+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>')}

@@ -66,13 +66,6 @@ internal fun strikeMapItems(strikes: List<Strike>,inside: Set<String>,now: Insta
 /** Earthquakes first, strikes after them: the page draws in this order, so the bolts are above the dots. */
 internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>): String = JSONArray(quakes+strikes).toString()
 
-/** Sources in the map attribution, after OpenStreetMap, each with its site. */
-private val AttributionSites=linkedMapOf(EmscSource to ("EMSC" to "https://www.emsc-csem.org/"),UsgsSource to ("USGS" to "https://earthquake.usgs.gov/"),
-    LibreWxrSource to ("LibreWXR (EUMETSAT, NOAA)" to "https://librewxr.net/"))
-/** The attribution entries of the sources now on the map (selected types only), in a fixed order. */
-internal fun mapAttribution(sources: Collection<String>): JSONArray =
-    JSONArray(AttributionSites.filterKeys { it in sources }.values.map { (name,url) -> JSONObject().put("name",name).put("url",url) })
-
 /** Magnitude bands of the map legend: label and a magnitude inside the band (colour from [magnitudeArgb]). */
 internal val MagnitudeBands=listOf("< 2" to 1.0,"2–3" to 2.0,"3–4" to 3.0,"4–5" to 4.0,"5–6" to 5.0,"≥ 6" to 6.0)
 /** The legend behind the (i) on the map: symbols of the selected types with the colours really used, area, location, outside. */
@@ -87,9 +80,11 @@ internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int): JSONObje
     return o
 }
 
-/** What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data, attribution and legend. */
-internal data class MapModel(val circles: List<Int>,val fitKm: Int,val data: String,val description: String,
-    val attribution: String="[]",val legend: String="{}")
+/**
+ * What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data and the legend.
+ * The map credits only Leaflet and OpenStreetMap; the event sources are credited in the source line under the list.
+ */
+internal data class MapModel(val circles: List<Int>,val fitKm: Int,val data: String,val description: String,val legend: String="{}")
 
 // The page reports readiness, a tapped dot or bolt and a request for its detail; everything else goes in as JSON via evaluateJavascript.
 // tap: a dot was tapped (the app answers with the popup); open: the popup or a long press asks for the detail.
@@ -190,7 +185,7 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
     LaunchedEffect(ready,location,model) {
         val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",model.fitKm).put("circles",JSONArray(model.circles))
             .put("name",location.name).put("labels",labels).put("height",heightDp)
-            .put("attribution",JSONArray(model.attribution)).put("legend",JSONObject(model.legend))
+            .put("legend",JSONObject(model.legend))
         calls[0]=mapCall("init",cfg.toString())
         calls[1]=mapCall("setData",model.data)
         if (ready) push()

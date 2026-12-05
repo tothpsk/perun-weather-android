@@ -197,7 +197,6 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
             val model=remember(quakes,storms) {
                 MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
                     storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty()),uiText(R.string.events_map_description,fit),
-                    mapAttribution(quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null })).toString(),
                     mapLegend(quakes!=null,storms!=null,fit).toString())
             }
             val popup=tapped?.let { id ->
