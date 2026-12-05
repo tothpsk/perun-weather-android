@@ -63,4 +63,6 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.work.runtime)
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for JVM unit tests (the Android one is a stub there): parsing of the earthquake feeds.
+    testImplementation("org.json:json:20240303")
 }
