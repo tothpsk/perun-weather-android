@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -164,7 +163,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     } else withStyle(SpanStyle(color=ForecastMuted)) { append(date.format(DayDate)) }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={}) {
+@Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={}) {
     val preferences=rememberForecastPreferences(); val source=preferences.alertSource; val model=preferences.model
     var data by remember(location) { mutableStateOf<AlertsData?>(null) }
     var loading by remember(location) { mutableStateOf(true) }
@@ -175,9 +174,9 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         try { data=loadAlerts(location,source,model); failed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { failed=true } finally { loading=false }
     }
     // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(focus) { if (focus!=null) tab=0 }
-    // The radius, magnitude and period are set in Settings, Earthquakes; lightning has its defaults for now.
+    // The tab is kept by PerunApp (rememberAlertsTab), so a new location or a visit elsewhere does not reset it.
+    LaunchedEffect(focus) { if (focus!=null) onTab(0) }
+    // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
     val eventSettings=rememberNearbySettings()
     val lightSettings=rememberLightningSettings()
     val (types,setTypes)=rememberNearbyTypes()
@@ -196,13 +195,13 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     var lightLoading by remember(location) { mutableStateOf(false) }
     var lightFailed by remember(location) { mutableStateOf(false) }
     val lifecycle=LocalLifecycleOwner.current
-    LaunchedEffect(location,tab==1,lightOn,lightSettings,eventSettings.radiusKm,eventsReload) {
+    LaunchedEffect(location,tab==1,lightOn,lightSettings,eventsReload) {
         if (tab!=1 || !lightOn) return@LaunchedEffect
         var first=true
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 if (first) lightLoading=true
-                try { light=withContext(Dispatchers.IO) { loadLightning(location,lightSettings,eventSettings.radiusKm) }; lightFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { lightFailed=true } finally { lightLoading=false; first=false }
+                try { light=withContext(Dispatchers.IO) { loadLightning(location,lightSettings) }; lightFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { lightFailed=true } finally { lightLoading=false; first=false }
                 delay(LightningRefreshMs)
             }
         }
@@ -213,7 +212,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             val count=nearbyItems(events?.events,light?.storms,types).size
-            PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,{ tab=it },equal=true)
+            PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
             if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed))
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)

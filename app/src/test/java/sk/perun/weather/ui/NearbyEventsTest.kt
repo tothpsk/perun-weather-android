@@ -1,6 +1,7 @@
 package sk.perun.weather.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -109,7 +110,8 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals("321 km W · "+e.title+" · pred 11 h",quakeSubtitle(e,QuakePlace("Tábor","Jihočeský kraj",""),now,west))
         // Map popup: the same place, country and magnitude as the card, the time as the app formats it.
         val pop=org.json.JSONObject(quakePopupJson(e,place,"4. 12. 23:34",3))
-        assertEquals("Tábor",pop.getString("title")); assertEquals("Česko",pop.getString("country")); assertEquals("4. 12. 23:34",pop.getString("time"))
+        // Place and country on one line of the bubble.
+        assertEquals("Tábor · Česko",pop.getString("title")); assertEquals("",pop.getString("country")); assertEquals("4. 12. 23:34",pop.getString("time"))
         assertEquals(magnitudePill(e),pop.getString("mag")); assertEquals(3,pop.getInt("tick")); assertEquals(e.id,pop.getString("id"))
         assertEquals(cssColor(magnitudeArgb(e.magnitude)),pop.getString("c"))
         val bare=org.json.JSONObject(quakePopupJson(e,null,"",0))
@@ -138,6 +140,35 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals("pred 3 d",eventAgo(now.minusSeconds(3*86400),now))
     }
 
+    @Test fun titlesShowOnlyTheLocality() {
+        fun usgs(place: String)=NearbyEvent(NearbyKind.Earthquake,"u",now.minusSeconds(120),4.6,-76.4,500.0,200.0,usgsPlace(place),4.5,10.0,UsgsSource)
+        assertEquals("Bagadó" to "Colombia",splitPlace("5 km SW of Bagadó, Colombia"))
+        assertEquals("Bagadó" to "Colombia",splitPlace("123 km SSW of Bagadó, Colombia"))
+        assertEquals("Tonosí" to "Panama",splitPlace("Tonosí, Panama"))
+        assertEquals("Palora" to null,splitPlace("Palora"))
+        assertEquals("Northern Italy" to null,splitPlace("Northern Italy"))
+        assertEquals("" to null,splitPlace(""))
+        // Card, detail header and bubble: the locality only, the country in the second line.
+        val bagado=usgs("5 km SW of Bagadó, Colombia")
+        assertEquals("Bagadó",quakeTitle(bagado,null)); assertEquals("Colombia",quakeCountry(bagado,null))
+        val west={ _: Double -> "W" }
+        assertEquals("500 km W · Colombia · pred 2 min",quakeSubtitle(bagado,null,now,west))
+        assertEquals("Bagadó · Colombia",org.json.JSONObject(quakePopupJson(bagado,null,"t",1)).getString("title"))
+        assertEquals("Tonosí",quakeTitle(usgs("Tonosí, Panama"),null)); assertEquals("Panama",quakeCountry(usgs("Tonosí, Panama"),null))
+        assertEquals("Palora",quakeTitle(usgs("Palora"),null)); assertNull(quakeCountry(usgs("Palora"),null))
+        assertEquals("Northern Italy",quakeTitle(usgs("Northern Italy"),null)); assertNull(quakeCountry(usgs("Northern Italy"),null))
+        assertEquals("Northern Italy",org.json.JSONObject(quakePopupJson(usgs("Northern Italy"),null,"t",1)).getString("title"))
+        // Nominatim wins; a locality never carries its country, the source country fills a missing one.
+        assertEquals("Bagadó",quakeTitle(bagado,QuakePlace("Bagadó, Colombia","Chocó","Colombia")))
+        assertEquals("Bagadó",quakeTitle(bagado,QuakePlace("Bagadó","Chocó","Colombia")))
+        assertEquals("Colombia",quakeCountry(bagado,QuakePlace("Bagadó","Chocó","")))
+        // Open sea: the source locality without the country.
+        assertEquals("Tonosí",quakeTitle(usgs("Tonosí, Panama"),QuakePlace("","","Panamá")))
+        assertEquals("Bagadó · Colombia",popupPlace("Bagadó","Colombia"))
+        assertEquals("Colombia",popupPlace("Colombia","Colombia")); assertEquals("Palora",popupPlace("Palora",null)); assertEquals("Palora",popupPlace("Palora",""))
+        assertEquals("Bagadó",withoutCountry("Bagadó, Colombia","Colombia")); assertEquals("Bagadó",withoutCountry("Bagadó",null))
+    }
+
     @Test fun regionNames() {
         assertEquals("Poland-Belarus-Ukraine Border Region",regionName("POLAND-BELARUS-UKRAINE BORDER RG"))
         assertEquals("Strait of Gibraltar",regionName("STRAIT OF GIBRALTAR"))
@@ -145,7 +176,8 @@ class NearbyEventsTest : ResourceStringsTestBase() {
 
     @Test fun settingsChoices() {
         assertEquals(listOf(2.0,2.5,3.0,3.5,4.0,5.0),NearbySettings.Magnitudes)
-        assertEquals(listOf(100,300,500,1000),NearbySettings.Radii)
+        // One area for all event types; 2000 km is the LibreWXR limit.
+        assertEquals(listOf(100,300,500,1000,2000),NearbySettings.Radii)
         assertEquals(listOf(1,3,7),NearbySettings.Days)
         assertEquals(1000,NearbySettings().radiusKm)
     }

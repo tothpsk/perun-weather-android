@@ -40,7 +40,7 @@ import java.time.LocalDate
 
 private enum class SettingsPage(val titleRes:Int) {
     Background(R.string.settings_background),Language(R.string.settings_language),Units(R.string.settings_units_air),
-    Overview(R.string.settings_overview),Forecast(R.string.settings_forecast),Earthquakes(R.string.settings_earthquakes),Notifications(R.string.settings_notifications),
+    Overview(R.string.settings_overview),Forecast(R.string.settings_forecast),NearbyEvents(R.string.settings_nearby_events),Notifications(R.string.settings_notifications),
     Widgets(R.string.settings_widgets),Backup(R.string.settings_backup),About(R.string.settings_about)
 }
 
@@ -70,7 +70,7 @@ private enum class SettingsPage(val titleRes:Int) {
                                     SettingsPage.Units->stringResource(R.string.settings_units_summary,s.units.temperature.symbol,s.units.wind.symbol,s.units.pressure.symbol,air.scale.label)
                                     SettingsPage.Overview->stringResource(R.string.tiles_summary_v2,tiles.count {it!=OverviewTileId.Alerts},OverviewTileId.entries.size-1)
                                     SettingsPage.Forecast->stringResource(R.string.settings_envelope_summary,envelope.lower,envelope.upper)
-                                    SettingsPage.Earthquakes->rememberNearbySettings().let {stringResource(R.string.events_summary,it.radiusKm,magnitudeText(it.minMagnitude),periodName(it.days))}
+                                    SettingsPage.NearbyEvents->{val n=rememberNearbySettings();val l=rememberLightningSettings();stringResource(R.string.events_summary,n.radiusKm,magnitudeText(n.minMagnitude),periodName(n.days),stringResource(R.string.events_minutes,l.minutes))}
                                     SettingsPage.Notifications->notificationSummary(rememberNotificationSettings())
                                     SettingsPage.Widgets->widgetSummary()
                                     SettingsPage.Backup->stringResource(R.string.settings_backup_summary)
@@ -96,7 +96,7 @@ private enum class SettingsPage(val titleRes:Int) {
                         SettingsPage.Forecast->SettingsCategory(stringResource(R.string.settings_envelope_percentiles)) {LongEnvelopeSettings()}
                         SettingsPage.Background->SettingsCategory(stringResource(R.string.settings_background)) {BackgroundRefreshSettings()}
                         SettingsPage.Language->SettingsCategory(stringResource(R.string.settings_language)) {LanguageSettings()}
-                        SettingsPage.Earthquakes->SettingsCategory(stringResource(R.string.settings_earthquakes)) {EarthquakeSettings()}
+                        SettingsPage.NearbyEvents->SettingsCategory(stringResource(R.string.settings_nearby_events)) {NearbyEventsSettings()}
                         SettingsPage.Notifications->SettingsCategory(stringResource(R.string.settings_notifications)) {NotificationSettingsPane()}
                         SettingsPage.Widgets->SettingsCategory(stringResource(R.string.settings_widgets)) {WidgetSettingsPane()}
                         SettingsPage.Backup->BackupSettings()
@@ -123,7 +123,7 @@ private enum class SettingsPage(val titleRes:Int) {
 @Composable private fun SettingsGlyph(page:SettingsPage) {
     GlyphIcon(when(page) {
         SettingsPage.Background->Glyph.SetBackground;SettingsPage.Language->Glyph.SetLanguage;SettingsPage.Units->Glyph.SetUnits
-        SettingsPage.Overview->Glyph.SetOverview;SettingsPage.Forecast->Glyph.SetForecast;SettingsPage.Earthquakes->Glyph.SetQuake;SettingsPage.Notifications->Glyph.SetNotifications
+        SettingsPage.Overview->Glyph.SetOverview;SettingsPage.Forecast->Glyph.SetForecast;SettingsPage.NearbyEvents->Glyph.SetQuake;SettingsPage.Notifications->Glyph.SetNotifications
         SettingsPage.Widgets->Glyph.SetWidgets;SettingsPage.About->Glyph.SetAbout;SettingsPage.Backup->Glyph.SetBackup
     },MaterialTheme.colorScheme.primary,24.dp)
 }
@@ -289,12 +289,19 @@ private fun restartApp(context:Context) {
 @Composable private fun SettingsChoices(title:String,labels:List<String>,selected:Int,enabled:Boolean=true,pick:(Int)->Unit) {
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {Text(title,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant);PerunChips(labels,selected,pick,enabled=enabled)}
 }
-// Nearby events tab: same "perun_events" keys as before, so earlier choices carry over.
-@Composable private fun EarthquakeSettings() {
+// Nearby events tab: one area for all event types, then earthquakes and lightning. Same "perun_events" keys as before
+// (radius_km is the earthquake radius of earlier builds and now the shared area); the open tab reloads on a change.
+@Composable private fun NearbyEventsSettings() {
     val context=LocalContext.current
     val prefs=remember(context) {NearbySettings.prefs(context)}
     val s=rememberNearbySettings()
-    SettingsChoices(stringResource(R.string.events_radius),NearbySettings.Radii.map {stringResource(R.string.ui_value_km_d66a9de4,it)},NearbySettings.Radii.indexOf(s.radiusKm)) {NearbySettings.write(prefs,s.copy(radiusKm=NearbySettings.Radii[it]))}
+    val l=rememberLightningSettings()
+    SettingsChoices(stringResource(R.string.events_area),NearbySettings.Radii.map {stringResource(R.string.ui_value_km_d66a9de4,it)},NearbySettings.Radii.indexOf(s.radiusKm)) {NearbySettings.write(prefs,s.copy(radiusKm=NearbySettings.Radii[it]))}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+    Text(stringResource(R.string.events_type_quakes),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
     SettingsChoices(stringResource(R.string.events_min_magnitude),NearbySettings.Magnitudes.map {magnitudeText(it)},NearbySettings.Magnitudes.indexOf(s.minMagnitude)) {NearbySettings.write(prefs,s.copy(minMagnitude=NearbySettings.Magnitudes[it]))}
     SettingsChoices(stringResource(R.string.events_period),NearbySettings.Days.map {periodName(it)},NearbySettings.Days.indexOf(s.days)) {NearbySettings.write(prefs,s.copy(days=NearbySettings.Days[it]))}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+    Text(stringResource(R.string.events_type_lightning),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+    SettingsChoices(stringResource(R.string.events_period),LightningSettings.Minutes.map {stringResource(R.string.events_minutes,it)},LightningSettings.Minutes.indexOf(l.minutes)) {LightningSettings.write(prefs,l.copy(minutes=LightningSettings.Minutes[it]))}
 }

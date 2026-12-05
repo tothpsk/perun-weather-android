@@ -1,6 +1,7 @@
 package sk.perun.weather.ui
 
 import android.content.SharedPreferences
+import sk.perun.weather.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -65,17 +66,49 @@ class LightningTest : ResourceStringsTestBase() {
     @Test fun urlsAndSettings() {
         assertEquals("https://api.librewxr.net/v2/lightning?lat=48.1500&lon=17.1100&radius_km=100&minutes=30&limit=5000",lightningUrl(lat,lon,100,30,LightningRadiusLimit))
         assertTrue(lightningUrl(lat,lon,5000,500,1).contains("radius_km=2000&minutes=120&limit=1"))
-        assertEquals(1000,lightningWideKm(LightningSettings(),1000))
-        assertEquals(1000,lightningWideKm(LightningSettings(500,30),300))
-        assertEquals(2000,lightningWideKm(LightningSettings(500,30),5000))
-        assertEquals(LightningSettings(100,30),LightningSettings())
+        // The map's wider ring: twice the area, at most 2000 km, none at 2000 km.
+        assertEquals(2000,lightningWideKm(LightningSettings()))
+        assertEquals(200,lightningWideKm(LightningSettings(100,30)))
+        assertEquals(2000,lightningWideKm(LightningSettings(1500,30)))
+        assertNull(lightningWideKm(LightningSettings(2000,30)))
+        assertEquals(LightningSettings(1000,30),LightningSettings())
         val p=FakePrefs()
         assertEquals(LightningSettings(),LightningSettings.read(p))
-        LightningSettings.write(p,LightningSettings(200,60))
-        assertEquals(200,p.getInt("lightningRadiusKm",0)); assertEquals(60,p.getInt("lightningMinutes",0))
-        assertEquals(LightningSettings(200,60),LightningSettings.read(p))
-        p.edit().putInt("lightningRadiusKm",123).apply()
-        assertEquals(100,LightningSettings.read(p).radiusKm)
+        // The radius is the shared area (radius_km, the earthquake key of earlier builds): no lightning radius of its own.
+        p.edit().putInt("radius_km",300).apply()
+        assertEquals(LightningSettings(300,30),LightningSettings.read(p))
+        assertEquals(300,NearbySettings.read(p).radiusKm)
+        p.edit().putInt("lightningRadiusKm",50).apply()
+        assertEquals(300,LightningSettings.read(p).radiusKm)
+        LightningSettings.write(p,LightningSettings(2000,60))
+        assertEquals(60,p.getInt("lightningMinutes",0)); assertEquals(300,p.getInt("radius_km",0))
+        assertEquals(LightningSettings(300,60),LightningSettings.read(p))
+        NearbySettings.write(p,NearbySettings(2000,2.5,7))
+        assertEquals(LightningSettings(2000,60),LightningSettings.read(p))
+        p.edit().putInt("lightningMinutes",45).apply()
+        assertEquals(30,LightningSettings.read(p).minutes)
+        assertEquals(listOf(15,30,60,120),LightningSettings.Minutes)
+    }
+
+    @Test fun alertsTabIsRememberedAndTheBarTogglesIt() {
+        val p=FakePrefs()
+        assertEquals(0,readAlertsTab(p))
+        writeAlertsTab(p,1); assertEquals(1,readAlertsTab(p))
+        writeAlertsTab(p,0); assertEquals(0,readAlertsTab(p))
+        p.edit().putInt(AlertsTabKey,7).apply(); assertEquals(0,readAlertsTab(p))
+        // On the Alerts screen a tap on its icon switches the tab; from elsewhere it opens the remembered one.
+        assertEquals(1,alertsTabAfterNavTap(0,true)); assertEquals(0,alertsTabAfterNavTap(1,true))
+        assertEquals(1,alertsTabAfterNavTap(1,false)); assertEquals(0,alertsTabAfterNavTap(0,false))
+    }
+
+    @Test fun pillDescriptionsAndAgeLegend() {
+        assertEquals("Zemetrasenia: 6",typeDescription("Zemetrasenia",6))
+        assertEquals("Blesky: 0",typeDescription("Blesky",0))
+        assertEquals("Požiare",typeDescription("Požiare",null))
+        assertEquals(listOf(StrikeAge.Fresh,StrikeAge.Recent,StrikeAge.Old),ageLegend().map { it.first })
+        assertEquals(listOf("do 15 min","15–30 min","nad 30 min"),ageLegend().map { uiText(it.second) })
+        assertTrue(uiText(R.string.events_note_lightning).contains("červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min"))
+        assertFalse(uiText(R.string.events_note_lightning).contains("reálnom"))
     }
 
     @Test fun singleLinkageClusters() {
@@ -137,6 +170,8 @@ class LightningTest : ResourceStringsTestBase() {
         val s=stormsOf(listOf(at(30.0,30.0,20),at(34.0,30.0,2),at(32.0,33.0,9)),lat,lon).single()
         val place=QuakePlace("Trnava","Trnavský kraj","Slovensko")
         assertEquals("Trnava",stormTitle(place))
+        // A locality never carries its country.
+        assertEquals("Trnava",stormTitle(QuakePlace("Trnava, Slovensko","Trnavský kraj","Slovensko")))
         assertEquals("42 km SV · Slovensko · pred 2 min",stormSubtitle(s,place,now,letters))
         // Without a locality: the region; without a place: "Búrka" and no country.
         assertEquals("Trnavský kraj",stormTitle(QuakePlace("","Trnavský kraj","Slovensko")))
@@ -163,7 +198,7 @@ class LightningTest : ResourceStringsTestBase() {
         assertEquals("24 bleskov",stormPill(s.copy(strikes=List(24) { s.strikes[0] })))
     }
 
-    @Test fun mapCrossesAndPopup() {
+    @Test fun mapBoltsAndPopup() {
         val inside=at(5.0,5.0,2); val older=at(6.0,5.0,20); val far=at(400.0,0.0,40)
         val items=strikeMapItems(listOf(far,inside,older),setOf(inside.id,older.id),now)
         // Outside first, then inside oldest to newest: the newest strike in the radius is drawn on top.
@@ -171,16 +206,19 @@ class LightningTest : ResourceStringsTestBase() {
         assertEquals(listOf("#9AA6B7","#FFD54F","#FF5252"),items.map { it.getString("c") })
         assertEquals(listOf(false,true,true),items.map { it.getBoolean("in") })
         assertTrue(items.all { it.getString("k")=="l" })
-        // Earthquakes before the crosses.
+        // Earthquakes before the bolts.
         val q=NearbyEvent(NearbyKind.Earthquake,"q1",min(60),48.0,17.0,20.0,180.0,"Slovakia",2.6,5.0,EmscSource)
         val json=JSONArray(eventsMapJson(quakeMapItems(listOf(q),setOf("q1")),items))
         assertEquals("q",json.getJSONObject(0).getString("k")); assertEquals("l",json.getJSONObject(3).getString("k"))
-        // At most MaxCrosses, the radius first.
-        val many=(0 until MaxCrosses+50).map { at(500.0+it*0.1,0.0,1) }
+        // At most MaxBolts, the radius first.
+        val many=(0 until MaxBolts+50).map { at(500.0+it*0.1,0.0,1) }
         val capped=strikeMapItems(many+inside,setOf(inside.id),now)
-        assertEquals(MaxCrosses,capped.size); assertEquals(inside.id,capped.last().getString("id"))
+        assertEquals(MaxBolts,capped.size); assertEquals(inside.id,capped.last().getString("id"))
         val pop=JSONObject(strikePopupJson(inside,QuakePlace("Trnava","Trnavský kraj","Slovensko"),"⚡ blesk","5. 12. 16:02",now,4))
-        assertEquals("Trnava",pop.getString("title")); assertEquals("Slovensko",pop.getString("country"))
+        assertEquals("Trnava · Slovensko",pop.getString("title")); assertEquals("",pop.getString("country"))
+        assertEquals(BoltPx,pop.getDouble("r"),0.0)
+        // Without a locality the region, then the country once.
+        assertEquals("Slovensko",JSONObject(strikePopupJson(inside,QuakePlace("","","Slovensko"),"x","t",now,1)).getString("title"))
         assertEquals("⚡ blesk",pop.getString("mag")); assertEquals(" · ",pop.getString("sep")); assertEquals("5. 12. 16:02",pop.getString("time"))
         assertEquals("#FF5252",pop.getString("c")); assertEquals(4,pop.getInt("tick")); assertEquals(inside.id,pop.getString("id"))
     }
@@ -223,6 +261,29 @@ class LightningTest : ResourceStringsTestBase() {
         assertEquals(listOf("q2","q1"),nearbyItems(listOf(q1,q2),storms,setOf(NearbyType.Earthquake)).map { it.id })
         assertEquals(2,nearbyItems(listOf(q1,q2),storms,setOf(NearbyType.Lightning)).size)
         assertEquals(2,nearbyItems(null,storms,setOf(NearbyType.Earthquake,NearbyType.Lightning)).size)
+    }
+
+    @Test fun stormsInTheAreaReachTheList() {
+        // The owner's case: strikes 150-250 km away. With an area of 100 km they stay on the map only; with the shared
+        // default of 1000 km they are storms in the list, next to the earthquakes, and counted on the tab.
+        val strikes=listOf(at(150.0,0.0,3),at(152.0,1.0,2),at(0.0,-250.0,12),at(3.0,-251.0,8))
+        val q=NearbyEvent(NearbyKind.Earthquake,"q",min(90),lat+1,lon,111.0,0.0,"Poland",3.0,10.0,EmscSource)
+        val both=setOf(NearbyType.Earthquake,NearbyType.Lightning)
+        fun data(km: Int)=LightningData(selectStrikes(strikes,lat,lon,LightningSettings(km,30),now),strikes,LightningSettings(km,30),now,lat,lon)
+        val small=data(100)
+        assertEquals(0,small.storms.size); assertEquals(4,small.all.size)
+        assertEquals(listOf("q"),nearbyItems(listOf(q),small.storms,both).map { it.id })
+        val wide=data(LightningSettings.read(FakePrefs()).radiusKm)
+        assertEquals(2,wide.storms.size)
+        val items=nearbyItems(listOf(q),wide.storms,both)
+        assertEquals(3,items.size)
+        // Newest first: the storm with the last strike 2 min ago, the one of 8 min, then the earthquake of 90 min.
+        assertEquals(listOf(min(2),min(8),min(90)),items.map { it.time })
+        assertTrue(items[0] is NearbyItem.Lightning && items[1] is NearbyItem.Lightning && items[2] is NearbyItem.Quake)
+        assertEquals(2,(items[0] as NearbyItem.Lightning).storm.count)
+        // Only lightning, only earthquakes.
+        assertEquals(2,nearbyItems(listOf(q),wide.storms,setOf(NearbyType.Lightning)).size)
+        assertEquals(1,nearbyItems(listOf(q),wide.storms,setOf(NearbyType.Earthquake)).size)
     }
 }
 

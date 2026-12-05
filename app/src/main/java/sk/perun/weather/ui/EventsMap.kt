@@ -37,26 +37,26 @@ internal fun quakeMapItems(all: List<NearbyEvent>,inside: Set<String>): List<JSO
             .put("c",cssColor(if (e.id in inside) magnitudeArgb(e.magnitude) else QuakeOutsideArgb)).put("in",e.id in inside)
     }
 internal fun quakeMapJson(all: List<NearbyEvent>,inside: Set<String>): String = JSONArray(quakeMapItems(all,inside)).toString()
-/** Half the arm of a lightning cross in CSS pixels (a cross of about 10 px). */
-internal const val CrossPx=5.0
+/** Half the height of the lightning bolt on the map in CSS pixels (a bolt of about 13 px), also its hit radius. */
+internal const val BoltPx=6.5
 /**
- * The strikes for the page, at most [MaxCrosses]: those in the radius first, then the newest of the rest. Drawn outside
+ * The strikes for the page, at most [MaxBolts]: those in the radius first, then the newest of the rest. Drawn outside
  * before inside and oldest before newest, so the newest strike in the radius is on top. Colour by the age of the strike.
  */
 internal fun strikeMapItems(strikes: List<Strike>,inside: Set<String>,now: Instant): List<JSONObject> {
-    val picked=strikes.sortedWith(compareBy<Strike>({ it.id !in inside }).thenByDescending { it.time }.thenBy { it.id }).take(MaxCrosses)
+    val picked=strikes.sortedWith(compareBy<Strike>({ it.id !in inside }).thenByDescending { it.time }.thenBy { it.id }).take(MaxBolts)
     return picked.sortedWith(compareBy<Strike>({ it.id in inside },{ it.time },{ it.id })).map { s ->
-        JSONObject().put("id",s.id).put("k","l").put("lat",s.latitude).put("lon",s.longitude).put("r",CrossPx)
+        JSONObject().put("id",s.id).put("k","l").put("lat",s.latitude).put("lon",s.longitude).put("r",BoltPx)
             .put("c",cssColor(strikeAge(s.time,now).argb)).put("in",s.id in inside)
     }
 }
-/** Earthquakes first, strikes after them: the page draws in this order, so the crosses are above the dots. */
+/** Earthquakes first, strikes after them: the page draws in this order, so the bolts are above the dots. */
 internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>): String = JSONArray(quakes+strikes).toString()
 
 /** What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data. */
 internal data class MapModel(val circles: List<Int>,val fitKm: Int,val data: String,val description: String)
 
-// The page reports readiness, a tapped dot or cross and a request for its detail; everything else goes in as JSON via evaluateJavascript.
+// The page reports readiness, a tapped dot or bolt and a request for its detail; everything else goes in as JSON via evaluateJavascript.
 // tap: a dot was tapped (the app answers with the popup); open: the popup or a long press asks for the detail.
 private class EventsBridge(private val view: ()->WebView?,private val onReady: ()->Unit,private val onTap: (String)->Unit,private val onOpen: (String)->Unit) {
     @JavascriptInterface fun ready() { view()?.post { onReady() } }
@@ -73,15 +73,15 @@ internal fun mapCall(name: String,json: String): String {
     return "(function(){var m=window.PerunEventsMap;if(!m){var e=document.getElementById('msg');if(e){e.textContent='PerunEventsMap missing';e.hidden=false}return}m.$name($arg)})()"
 }
 
-/** The popup of a dot: place, country (or the source region), magnitude in its colour and time, all formatted by the app. */
+/** The popup of a dot: "place · country" on one line (or the source region), magnitude in its colour and time, all formatted by the app. */
 internal fun quakePopupJson(e: NearbyEvent,place: QuakePlace?,time: String,tick: Int): String =
     JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude))
-        .put("title",quakeTitle(e,place)).put("country",quakeCountry(e,place) ?: "").put("mag",magnitudePill(e)).put("time",time)
+        .put("title",popupPlace(quakeTitle(e,place),quakeCountry(e,place))).put("country","").put("mag",magnitudePill(e)).put("time",time)
         .put("c",cssColor(magnitudeArgb(e.magnitude))).toString()
-/** The popup of a cross: the place of its storm, country, "⚡ blesk" in the colour of the strike's age and the time of that strike. */
+/** The popup of a bolt: "place · country" of its storm on one line, "⚡ blesk" in the colour of the strike's age and the time of that strike. */
 internal fun strikePopupJson(s: Strike,place: QuakePlace?,label: String,time: String,now: Instant,tick: Int): String =
-    JSONObject().put("id",s.id).put("tick",tick).put("lat",s.latitude).put("lon",s.longitude).put("r",CrossPx)
-        .put("title",stormTitle(place)).put("country",stormCountry(place) ?: "").put("mag",label).put("sep"," · ").put("time",time)
+    JSONObject().put("id",s.id).put("tick",tick).put("lat",s.latitude).put("lon",s.longitude).put("r",BoltPx)
+        .put("title",popupPlace(stormTitle(place),stormCountry(place))).put("country","").put("mag",label).put("sep"," · ").put("time",time)
         .put("c",cssColor(strikeAge(s.time,now).argb)).toString()
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
@@ -91,7 +91,7 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
 
 /**
  * The map of the Nearby events tab: Leaflet with OpenStreetMap tiles as on the Maps screen (tiles through osmTile, so
- * OSM gets the app's User-Agent), the location pin, dashed circles of the radii, earthquake dots and lightning crosses.
+ * OSM gets the app's User-Agent), the location pin, dashed circles of the radii, earthquake dots and lightning bolts.
  */
 @SuppressLint("SetJavaScriptEnabled","AddJavascriptInterface","JavascriptInterface","ClickableViewAccessibility")
 @Composable internal fun EventsMap(location: Location,model: MapModel,focus: MapFocus,popup: String?,onTap: (String)->Unit,onOpen: (String)->Unit,heightDp: Int,modifier: Modifier=Modifier) {

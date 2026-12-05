@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -68,10 +69,16 @@ private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismologica
     }
     return value
 }
-/** Settings of the Nearby events tab (Settings > Earthquakes). */
+/** Area and earthquake settings of the Nearby events tab (Settings > Nearby events). */
 @Composable internal fun rememberNearbySettings(): NearbySettings = rememberEventsPref { NearbySettings.read(it) }
-/** Radius and period of lightning (defaults until their settings screen comes). */
+/** Radius (the shared area) and period of lightning, Settings > Nearby events. */
 @Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
+/** The tab of the Alerts screen, saved in perun_events; PerunApp holds it above the key(location) of the screen. */
+@Composable internal fun rememberAlertsTab(): Pair<Int,(Int)->Unit> {
+    val context=LocalContext.current
+    val tab=rememberEventsPref { readAlertsTab(it) }
+    return tab to { t: Int -> writeAlertsTab(NearbySettings.prefs(context),t) }
+}
 /** The selected types of the tab, saved in perun_events. */
 @Composable internal fun rememberNearbyTypes(): Pair<Set<NearbyType>,(Set<NearbyType>)->Unit> {
     val context=LocalContext.current
@@ -131,7 +138,7 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
 
 /**
  * The "Nearby events" tab of the Alerts screen: map, type pills, list title, one list of the selected types with details
- * in place, sources. A tap on a dot or a cross shows its popup; a tap on the popup or a long press opens the detail (for
+ * in place, sources. A tap on a dot or a bolt shows its popup; a tap on the popup or a long press opens the detail (for
  * a point outside the radius at the top of the list).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -234,30 +241,35 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
 
 private val TypeSelected=Color(0xFF254459)
 private val TypeSelectedEdge=Color(0xFF4FC3F7)
-/** Earthquakes · N | Lightning · N | Fires: three equal pills under the map, any combination, at least one on. */
+/** (quake) 6 | (bolt) 0 | (fire): three equal pills under the map, icon and count, any combination, at least one on. */
 @Composable private fun TypePills(types: Set<NearbyType>,quakes: Int?,storms: Int?,onTypes: (Set<NearbyType>)->Unit) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf(
-            Triple(NearbyType.Earthquake,Glyph.SetQuake,uiText(R.string.events_type_quakes)+(quakes?.let { " · $it" } ?: "")),
-            Triple(NearbyType.Lightning,Glyph.Bolt,uiText(R.string.events_type_lightning)+(storms?.let { " · $it" } ?: "")),
-            Triple(NearbyType.Fire,Glyph.Fire,uiText(R.string.events_type_fires)),
-        ).forEach { (type,glyph,label) ->
-            TypePill(glyph,label,type in types,type in EnabledTypes,Modifier.weight(1f)) { onTypes(toggleType(types,type)) }
+            Triple(NearbyType.Earthquake,Glyph.SetQuake,quakes),
+            Triple(NearbyType.Lightning,Glyph.Bolt,storms),
+            Triple(NearbyType.Fire,Glyph.Fire,null),
+        ).forEach { (type,glyph,count) ->
+            TypePill(glyph,count,typeDescription(uiText(type.label()),count),type in types,type in EnabledTypes,Modifier.weight(1f)) { onTypes(toggleType(types,type)) }
         }
     }
 }
+private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires }
 
-@Composable private fun TypePill(glyph: Glyph,label: String,selected: Boolean,enabled: Boolean,modifier: Modifier,onClick: ()->Unit) {
+/** A pill shows only the icon and the count; the name is in its description ("Zemetrasenia: 6"). */
+@Composable private fun TypePill(glyph: Glyph,count: Int?,description: String,selected: Boolean,enabled: Boolean,modifier: Modifier,onClick: ()->Unit) {
     val shape=RoundedCornerShape(50)
     val on=selected && enabled
     val later=uiText(R.string.events_type_later)
     val color=if (on) EvText else ForecastMuted
     Row(modifier.alpha(if (enabled) 1f else .45f).heightIn(min=36.dp).clip(shape).background(if (on) TypeSelected else Color.Transparent).border(1.dp,if (on) TypeSelectedEdge else EvEdge,shape)
         .then(if (enabled) Modifier.toggleable(value=selected,role=Role.Checkbox,onValueChange={ onClick() }) else Modifier.semantics { disabled(); stateDescription=later })
-        .padding(horizontal=6.dp,vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
-        GlyphIcon(glyph,color,13.dp)
-        Spacer(Modifier.width(4.dp))
-        Text(label,color=color,fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        .semantics(mergeDescendants=true) { contentDescription=description }
+        .padding(horizontal=8.dp,vertical=8.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically) {
+        GlyphIcon(glyph,color,16.dp)
+        count?.let {
+            Spacer(Modifier.width(6.dp))
+            Text(it.toString(),Modifier.clearAndSetSemantics {},color=color,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+        }
     }
 }
 
@@ -381,7 +393,22 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     EventDetail(s.id,c,{ GlyphIcon(Glyph.Bolt,c,22.dp) },stormTitle(place),stormPill(s),stormClass(s,l.fetched),
         stormCells(s,place,{ DetailTime.format(it.atZone(l.zone)) },l.settings.minutes),null,
         LibreWxrSource,LibreWxrSite,s.satellites+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(l.fetched.atZone(l.zone)),onClose,onZoom,
-        eumetsatCredit(s.strikes,l.fetched,l.zone))
+        eumetsatCredit(s.strikes,l.fetched,l.zone)) { AgeLegend() }
+}
+
+/** The colours of the strikes under the muted line of a storm: (red bolt) under 15 min, (yellow) 15-30 min, (grey) over 30 min. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun AgeLegend() {
+    val legend=uiText(R.string.events_age_legend)
+    FlowRow(Modifier.semantics(mergeDescendants=true) { contentDescription=legend+": "+ageLegend().joinToString(", ") { uiText(it.second) } },
+        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+        ageLegend().forEach { (age,label) ->
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                GlyphIcon(Glyph.Bolt,Color(age.argb),12.dp)
+                Text(uiText(label),Modifier.clearAndSetSemantics {},fontSize=11.sp,color=ForecastMuted)
+            }
+        }
+    }
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.
@@ -393,7 +420,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
-    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null) {
+    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null,legend: (@Composable ()->Unit)?=null) {
     val view=remember { BringIntoViewRequester() }
     LaunchedEffect(id) { delay(80); view.bringIntoView() }
     val uri=LocalUriHandler.current
@@ -409,6 +436,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
                 Text(pill,Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
             }
             line?.let { Text(it,fontSize=13.sp,color=ForecastMuted) }
+            legend?.invoke()
         }
         val (left,right)=cells
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {

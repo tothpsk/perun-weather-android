@@ -9,8 +9,8 @@
     <string name="events_empty">No earthquakes recorded within %1$s km in the selected period.</string>
     <string name="events_failed">Events could not be loaded. That does not mean there were none.</string>
     <string name="events_note">Recorded earthquakes, not a forecast or an early warning.</string>
-    <string name="events_summary">Within %1$s km · M ≥ %2$s · %3$s</string>
-    <string name="events_radius">Radius</string>
+    <string name="events_summary">Within %1$s km · M ≥ %2$s · %3$s · lightning %4$s</string>
+    <string name="events_area">Area</string>
     <string name="events_min_magnitude">Minimum magnitude</string>
     <string name="events_period">Period</string>
     <string name="events_period_1">1 day</string>
@@ -61,5 +61,11 @@
     <string name="events_strikes_in">%1$s in %2$s min</string>
     <string name="events_popup_lightning">⚡ lightning</string>
     <string name="events_empty_lightning">No lightning recorded within %1$s km in the last %2$s min.</string>
-    <string name="events_note_lightning">Lightning is detected by satellites (EUMETSAT MTG LI over Europe and Africa, NOAA GOES GLM over the Americas), including flashes within clouds. Positions are approximate (a few km) and the data may be delayed by a few minutes, up to about half an hour (Meteosat sends strikes in batches); the colours show the age of each strike from its own time. It is not an early warning.</string>
+    <string name="events_note_lightning">Lightning is detected by satellites (EUMETSAT MTG LI over Europe and Africa, NOAA GOES GLM over the Americas), including flashes within clouds. Positions are approximate (a few km) and the data may be delayed by a few minutes, up to about half an hour (Meteosat sends strikes in batches); the colours show the age of each strike from its own time: red – the last 15 min, yellow – 15 to 30 min, grey – older than 30 min. It is not an early warning.</string>
+    <string name="events_type_count">%1$s: %2$d</string>
+    <string name="events_age_fresh">under 15 min</string>
+    <string name="events_age_recent">15–30 min</string>
+    <string name="events_age_old">over 30 min</string>
+    <string name="events_age_legend">Colour by the age of the strike</string>
+    <string name="events_minutes">%1$d min</string>
 </resources>

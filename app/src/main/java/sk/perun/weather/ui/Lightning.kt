@@ -22,16 +22,20 @@ internal data class Strike(val time: Instant,val latitude: Double,val longitude:
     val id: String="L:"+time.toEpochMilli()+":"+String.format(Locale.ROOT,"%.4f,%.4f",latitude,longitude)
 }
 
-/** Radius and period of the lightning list; the screen to change them comes later, the keys are already in perun_events. */
-internal data class LightningSettings(val radiusKm: Int=100,val minutes: Int=30) {
+/**
+ * Radius and period of lightning. The radius is the shared area of Settings > Nearby events (NearbySettings.radiusKm),
+ * there is no lightning radius of its own; the period has the key lightningMinutes in perun_events.
+ */
+internal data class LightningSettings(val radiusKm: Int=1000,val minutes: Int=30) {
     companion object {
-        val Radii=listOf(50,100,200,500); val Minutes=listOf(15,30,60,120)
-        const val RadiusKey="lightningRadiusKm"; const val MinutesKey="lightningMinutes"
+        val Minutes=listOf(15,30,60,120)
+        const val MinutesKey="lightningMinutes"
         fun read(p: SharedPreferences)=LightningSettings(
-            p.getInt(RadiusKey,100).takeIf { it in Radii } ?: 100,
+            NearbySettings.read(p).radiusKm.coerceAtMost(LightningMaxKm),
             p.getInt(MinutesKey,30).takeIf { it in Minutes } ?: 30,
         )
-        fun write(p: SharedPreferences,s: LightningSettings) { p.edit().putInt(RadiusKey,s.radiusKm).putInt(MinutesKey,s.minutes).apply() }
+        /** Only the period: the radius is written by NearbySettings. */
+        fun write(p: SharedPreferences,s: LightningSettings) { p.edit().putInt(MinutesKey,s.minutes).apply() }
     }
 }
 
@@ -43,16 +47,16 @@ internal const val LightningMaxKm=2000
 /** Caps of the two requests (newest strikes first): the radius list and the wider view of the map. */
 internal const val LightningRadiusLimit=5000
 internal const val LightningWideLimit=3000
-/** Crosses drawn on the map at most; those in the radius come first. */
-internal const val MaxCrosses=2000
+/** Bolts drawn on the map at most; those in the radius come first. */
+internal const val MaxBolts=2000
 /** Refresh of the lightning list while the tab is on the screen. */
 internal const val LightningRefreshMs=120_000L
 
 internal fun lightningUrl(latitude: Double,longitude: Double,radiusKm: Int,minutes: Int,limit: Int): String =
     LightningBase+"?lat="+String.format(Locale.ROOT,"%.4f",latitude)+"&lon="+String.format(Locale.ROOT,"%.4f",longitude)+
         "&radius_km="+radiusKm.coerceIn(1,LightningMaxKm)+"&minutes="+minutes.coerceIn(1,120)+"&limit="+limit
-/** The wider view of the map: twice the lightning radius, at least the earthquake radius the map is fitted to, at most 2000 km. */
-internal fun lightningWideKm(s: LightningSettings,quakeKm: Int)=max(s.radiusKm*2,quakeKm).coerceAtMost(LightningMaxKm)
+/** The wider view of the map: twice the radius, at most 2000 km (the LibreWXR limit); none when that is the radius itself. */
+internal fun lightningWideKm(s: LightningSettings): Int? = (s.radiusKm*2).coerceAtMost(LightningMaxKm).takeIf { it>s.radiusKm }
 
 private fun parseUtc(s: String): Instant? = runCatching { OffsetDateTime.parse(s).toInstant() }.getOrNull() ?: runCatching { Instant.parse(s) }.getOrNull()
 /** Strikes of a LibreWXR GeoJSON answer; points without a valid time or position are left out. */
@@ -148,6 +152,8 @@ internal fun stormsOf(strikes: List<Strike>,latitude: Double,longitude: Double):
 
 /** Age of a strike or of a storm (by its last strike): red under 15 min, yellow 15 to 30 min, grey older. */
 internal enum class StrikeAge(val argb: Long) { Fresh(0xFFFF5252), Recent(0xFFFFD54F), Old(0xFF9AA6B7) }
+/** The legend of the storm detail, in the order of the colours. */
+internal fun ageLegend(): List<Pair<StrikeAge,Int>> = listOf(StrikeAge.Fresh to R.string.events_age_fresh,StrikeAge.Recent to R.string.events_age_recent,StrikeAge.Old to R.string.events_age_old)
 internal fun strikeAge(time: Instant,now: Instant): StrikeAge = Duration.between(time,now).toSeconds().let { s -> when {
     s<15*60 ->StrikeAge.Fresh; s<30*60 ->StrikeAge.Recent; else ->StrikeAge.Old } }
 
@@ -174,13 +180,14 @@ internal fun selectStrikes(strikes: List<Strike>,latitude: Double,longitude: Dou
 }
 
 /** Network on a background thread, never cached (it refreshes every 2 minutes). The wider view loads alongside. */
-internal fun loadLightning(l: Location,s: LightningSettings,quakeKm: Int): LightningData {
+internal fun loadLightning(l: Location,s: LightningSettings): LightningData {
     val now=Instant.now()
-    val wideKm=lightningWideKm(s,quakeKm)
-    val wide=CompletableFuture.supplyAsync { runCatching { parseLightning(String(fetchBytes(lightningUrl(l.latitude,l.longitude,wideKm,s.minutes,LightningWideLimit)),Charsets.UTF_8)) }.getOrNull() }
+    val wideKm=lightningWideKm(s)
+    val wide=wideKm?.let { km -> CompletableFuture.supplyAsync { runCatching { parseLightning(String(fetchBytes(lightningUrl(l.latitude,l.longitude,km,s.minutes,LightningWideLimit)),Charsets.UTF_8)) }.getOrNull() } }
     val body=String(fetchBytes(lightningUrl(l.latitude,l.longitude,s.radiusKm,s.minutes,LightningRadiusLimit)),Charsets.UTF_8)
     val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
-    return LightningData(selectStrikes(parseLightning(body),l.latitude,l.longitude,s,now),wide.join()?.filter { !it.time.isBefore(now.minusSeconds(s.minutes*60L)) },s,now,l.latitude,l.longitude,zone)
+    val from=now.minusSeconds(s.minutes*60L)
+    return LightningData(selectStrikes(parseLightning(body),l.latitude,l.longitude,s,now),wide?.join()?.filter { !it.time.isBefore(from) },s,now,l.latitude,l.longitude,zone)
 }
 
 /** Place lookups of a storm use its centroid on a 0.1° grid (about 10 km): the centroid moves a little with every refresh. */
@@ -188,7 +195,7 @@ internal fun stormPlacePoint(s: Storm): Pair<Double,Double> = Math.round(s.latit
 
 /** Card title: the locality of the centroid, otherwise its region or country, otherwise "Storm". */
 internal fun stormTitle(place: QuakePlace?): String =
-    listOfNotNull(place?.name,place?.region,place?.country).firstOrNull { it.isNotBlank() } ?: uiText(R.string.events_storm)
+    listOfNotNull(place?.name?.let { withoutCountry(it,place.country) },place?.region,place?.country).firstOrNull { it.isNotBlank() } ?: uiText(R.string.events_storm)
 internal fun stormCountry(place: QuakePlace?): String? = place?.country?.takeIf { it.isNotBlank() && it!=stormTitle(place) }
 /** "38 km SV · Slovensko · pred 2 min": nearest strike, country, time since the last strike. */
 internal fun stormSubtitle(s: Storm,place: QuakePlace?,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
@@ -227,12 +234,21 @@ internal fun readTypes(p: SharedPreferences): Set<NearbyType> {
     return t.ifEmpty { setOf(NearbyType.Earthquake) }
 }
 internal fun writeTypes(p: SharedPreferences,t: Set<NearbyType>) { p.edit().putBoolean(QuakesKey,NearbyType.Earthquake in t).putBoolean(LightningKey,NearbyType.Lightning in t).apply() }
+/** Spoken name of a type pill: "Zemetrasenia: 6", only the name before the count is known. */
+internal fun typeDescription(name: String,count: Int?): String = if (count==null) name else uiText(R.string.events_type_count,name,count)
 /** A tap on a type pill: on or off, but one of the enabled types always stays on; a disabled type changes nothing. */
 internal fun toggleType(types: Set<NearbyType>,t: NearbyType): Set<NearbyType> {
     if (t !in EnabledTypes) return types
     val next=if (t in types) types-t else types+t
     return if (next.none { it in EnabledTypes }) types else next
 }
+
+/** The tab of the Alerts screen (0 alerts, 1 nearby events), kept in perun_events so it survives a new location and a restart. */
+internal const val AlertsTabKey="alertsTab"
+internal fun readAlertsTab(p: SharedPreferences): Int = if (p.getInt(AlertsTabKey,0)==1) 1 else 0
+internal fun writeAlertsTab(p: SharedPreferences,tab: Int) { p.edit().putInt(AlertsTabKey,if (tab==1) 1 else 0).apply() }
+/** A tap on Alerts in the bottom bar: on the Alerts screen it switches the tab, from elsewhere it opens the remembered one. */
+internal fun alertsTabAfterNavTap(tab: Int,alertsShown: Boolean): Int = if (alertsShown) 1-tab.coerceIn(0,1) else tab.coerceIn(0,1)
 
 /** One row of the combined list: an earthquake or a storm, by time (a storm by its last strike). */
 internal sealed class NearbyItem {

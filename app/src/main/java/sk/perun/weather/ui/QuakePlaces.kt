@@ -71,12 +71,30 @@ internal object QuakePlaces {
     }
 }
 
-/** Title of a card: the locality, otherwise the region the source names (EMSC Flynn region, USGS place). */
-internal fun quakeTitle(e: NearbyEvent,place: QuakePlace?): String = place?.name?.takeIf { it.isNotBlank() } ?: e.title.ifBlank { uiText(R.string.events_note_title) }
+/**
+ * A source place split into locality and country: "5 km SW of Bagado, Colombia" → Bagado / Colombia, "Tonosi, Panama"
+ * → Tonosi / Panama, "Palora" and "Northern Italy" stay whole with no country. Titles show only the locality.
+ */
+internal fun splitPlace(raw: String): Pair<String,String?> {
+    val s=usgsPlace(raw).trim()
+    val i=s.lastIndexOf(", ")
+    if (i<=0 || i>=s.length-2) return s to null
+    return s.substring(0,i).trim() to s.substring(i+2).trim()
+}
+/** The locality without a trailing ", country" (Nominatim names have none, this only guards). */
+internal fun withoutCountry(name: String,country: String?): String =
+    if (!country.isNullOrBlank() && name.endsWith(", $country")) name.removeSuffix(", $country").trim() else name
+/** Title of a card, the detail and the bubble: the locality, otherwise the source place without its country. */
+internal fun quakeTitle(e: NearbyEvent,place: QuakePlace?): String =
+    place?.name?.takeIf { it.isNotBlank() }?.let { withoutCountry(it,place.country) } ?: splitPlace(e.title).first.ifBlank { uiText(R.string.events_note_title) }
 /** "region, country" of the place, or null. */
 internal fun placeArea(place: QuakePlace?): String? = place?.let { listOf(it.region,it.country).filter { s -> s.isNotBlank() }.distinct().joinToString(", ") }?.ifBlank { null }
 /** The country from Nominatim; without it the source region, unless that is the title already. */
-internal fun quakeCountry(e: NearbyEvent,place: QuakePlace?): String? = place?.country?.takeIf { it.isNotBlank() } ?: e.title.takeIf { it.isNotBlank() && it!=quakeTitle(e,place) }
+internal fun quakeCountry(e: NearbyEvent,place: QuakePlace?): String? = place?.country?.takeIf { it.isNotBlank() }
+    ?: splitPlace(e.title).second ?: e.title.takeIf { it.isNotBlank() && it!=quakeTitle(e,place) }
+/** First line of a map bubble: "Bagado · Colombia", the country left out when it is missing or the title already. */
+internal fun popupPlace(title: String,country: String?): String =
+    if (country.isNullOrBlank() || country==title || title.endsWith(country)) title else "$title · $country"
 /** "214 km SZ · Česko · pred 15 h": the second line of a card; the region stays in the detail. Without a country the source region, unless it is the title already. */
 internal fun quakeSubtitle(e: NearbyEvent,place: QuakePlace?,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
     uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),

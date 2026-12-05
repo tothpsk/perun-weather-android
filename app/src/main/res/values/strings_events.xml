@@ -9,8 +9,8 @@
     <string name="events_empty">V okruhu %1$s km nie je za zvolené obdobie zaznamenané žiadne zemetrasenie.</string>
     <string name="events_failed">Udalosti sa nepodarilo načítať. To neznamená, že žiadne neboli.</string>
     <string name="events_note">Zaznamenané otrasy, nie predpoveď ani včasné varovanie.</string>
-    <string name="events_summary">Do %1$s km · M ≥ %2$s · %3$s</string>
-    <string name="events_radius">Okruh</string>
+    <string name="events_summary">Do %1$s km · M ≥ %2$s · %3$s · blesky %4$s</string>
+    <string name="events_area">Oblasť</string>
     <string name="events_min_magnitude">Najmenšia magnitúda</string>
     <string name="events_period">Obdobie</string>
     <string name="events_period_1">1 deň</string>
@@ -65,5 +65,11 @@
     <string name="events_strikes_in">%1$s za %2$s min</string>
     <string name="events_popup_lightning">⚡ blesk</string>
     <string name="events_empty_lightning">V okruhu %1$s km nebol za posledných %2$s min zaznamenaný žiadny blesk.</string>
-    <string name="events_note_lightning">Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času. Nie je to včasné varovanie.</string>
+    <string name="events_note_lightning">Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času: červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min. Nie je to včasné varovanie.</string>
+    <string name="events_type_count">%1$s: %2$d</string>
+    <string name="events_age_fresh">do 15 min</string>
+    <string name="events_age_recent">15–30 min</string>
+    <string name="events_age_old">nad 30 min</string>
+    <string name="events_age_legend">Farba podľa veku blesku</string>
+    <string name="events_minutes">%1$d min</string>
 </resources>
