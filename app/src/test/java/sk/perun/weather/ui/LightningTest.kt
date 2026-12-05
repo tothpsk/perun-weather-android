@@ -46,6 +46,15 @@ class LightningTest : ResourceStringsTestBase() {
         assertTrue(s[0].id.startsWith("L:"))
     }
 
+    @Test fun eumetsatAttributionOnlyWithMeteosat() {
+        val utc=java.time.ZoneOffset.UTC
+        val t=Instant.parse("2026-12-05T16:00:00Z")
+        assertEquals("Contains modified EUMETSAT Meteosat data 2026",eumetsatCredit(listOf(at(0.0,0.0,1,"goes19"),at(1.0,0.0,2)),t,utc))
+        assertNull(eumetsatCredit(listOf(at(0.0,0.0,1,"goes19"),at(1.0,0.0,2,"goes18")),t,utc))
+        assertNull(eumetsatCredit(emptyList(),t,utc))
+        assertEquals("Contains modified EUMETSAT Meteosat data 2027",eumetsatCredit(listOf(at(0.0,0.0,1)),Instant.parse("2027-01-01T00:30:00Z"),utc))
+    }
+
     @Test fun satellites() {
         assertEquals("EUMETSAT MTG LI",satelliteName("meteosat12"))
         assertEquals("NOAA GOES GLM",satelliteName("goes18"))

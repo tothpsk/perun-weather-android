@@ -76,6 +76,13 @@ internal fun satelliteName(s: String): String = when {
     else ->s.uppercase(Locale.ROOT)
 }
 
+/**
+ * Meteosat (MTG LI) lightning is CC BY 4.0; redistribution needs this attribution with the current year. Null when
+ * none of the strikes comes from Meteosat. Kept in English: it is the wording EUMETSAT asks for.
+ */
+internal fun eumetsatCredit(strikes: Collection<Strike>,now: Instant,zone: ZoneId): String? =
+    if (strikes.any { it.satellite.startsWith("meteosat",ignoreCase=true) }) "Contains modified EUMETSAT Meteosat data ${now.atZone(zone).year}" else null
+
 /** Strikes within this distance of each other belong to one storm (single linkage). */
 internal const val StormLinkKm=15.0
 private const val EarthKm=6371.0

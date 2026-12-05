@@ -219,7 +219,8 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
     }
     if (note) AlertDialog(onDismissRequest={ note=false },containerColor=EvPanel,titleContentColor=EvText,textContentColor=ForecastMuted,
         title={ Text(uiText(R.string.events_info)) },
-        text={ Text(listOfNotNull(uiText(R.string.events_note).takeIf { quakes!=null },uiText(R.string.events_note_lightning).takeIf { storms!=null }).joinToString("\n\n")) },
+        text={ Text(listOfNotNull(uiText(R.string.events_note).takeIf { quakes!=null },uiText(R.string.events_note_lightning).takeIf { storms!=null },
+            storms?.let { eumetsatCredit(it.all,it.fetched,it.zone) }).joinToString("\n\n")) },
         confirmButton={ TextButton(onClick={ note=false }) { Text(uiText(R.string.events_close),color=EvAccent) } })
 }
 
@@ -379,7 +380,8 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     val c=Color(strikeAge(s.last,l.fetched).argb)
     EventDetail(s.id,c,{ GlyphIcon(Glyph.Bolt,c,22.dp) },stormTitle(place),stormPill(s),stormClass(s,l.fetched),
         stormCells(s,place,{ DetailTime.format(it.atZone(l.zone)) },l.settings.minutes),null,
-        LibreWxrSource,LibreWxrSite,s.satellites+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(l.fetched.atZone(l.zone)),onClose,onZoom)
+        LibreWxrSource,LibreWxrSite,s.satellites+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(l.fetched.atZone(l.zone)),onClose,onZoom,
+        eumetsatCredit(s.strikes,l.fetched,l.zone))
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.
@@ -391,7 +393,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
-    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit) {
+    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null) {
     val view=remember { BringIntoViewRequester() }
     LaunchedEffect(id) { delay(80); view.bringIntoView() }
     val uri=LocalUriHandler.current
@@ -426,6 +428,8 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
                 val shape=RoundedCornerShape(50)
                 sources.forEach { Text(it,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText) }
             }
+            // Attribution required by the data licence (EUMETSAT Meteosat, CC BY 4.0).
+            credit?.let { Text(it,Modifier.padding(top=6.dp),fontSize=11.sp,color=ForecastMuted) }
         }
         updated?.let { Text(uiText(R.string.alert_detail_updated,it),fontSize=12.sp,color=ForecastMuted) }
     }
