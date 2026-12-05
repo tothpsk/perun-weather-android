@@ -162,7 +162,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         withStyle(SpanStyle(color=ForecastMuted)) { append(" · "+date.format(DayDate)) }
     } else withStyle(SpanStyle(color=ForecastMuted)) { append(date.format(DayDate)) }
 }
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
 @Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={},
     nearbyFocus: String?=null,onNearbyFocusUsed: ()->Unit={},dangerFocus: DangerFocus?=null,onDangerFocusUsed: ()->Unit={},targetTick: Long=0L) {
     val preferences=rememberForecastPreferences(); val source=preferences.alertSource; val model=preferences.model
