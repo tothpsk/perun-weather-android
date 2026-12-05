@@ -219,20 +219,26 @@ internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNo
 }
 
 /** The cells of the detail, left column first: position, region, time / distance, depth, magnitude; felt and tsunami when given. */
-internal data class QuakeCell(val glyph: Glyph,val label: String,val value: String,val note: String?=null)
+// Its own names for the icons, so the cells can be tested without the Glyph enum (its paths need the Android runtime).
+internal enum class QuakeIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami }
+private val QuakeIcon.glyph get()=when (this) {
+    QuakeIcon.Position ->Glyph.QuakePin; QuakeIcon.Region ->Glyph.QuakeRegion; QuakeIcon.Time ->Glyph.QuakeTime; QuakeIcon.Distance ->Glyph.QuakeDistance
+    QuakeIcon.Depth ->Glyph.QuakeDepth; QuakeIcon.Magnitude ->Glyph.SetQuake; QuakeIcon.Felt ->Glyph.QuakeFelt; QuakeIcon.Tsunami ->Glyph.Wave
+}
+internal data class QuakeCell(val icon: QuakeIcon,val label: String,val value: String,val note: String?=null)
 internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,ago: String,direction: (Double)->String=::cardinal): Pair<List<QuakeCell>,List<QuakeCell>> {
     val left=listOf(
-        QuakeCell(Glyph.QuakePin,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude)),
-        QuakeCell(Glyph.QuakeRegion,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
-        QuakeCell(Glyph.QuakeTime,uiText(R.string.events_detail_time),time,ago),
+        QuakeCell(QuakeIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude)),
+        QuakeCell(QuakeIcon.Region,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
+        QuakeCell(QuakeIcon.Time,uiText(R.string.events_detail_time),time,ago),
     )
     val right=listOf(
-        QuakeCell(Glyph.QuakeDistance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
-        QuakeCell(Glyph.QuakeDepth,uiText(R.string.events_detail_depth),e.depthKm?.let { uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) } ?: "–"),
-        QuakeCell(Glyph.SetQuake,uiText(R.string.events_detail_magnitude),listOfNotNull(magnitudeText(e.magnitude),e.magType?.takeIf { it.isNotBlank() }?.uppercase(appLocale())).joinToString(" ")),
+        QuakeCell(QuakeIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
+        QuakeCell(QuakeIcon.Depth,uiText(R.string.events_detail_depth),e.depthKm?.let { uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) } ?: "–"),
+        QuakeCell(QuakeIcon.Magnitude,uiText(R.string.events_detail_magnitude),listOfNotNull(magnitudeText(e.magnitude),e.magType?.takeIf { it.isNotBlank() }?.uppercase(appLocale())).joinToString(" ")),
     )
-    val felt=e.felt?.let { QuakeCell(Glyph.QuakeFelt,uiText(R.string.events_detail_felt),uiQuantityText(R.plurals.events_felt_reports,it,it)) }
-    val tsunami=if (e.tsunami) QuakeCell(Glyph.Wave,uiText(R.string.events_detail_tsunami),uiText(R.string.events_detail_tsunami_value)) else null
+    val felt=e.felt?.let { QuakeCell(QuakeIcon.Felt,uiText(R.string.events_detail_felt),uiQuantityText(R.plurals.events_felt_reports,it,it)) }
+    val tsunami=if (e.tsunami) QuakeCell(QuakeIcon.Tsunami,uiText(R.string.events_detail_tsunami),uiText(R.string.events_detail_tsunami_value)) else null
     return (left+listOfNotNull(felt)) to (right+listOfNotNull(tsunami))
 }
 
@@ -260,7 +266,7 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,ago: Stri
         val (left,right)=quakeCells(e,place,DetailTime.format(e.time.atZone(d.zone)),eventAgo(e.time,d.now))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             listOf(left,right).forEach { column ->
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) { column.forEach { DetailCell(it.glyph,it.label,it.value,it.note) } }
+                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) { column.forEach { DetailCell(it.icon.glyph,it.label,it.value,it.note) } }
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
