@@ -252,7 +252,14 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
             },maxLines=1,overflow=TextOverflow.Ellipsis)
             else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(value(v,a,u),fontSize=23.sp,fontWeight=FontWeight.Bold,color=color,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-                if(v==FV.Humidity) Text(uiText(R.string.ui_rosny_bod_754737bc)+degrees(dew,u),color=ForecastMuted,fontSize=11.sp,maxLines=1)
+                // The dew point of the day: its glyph, the highest value in its colour and the lowest, as the temperature card.
+                if(v==FV.Humidity) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=FV.Dew.label+" "+degrees(day.max(FV.Dew.key),u)+" / "+degrees(day.min(FV.Dew.key),u) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    DewPointGlyph(ForecastMuted,20.dp)
+                    Text(buildAnnotatedString {
+                        withStyle(SpanStyle(color=tint(FV.Dew,day.max(FV.Dew.key)),fontSize=20.sp,fontWeight=FontWeight.Bold)) { append(degrees(day.max(FV.Dew.key),u)) }
+                        withStyle(SpanStyle(color=FText,fontSize=15.sp)) { append(" / "+degrees(day.min(FV.Dew.key),u)) }
+                    },maxLines=1)
+                }
             }
         },scaleBar={ ForecastDayScale(day,bundle,v) },bottom={
             when(v) {
@@ -347,7 +354,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val rowHeight=((maxHeight-98.dp)/ForecastPlotRows.size).coerceAtLeast(40.dp)
-                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value) }
+                // The first hour of the next day closes the curves at 24:00.
+                val next=bundle.days.getOrNull(bundle.days.indexOf(day)+1)?.hours?.firstOrNull()?.takeIf { it.time==day.end }
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value,next) }
             }
         }
     }
@@ -368,7 +377,8 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
         DropdownMenu(expanded=show,onDismissRequest={show=false}) { Text(description,modifier=Modifier.widthIn(max=260.dp).padding(12.dp),fontSize=13.sp) }
     }
 }
-@Composable private fun ForecastMeteogram(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rowDp:Float) {
+// next: the first hour of the next day (at day.end), when known; the curves run on to it, so the last hour is not empty.
+@Composable private fun ForecastMeteogram(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rowDp:Float,next:ForecastHour?=null) {
     val tm=rememberTextMeasurer();val style=TextStyle(color=FText,fontSize=9.sp)
     var press by remember(day.date) { mutableStateOf<Int?>(null) };var drag by remember(day.date) { mutableStateOf<Int?>(null) }
     val selected=drag ?: press
@@ -401,7 +411,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 val v=row.v
                 fun number(h:ForecastHour)=weatherUnitNumber(convert(v,h.v(row.key),u),decimals(v,u))
                 fun col(h:ForecastHour)=if(v==FV.Rain) forecastPrecipColor(h) else tint(v,h.v(row.key),h.v("dew_point_2m"))
-                val values=day.values(row.key).map { convert(v,it,u) }.filter(Double::isFinite)
+                val values=(day.values(row.key)+listOfNotNull(next?.v(row.key)?.takeIf { v!=FV.Rain && v!=FV.Direction })).map { convert(v,it,u) }.filter(Double::isFinite)
                 // Temperature and dew point: a day with differences under 4 °C keeps its curve in the middle of a 4 °C scale,
                 // so small changes look small.
                 val tempScale=if(v==FV.Temp || v==FV.Dew) dayRowScale(values,u.temperature.fromCelsius(4.0)-u.temperature.fromCelsius(0.0)) else null
@@ -424,6 +434,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                             drawCircle(col(h),1.3.dp.toPx(),Offset(x(h.time),y(a)));previous=h
                         } else previous=null
                     }
+                    // 23:00 to 24:00: on to the first hour of the next day, without its dot.
+                    val p=previous;val n=next
+                    if(p!=null && n!=null && n.time-p.time==3600L) { val a=convert(v,n.v(row.key),u);if(a.isFinite()) drawLine(col(n),Offset(x(p.time),y(convert(v,p.v(row.key),u))),Offset(x(n.time),y(a)),1.4.dp.toPx()) }
                 }
                 val selectedHour=selected?.let { day.hours[it] }
                 fun label(h:ForecastHour,chosen:Boolean):String {
