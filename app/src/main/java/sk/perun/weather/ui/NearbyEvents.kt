@@ -43,12 +43,7 @@ internal const val UsgsSource="USGS"
 /** EMSC covers small European events well, USGS is thin there but global. */
 internal fun quakeSourceFor(latitude: Double,longitude: Double)=if (latitude in 27.0..72.0 && longitude in -25.0..45.0) EmscSource else UsgsSource
 
-private const val EarthKm=6371.0088
-internal fun distanceKm(lat1: Double,lon1: Double,lat2: Double,lon2: Double): Double {
-    val p1=Math.toRadians(lat1); val p2=Math.toRadians(lat2); val dp=p2-p1; val dl=Math.toRadians(lon2-lon1)
-    val a=sin(dp/2).pow(2)+cos(p1)*cos(p2)*sin(dl/2).pow(2)
-    return 2*EarthKm*asin(sqrt(a.coerceIn(0.0,1.0)))
-}
+// Distance: distanceKm in CurrentLocation.kt (haversine).
 /** Initial bearing from the location to the event, degrees clockwise from north. */
 internal fun bearingDeg(lat1: Double,lon1: Double,lat2: Double,lon2: Double): Double {
     val p1=Math.toRadians(lat1); val p2=Math.toRadians(lat2); val dl=Math.toRadians(lon2-lon1)
