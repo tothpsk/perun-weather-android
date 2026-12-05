@@ -143,7 +143,7 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,light: LightningData?,types: Set<NearbyType>,onTypes: (Set<NearbyType>)->Unit,failed: Boolean,
-    loading: Boolean=false,onRefresh: ()->Unit={}) {
+    loading: Boolean=false,onRefresh: ()->Unit={},focusId: String?=null,onFocusUsed: ()->Unit={}) {
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
@@ -175,6 +175,17 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
     }
     fun open(item: NearbyItem?,zoom: Int?) { selected=item?.id; focus=MapFocus(item?.target(),zoom,focus.tick+1); if (item==null || item.id!=outside?.id) outside=null }
     fun zoomTo(item: NearbyItem) { open(item,item.detailZoom()); coroutines.launch { mapView.bringIntoView() } }
+    // From a notification: the earthquake or the storm of the strike opens once the data are there (outside the radius
+    // above the list); when it is no longer in the data, nothing opens.
+    LaunchedEffect(focusId,quakes,storms) {
+        val id=focusId ?: return@LaunchedEffect
+        val item=itemFor(id)
+        if (item!=null) {
+            open(item,item.detailZoom())
+            if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
+            onFocusUsed()
+        } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null)) onFocusUsed()
+    }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         // Same text as the empty Sea panel.
         if (failed) Text(uiText(R.string.events_failed),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)

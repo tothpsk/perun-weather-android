@@ -159,7 +159,7 @@
     <string name="nt_ev_freezing">Mrznúci dážď alebo mrholenie</string>
     <string name="nt_ev_heavy">Silný dážď</string>
     <string name="nt_event_detail">Podľa predpovede modelu, nejde o pozorovanie</string>
-    <string name="nt_events_note">Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky zatiaľ nie je dostupné, aplikácia nemá otvorený zdroj detekcie bleskov.</string>
+    <string name="nt_events_note">Javy sa vyhodnocujú z kódu počasia v predpovedi modelu na zvolené najbližšie hodiny. Nejde o pozorovanie ani o oficiálnu výstrahu – tie majú samostatnú sekciu Výstrahy. Upozornenie na blesky a zemetrasenia je v skupine Udalosti v okolí.</string>
     <string name="wg_name_compact">Perun – kompaktný</string>
     <string name="wg_name_now">Perun – aktuálne podmienky</string>
     <string name="wg_name_meteo">Perun – meteogram</string>
@@ -215,4 +215,14 @@
     <string name="lang_choose">Jazyk aplikácie</string>
     <string name="lang_note">Po zmene jazyka sa aplikácia sama reštartuje. Jazyk sa dá zmeniť aj v systémových nastaveniach aplikácie.</string>
     <string name="settings_nearby_events">Udalosti v okolí</string>
+    <string name="nt_group_nearby">Udalosti v okolí</string>
+    <string name="nt_nb_quake_title">Zemetrasenie</string>
+    <string name="nt_nb_lightning_title">Blesk</string>
+    <string name="nt_nb_within_km">do %1$d km</string>
+    <string name="nt_nb_renotify_short">znova najskôr o %1$d min</string>
+    <string name="nt_nb_magnitude">Magnitúda aspoň</string>
+    <string name="nt_nb_distance">Vzdialenosť do</string>
+    <string name="nt_nb_renotify">Znova upozorniť najskôr o</string>
+    <string name="nt_nb_minutes">%1$d min</string>
+    <string name="nt_nb_note">Kontroluje sa pri obnovení na pozadí, najčastejšie každých 15 minút, a údaje o bleskoch môžu meškať až asi 30 minút. Nie je to včasné varovanie. Každé zemetrasenie upozorní raz.</string>
 </resources>

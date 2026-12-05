@@ -61,8 +61,11 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** loc is "active" (follows the selected place) or a BackgroundRefresh.locationKey. Event rules keep the forecast window in hours as threshold. */
-internal data class NotifyRule(val id:String,val metric:String,val above:Boolean,val threshold:Double,val loc:String="active")
+/**
+ * loc is "active" (follows the selected place) or a BackgroundRefresh.locationKey. Event rules keep the forecast window in hours as threshold.
+ * Nearby rules (NearbyRules): earthquake threshold = magnitude, extra = km; lightning threshold = km, extra = re-notify minutes.
+ */
+internal data class NotifyRule(val id:String,val metric:String,val above:Boolean,val threshold:Double,val loc:String="active",val extra:Double=0.0)
 internal data class NotificationSettings(
     val enabled:Boolean,val current:Boolean,val alerts:Boolean,val alertLevel:String,val alertScope:String,
     val rules:List<NotifyRule>,val daily:Boolean,val dailyHour:Int,val tomorrow:Boolean,val tomorrowHour:Int,
@@ -84,10 +87,12 @@ private const val K_GAS=8
 private const val K_DUST=9
 private const val K_POLLEN=10
 private const val K_EVENT=11
+private const val K_NEARBY=12
 private const val G_WEATHER=0
 private const val G_AIR=1
 private const val G_POLLEN=2
 private const val G_EVENTS=3
+private const val G_NEARBY=4
 /** A rule metric: stored thresholds are canonical (°C, km/h, mm, cm, hPa, m, µg/m³, grains/m³); the UI converts to the chosen units. */
 internal class RuleMetric(val key:String,val kind:Int,val group:Int,val decimals:Int,val band:Double,val label:()->String)
 
@@ -237,6 +242,8 @@ internal object Notifier {
         RuleMetric("ev_snow",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_snow)},
         RuleMetric("ev_freezing",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_freezing)},
         RuleMetric("ev_heavy",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_heavy)},
+        RuleMetric(NearbyRules.Quake,K_NEARBY,G_NEARBY,1,0.0) {uiText(R.string.nt_nb_quake_title)},
+        RuleMetric(NearbyRules.Lightning,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_lightning_title)},
     )
     val CurrentOptions=listOf("wind","gust","rain","prob","uv","humidity","pressure","cloud","visibility","dew","feels")
     val StatusOptions=listOf("feels","precip","snow","prob","wind","gust","cloud","uv","humidity","dew","pressure","visibility","aqi","pm2_5","pm10","nitrogen_dioxide","ozone","sulphur_dioxide","carbon_monoxide","alder_pollen","birch_pollen","grass_pollen","mugwort_pollen","ragweed_pollen","olive_pollen")
@@ -262,7 +269,7 @@ internal object Notifier {
     fun read(p:SharedPreferences):NotificationSettings {
         val rules=runCatching {
             val a=JSONArray(p.getString("rules","[]") ?: "[]")
-            (0 until a.length()).map { val o=a.getJSONObject(it);NotifyRule(o.getString("id"),o.getString("metric"),o.getBoolean("above"),o.getDouble("threshold"),o.optString("loc","active").ifBlank { "active" }) }
+            (0 until a.length()).map { val o=a.getJSONObject(it);NotifyRule(o.getString("id"),o.getString("metric"),o.getBoolean("above"),o.getDouble("threshold"),o.optString("loc","active").ifBlank { "active" },o.optDouble("extra",0.0)) }
         }.getOrDefault(emptyList())
         val defaults=listOf("wind","rain","uv")
         val params=(p.getString("curParams","") ?: "").split(",").map { it.trim() }.filter { it in CurrentOptions }.take(3)
@@ -278,7 +285,7 @@ internal object Notifier {
         )
     }
     fun writeRules(p:SharedPreferences,rules:List<NotifyRule>) {
-        val a=JSONArray();rules.forEach { a.put(JSONObject().put("id",it.id).put("metric",it.metric).put("above",it.above).put("threshold",it.threshold).put("loc",it.loc)) }
+        val a=JSONArray();rules.forEach { a.put(JSONObject().put("id",it.id).put("metric",it.metric).put("above",it.above).put("threshold",it.threshold).put("loc",it.loc).put("extra",it.extra)) }
         p.edit().putString("rules",a.toString()).apply()
     }
     /** True when something enabled here can only work through background refreshes. */
@@ -304,6 +311,7 @@ internal object Notifier {
     fun spec(key:String):RuleMetric = Specs.firstOrNull { it.key==key } ?: Specs.first()
     fun metricLabel(key:String):String = spec(key).label()
     fun isEvent(key:String):Boolean = spec(key).kind==K_EVENT
+    fun isNearby(key:String):Boolean = NearbyRules.isNearby(key)
     fun display(m:RuleMetric,v:Double,u:WeatherUnits,gas:AirGasUnit):Double = when(m.kind) {
         K_TEMP->u.temperature.fromCelsius(v);K_WIND->u.wind.fromKmh(v);K_RAIN->u.precipitation.fromMillimetres(v);K_SNOW->u.precipitation.fromSnowCentimetres(v)
         K_PRESSURE->u.pressure.fromHpa(v);K_KM->v/1000.0;K_GAS->airConvert(m.key,v,gas);else->v
@@ -329,7 +337,8 @@ internal object Notifier {
         return shown+(if(unit.isEmpty()) "" else " "+unit)
     }
     fun ruleLabel(r:NotifyRule,u:WeatherUnits,gas:AirGasUnit):String =
-        if(isEvent(r.metric)) metricLabel(r.metric)+" · "+uiText(R.string.nt_within_hours,r.threshold.toInt())
+        if(isNearby(r.metric)) nearbyRuleLabel(r)
+        else if(isEvent(r.metric)) metricLabel(r.metric)+" · "+uiText(R.string.nt_within_hours,r.threshold.toInt())
         else metricLabel(r.metric)+(if(r.above) " ≥ " else " ≤ ")+valueText(spec(r.metric),r.threshold,u,gas,true)
     fun paramLabel(key:String):String = when(key) {"rain"->LongMetric.Rain.label;"prob"->uiText(R.string.nt_metric_prob);else->metricLabel(key)}
 
@@ -446,7 +455,9 @@ internal object Notifier {
         if(merged) cancelStatus(c) else if(statusHere) postStatus(c,l,d,ex,u,s.statusParam,statusValue ?: "–",statusAir,scale,gas)
         // The rule notifications of the place come first, so its group knows how many lines it has besides the warnings.
         val ruleIds=HashSet<Int>();var alertLines=0
-        val rules=s.rules.filter { locMatch(it.loc,key,active) }
+        val rules=s.rules.filter { locMatch(it.loc,key,active) && !isNearby(it.metric) }
+        // Nearby events (earthquakes, lightning): their own notifications outside the group of the place, see checkNearby.
+        val nearby=s.rules.filter { locMatch(it.loc,key,active) && isNearby(it.metric) }
         // A rule that was removed or moved to another place takes its notification with it.
         val ruleNow=rules.map { ruleId(key,it) }.toSet()
         groupIds(c,key).filter { it>=RuleIdBase }.forEach { if(it in ruleNow) ruleIds+=it else NotificationManagerCompat.from(c).cancel(it) }
@@ -544,6 +555,47 @@ internal object Notifier {
         pending.forEach { it(ruleAlone) }
         // A place without warning notifications: two or more rule notifications are grouped under the header of the place.
         if(alertLines==0) { if(ruleIds.size>=2) postRuleSummary(c,l,ruleIds.size) else NotificationManagerCompat.from(c).cancel(alertSummaryId(key)) }
+        if(nearby.isNotEmpty()) checkNearby(c,l,nearby,p)
+    }
+
+    // Nearby event notifications stand alone (not in the group of the place, so its counts stay as they are), in the
+    // channel of the rules, with numbers between the warnings and the rules that syncRuleNotifications leaves alone.
+    private const val NearbyIdBase=150000
+    private fun nearbyId(key:String,ref:String)=NearbyIdBase+((key+"|"+ref).hashCode() and 0x7FFF)
+    private const val NearbyNotified="nearbyQuakes"
+    private fun lightningStateKey(r:NotifyRule,key:String)="rule_"+r.id+"_nbl_"+key
+    /**
+     * Earthquake and lightning rules of a place, in the same background run as the other rules: each earthquake is
+     * announced once (its ID is kept for a week), a lightning rule again only after its interval and for a newer strike.
+     */
+    private suspend fun checkNearby(c:Context,l:Location,rules:List<NotifyRule>,p:SharedPreferences) {
+        val key=BackgroundRefresh.locationKey(l);val now=Instant.now()
+        val zone=runCatching { java.time.ZoneId.of(l.timezone) }.getOrNull() ?: java.time.ZoneId.systemDefault()
+        val entries=p.getStringSet(NearbyNotified,null)?.toSet() ?: emptySet()
+        val states=rules.filter { it.metric==NearbyRules.Lightning }.associate { it.id to LightningRuleState.decode(p.getString(lightningStateKey(it,key),null)) }
+        val found=withContext(Dispatchers.IO) {
+            try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
+        } ?: return
+        if(found.quakes.isEmpty() && found.strikes.isEmpty()) return
+        val language=appLocale().language
+        fun place(lat:Double,lon:Double):QuakePlace? = QuakePlaces.resolve(c,lat,lon,language).second
+        val ed=p.edit()
+        if(found.quakes.isNotEmpty()) {
+            found.quakes.forEach { (e,_) ->
+                val text=withContext(Dispatchers.IO) { quakeNotifyText(e,place(e.latitude,e.longitude),zone) }
+                show(c,ChRules,nearbyId(key,e.id),text,"",null,null,target="alerts",location=key,alert=NearbyFocusPrefix+e.id,
+                    color=magnitudeArgb(e.magnitude).toInt(),subText=notifyPlace(l))
+            }
+            ed.putStringSet(NearbyNotified,trimNotified(entries+found.quakes.map { notifiedEntry(key,it.first.id,now) },now))
+        }
+        found.strikes.forEach { (r,s) ->
+            val text=withContext(Dispatchers.IO) { lightningNotifyText(s,l.latitude,l.longitude,place(s.latitude,s.longitude),zone) }
+            // One notification per rule and place, replaced by the next one; it goes away after 2 hours.
+            show(c,ChRules,nearbyId(key,"L|"+r.id),text,"",null,null,target="alerts",location=key,alert=NearbyFocusPrefix+s.id,
+                color=strikeAge(s.time,now).argb.toInt(),timeout=Duration.ofHours(2).toMillis(),subText=notifyPlace(l))
+            ed.putString(lightningStateKey(r,key),LightningRuleState(now,s.time).encode())
+        }
+        ed.apply()
     }
 
     private fun postCurrent(c:Context,l:Location,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,gas:AirGasUnit,params:List<String>,statusParam:String?) {
@@ -803,8 +855,14 @@ private val DialogEdge=Color(0xFF4B586C)
         }
     ) }
     var window by remember { mutableStateOf(if(initial!=null && first?.kind==K_EVENT) initial.threshold.toInt() else 3) }
+    // Nearby rules: magnitude and km for an earthquake, km and re-notify minutes for lightning.
+    val nearbyStart=initial?.takeIf { first?.kind==K_NEARBY }
+    var quakeMag by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Quake }?.threshold ?: NearbyRules.DefaultMagnitude) }
+    var quakeKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Quake }?.extra?.roundToInt() ?: NearbyRules.DefaultQuakeKm) }
+    var lightKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.threshold?.roundToInt() ?: NearbyRules.DefaultLightningKm) }
+    var renotify by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.extra?.roundToInt() ?: NearbyRules.DefaultRenotify) }
     var loc by remember { mutableStateOf(initial?.loc ?: "active") }
-    val m=Notifier.spec(metric);val event=m.kind==K_EVENT
+    val m=Notifier.spec(metric);val event=m.kind==K_EVENT;val nearby=m.kind==K_NEARBY
     val parsed=threshold.replace(',','.').toDoubleOrNull()
     val candidates=Notifier.Specs.filter { it.group==group && (query.isBlank() || it.label().contains(query.trim(),ignoreCase=true)) }
     val fieldColors=OutlinedTextFieldDefaults.colors(focusedTextColor=DialogText,unfocusedTextColor=DialogText,focusedBorderColor=DialogAccent,unfocusedBorderColor=DialogEdge,focusedLabelColor=DialogAccent,unfocusedLabelColor=DialogMuted,cursorColor=DialogAccent)
@@ -812,14 +870,28 @@ private val DialogEdge=Color(0xFF4B586C)
         title={ Text(uiText(if(initial==null) R.string.nt_rule_add else R.string.nt_rule_edit)) },
         text={
             Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                PerunChips(listOf(uiText(R.string.nt_group_weather),uiText(R.string.nt_group_air2),uiText(R.string.nt_group_pollen),uiText(R.string.nt_group_events)),group,{ g ->
+                PerunChips(listOf(uiText(R.string.nt_group_weather),uiText(R.string.nt_group_air2),uiText(R.string.nt_group_pollen),uiText(R.string.nt_group_events),uiText(R.string.nt_group_nearby)),group,{ g ->
                     group=g;query="";metric=Notifier.Specs.first { it.group==g }.key;threshold=""
                 })
                 if(Notifier.Specs.count { it.group==group }>8) OutlinedTextField(value=query,onValueChange={ query=it },singleLine=true,label={ Text(uiText(R.string.nt_rule_search)) },colors=fieldColors,modifier=Modifier.fillMaxWidth())
                 if(candidates.isEmpty()) Text(uiText(R.string.nt_empty_search),color=DialogMuted,style=MaterialTheme.typography.bodySmall)
                 else PerunChips(candidates.map { it.label() },candidates.indexOfFirst { it.key==metric },{ i -> metric=candidates[i].key;threshold="" })
                 HorizontalDivider(color=DialogEdge)
-                if(event) {
+                if(nearby) {
+                    val muted=MaterialTheme.typography.labelLarge
+                    if(metric==NearbyRules.Quake) {
+                        Text(uiText(R.string.nt_nb_magnitude),style=muted,color=DialogMuted)
+                        PerunChips(NearbyRules.Magnitudes.map { magnitudeText(it) },NearbyRules.Magnitudes.indexOfFirst { abs(it-quakeMag)<0.01 },{ quakeMag=NearbyRules.Magnitudes[it] })
+                        Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
+                        PerunChips(NearbyRules.QuakeKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.QuakeKm.indexOf(quakeKm),{ quakeKm=NearbyRules.QuakeKm[it] })
+                    } else {
+                        Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
+                        PerunChips(NearbyRules.LightningKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.LightningKm.indexOf(lightKm),{ lightKm=NearbyRules.LightningKm[it] })
+                        Text(uiText(R.string.nt_nb_renotify),style=muted,color=DialogMuted)
+                        PerunChips(NearbyRules.RenotifyMinutes.map { uiText(R.string.nt_nb_minutes,it) },NearbyRules.RenotifyMinutes.indexOf(renotify),{ renotify=NearbyRules.RenotifyMinutes[it] })
+                    }
+                    Text(uiText(R.string.nt_nb_note),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
+                } else if(event) {
                     Text(uiText(R.string.nt_rule_window),style=MaterialTheme.typography.labelLarge,color=DialogMuted)
                     PerunChips(Notifier.EventWindows.map { uiText(R.string.nt_hours_n,it) },Notifier.EventWindows.indexOf(window).coerceAtLeast(0),{ window=Notifier.EventWindows[it] })
                     Text(uiText(R.string.nt_events_note),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
@@ -838,10 +910,14 @@ private val DialogEdge=Color(0xFF4B586C)
                 }
             }
         },
-        confirmButton={ TextButton(enabled=event || parsed!=null,onClick={
-            val value=if(event) window.toDouble() else Notifier.toCanonical(m,parsed ?: 0.0,units,gas)
-            onSave(NotifyRule(initial?.id ?: java.lang.Long.toString(System.currentTimeMillis(),36),metric,event || above==0,value,loc))
-        }) { Text(uiText(R.string.nt_rule_save),color=if(event || parsed!=null) DialogAccent else DialogMuted) } },
+        confirmButton={ TextButton(enabled=event || nearby || parsed!=null,onClick={
+            val id=initial?.id ?: java.lang.Long.toString(System.currentTimeMillis(),36)
+            if(nearby) onSave(if(metric==NearbyRules.Quake) NotifyRule(id,metric,true,quakeMag,loc,quakeKm.toDouble()) else NotifyRule(id,metric,true,lightKm.toDouble(),loc,renotify.toDouble()))
+            else {
+                val value=if(event) window.toDouble() else Notifier.toCanonical(m,parsed ?: 0.0,units,gas)
+                onSave(NotifyRule(id,metric,event || above==0,value,loc))
+            }
+        }) { Text(uiText(R.string.nt_rule_save),color=if(event || nearby || parsed!=null) DialogAccent else DialogMuted) } },
         dismissButton={ TextButton(onClick=onDismiss) { Text(uiText(R.string.ui_zrusit_520e257a),color=DialogMuted) } })
 }
 

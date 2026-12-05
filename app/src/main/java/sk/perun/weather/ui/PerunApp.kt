@@ -56,11 +56,16 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
     val fixTime=rememberCurrentFixTime()
     // The warning of a notification, opened in the detail of the Alerts screen once it has loaded.
     var focusAlert by remember { mutableStateOf<String?>(null) }
+    // The earthquake or strike of a Nearby events notification, opened on that tab once its data have loaded.
+    var focusNearby by remember { mutableStateOf<String?>(null) }
     // Tab of the Alerts screen (Alerts / Nearby events), outside key(location) so it stays when the location changes.
     val (alertsTab,setAlertsTab)=rememberAlertsTab()
     LaunchedEffect(notificationToken) {
         val requested=notificationRoute ?: return@LaunchedEffect
-        if(requested=="alerts") focusAlert=notificationAlert?.takeIf { it.isNotBlank() }
+        if(requested=="alerts") {
+            val nearby=nearbyFocus(notificationAlert)
+            if(nearby!=null) { focusAlert=null;focusNearby=nearby;setAlertsTab(1) } else focusAlert=notificationAlert?.takeIf { it.isNotBlank() }
+        }
         val allowed=requested in setOf("overview","alerts","forecast","maps","more/air","more/air?mode=pollen","more/sun-moon") || requested.startsWith("forecast?chart=") || requested.startsWith("forecast?day=")
         if(!allowed) return@LaunchedEffect
         val index=locations.locations.indexOfFirst { BackgroundRefresh.locationKey(it)==notificationLocation }
@@ -118,7 +123,7 @@ enum class Tab(val route:String,val label:String,val icon:ImageVector) {
                         val events=OverviewNavigation(openForecast={chart->if(chart=="marine") nav.navigate("more/marine") {launchSingleTop=true} else if(chart in setOf("temperature","uv","precipitation","probability","cloud","wind","pressure","humidity","visibility")) nav.navigate("forecast?chart=$chart") {launchSingleTop=true} else if(chart=="forecast") nav.navigate(Tab.Forecast.route) {launchSingleTop=true}},openAlerts={nav.navigate(Tab.Alerts.route) {launchSingleTop=true}},openSunMoon={nav.navigate("more/sun-moon") {launchSingleTop=true}},openMarine={metric->nav.navigate("more/marine?metric=$metric") {launchSingleTop=true}},openAir={mode->nav.navigate("more/air?mode=$mode") {launchSingleTop=true}})
                         CompositionLocalProvider(LocalOverviewNavigation provides events) {Box(Modifier.fillMaxSize().horizontalSwipe(Unit) {step->val all=locations.locations;val next=all.indexOf(locations.current)+step;if(next in all.indices) locations.select(next)}) {Overview(locations.current)}}
                     } else if(tab==Tab.Maps) key(locations.current) {MapsScreen(locations.current)}
-                    else if(tab==Tab.Alerts) key(locations.current) {AlertsScreen(locations.current,focusAlert,{ focusAlert=null },alertsTab,setAlertsTab)}
+                    else if(tab==Tab.Alerts) key(locations.current) {AlertsScreen(locations.current,focusAlert,{ focusAlert=null },alertsTab,setAlertsTab,focusNearby,{ focusNearby=null })}
                     else if(tab==Tab.More) MoreScreen(onAir={nav.navigate("more/air") {launchSingleTop=true}},onSettings={nav.navigate("settings") {launchSingleTop=true}},onSunMoon={nav.navigate("more/sun-moon") {launchSingleTop=true}},onMarine={nav.navigate("more/marine") {launchSingleTop=true}},location=locations.current)
                 }}
             }

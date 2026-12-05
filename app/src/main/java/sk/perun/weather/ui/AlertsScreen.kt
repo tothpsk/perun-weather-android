@@ -163,7 +163,8 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     } else withStyle(SpanStyle(color=ForecastMuted)) { append(date.format(DayDate)) }
 }
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={}) {
+@Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={},
+    nearbyFocus: String?=null,onNearbyFocusUsed: ()->Unit={}) {
     val preferences=rememberForecastPreferences(); val source=preferences.alertSource; val model=preferences.model
     var data by remember(location) { mutableStateOf<AlertsData?>(null) }
     var loading by remember(location) { mutableStateOf(true) }
@@ -216,7 +217,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             val count=nearbyItems(events?.events,light?.storms,types).size
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
             if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed),
-                loading=eventsLoading || lightLoading,onRefresh={ reloadEvents() })
+                loading=eventsLoading || lightLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed)
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }
