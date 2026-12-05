@@ -228,7 +228,7 @@ private val QuakeIcon.glyph get()=when (this) {
 internal data class QuakeCell(val icon: QuakeIcon,val label: String,val value: String,val note: String?=null)
 internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,ago: String,direction: (Double)->String=::cardinal): Pair<List<QuakeCell>,List<QuakeCell>> {
     val left=listOf(
-        QuakeCell(QuakeIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude)),
+        QuakeCell(QuakeIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
         QuakeCell(QuakeIcon.Region,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
         QuakeCell(QuakeIcon.Time,uiText(R.string.events_detail_time),time,ago),
     )
