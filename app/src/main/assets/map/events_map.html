@@ -33,14 +33,18 @@ const $=id=>document.getElementById(id);
 const S={map:null,loc:null,km:0,circle:null,pin:null,dots:null,ring:null,sel:null,data:[]};
 function call(name,arg){try{const b=window.PerunEvents;if(b&&b[name])arg===undefined?b[name]():b[name](arg)}catch(e){}}
 function label(el,text){if(text){el.setAttribute('aria-label',text);el.title=text}}
+// Bounds of the radius from the centre alone: L.Circle.getBounds needs the circle on a map that already has a view.
+function radiusBounds(){return L.latLng(S.loc).toBounds(S.km*2000)}
 function home(animate){
   if(!S.map||!S.loc)return;
-  S.map.fitBounds(S.circle.getBounds(),{padding:[10,10],animate:!!animate});
+  S.map.invalidateSize(false);
+  S.map.fitBounds(radiusBounds(),{padding:[10,10],animate:!!animate});
 }
 function create(labels){
   if(S.map)return true;
   if(!window.L||window.__leafletFailed){const m=$('msg');m.textContent=labels.failed||'Leaflet';m.hidden=false;return false}
-  const map=L.map('map',{minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
+  // A view from the start, so layers and fitBounds always have one.
+  const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
   S.map=map;map.attributionControl.setPrefix('Leaflet');
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   S.dots=L.layerGroup().addTo(map);
@@ -76,12 +80,17 @@ function select(q){
   if(!q)return;
   const at=[q.lat,q.lon];
   S.ring=L.circleMarker(at,{radius:(q.r||6)+5,color:'#FFFFFF',weight:2.5,fill:false,interactive:false}).addTo(S.map);
-  if(q.zoom)S.map.flyTo(at,Math.max(S.map.getZoom(),q.zoom),{duration:.8});
+  if(q.zoom){touched=true;S.map.flyTo(at,Math.max(S.map.getZoom(),q.zoom),{duration:.8})}
 }
-$('bHome').addEventListener('click',()=>home(true));
-$('bWorld').addEventListener('click',()=>{if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
+$('bHome').addEventListener('click',()=>{touched=false;home(true)});
+$('bWorld').addEventListener('click',()=>{touched=true;if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
 $('bInfo').addEventListener('click',()=>call('info'));
-window.addEventListener('resize',()=>{if(S.map)S.map.invalidateSize()});
+// The card may get its size after the page has started: refit while the user has not moved the map.
+let touched=false;
+function resized(){if(!S.map)return;S.map.invalidateSize(false);if(!touched&&S.loc)home(false)}
+if(window.ResizeObserver)new ResizeObserver(resized).observe($('map'));
+window.addEventListener('resize',resized);
+$('map').addEventListener('pointerdown',()=>{touched=true});
 window.PerunEventsMap={init:init,setData:setData,select:select};
 call('ready');
 })();

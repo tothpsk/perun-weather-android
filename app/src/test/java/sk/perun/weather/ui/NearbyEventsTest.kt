@@ -99,7 +99,16 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         val e=selectEvents(parseEmsc(emsc,lat,lon),NearbySettings(500,2.5,7),now).first()
         // The compass letters (cardinal in OverviewArt.kt) need the Android runtime; the bearing is about 283°, west.
         assertEquals(283.0,e.bearing,1.0)
-        assertEquals("321 km W · hĺbka 2 km · pred 11 h",eventLine(e,now) { if (it in 247.5..292.5) "W" else "?" })
+        val west={ b: Double -> if (b in 247.5..292.5) "W" else "?" }
+        assertEquals("321 km W · pred 11 h",quakeSubtitle(e,null,now,west))
+        assertEquals(e.title,quakeTitle(e,null))
+        val place=QuakePlace("Tábor","Jihočeský kraj","Česko")
+        assertEquals("Tábor",quakeTitle(e,place))
+        assertEquals("321 km W · Jihočeský kraj, Česko · pred 11 h",quakeSubtitle(e,place,now,west))
+        // Open sea or no locality: the source region stays the title, Nominatim adds region and country.
+        assertEquals(e.title,quakeTitle(e,QuakePlace("","Jihočeský kraj","Česko")))
+        assertTrue(magnitudePill(e),magnitudePill(e).endsWith(" ML"))
+        assertTrue(magnitudePill(e.copy(magType=null)),magnitudePill(e.copy(magType=null)).startsWith("M "))
         assertEquals("práve teraz",eventAgo(now,now))
         assertEquals("pred 5 min",eventAgo(now.minusSeconds(300),now))
         assertEquals("pred 3 d",eventAgo(now.minusSeconds(3*86400),now))
@@ -108,5 +117,30 @@ class NearbyEventsTest : ResourceStringsTestBase() {
     @Test fun regionNames() {
         assertEquals("Poland-Belarus-Ukraine Border Region",regionName("POLAND-BELARUS-UKRAINE BORDER RG"))
         assertEquals("Strait of Gibraltar",regionName("STRAIT OF GIBRALTAR"))
+    }
+
+    @Test fun settingsChoices() {
+        assertEquals(listOf(2.0,2.5,3.0,3.5,4.0,5.0),NearbySettings.Magnitudes)
+        assertEquals(listOf(100,300,500,1000),NearbySettings.Radii)
+        assertEquals(listOf(1,3,7),NearbySettings.Days)
+    }
+
+    @Test fun placeKeys() {
+        assertEquals("49.31,14.84",placeKey(49.309,14.835))
+        assertEquals(placeKey(49.3051,14.8449),placeKey(49.309,14.8351))
+        assertEquals("0.00,0.00",placeKey(-0.001,-0.004))
+        assertEquals("-33.87,151.21",placeKey(-33.8688,151.2093))
+        assertEquals("https://nominatim.openstreetmap.org/reverse?lat=49.3090&lon=14.8350&format=jsonv2&zoom=10&addressdetails=1&accept-language=en",placeUrl(49.309,14.835,"en"))
+    }
+
+    @Test fun nominatimPlaces() {
+        assertEquals(QuakePlace("Tábor","Jihočeský kraj","Česko"),parsePlace("""{"place_id":1,"address":{"town":"Tábor","county":"okres Tábor","state":"Jihočeský kraj","country":"Česko","country_code":"cz"}}"""))
+        assertEquals(QuakePlace("Brezno","Banskobystrický kraj","Slovensko"),parsePlace("""{"address":{"city":"Brezno","village":"X","region":"Stredné Slovensko","state":"Banskobystrický kraj","country":"Slovensko"}}"""))
+        assertEquals(QuakePlace("Rakovec","Dolní Slezsko","Polska"),parsePlace("""{"address":{"municipality":"Rakovec","county":"Dolní Slezsko","country":"Polska"}}"""))
+        // Only a region (open country or a lake): no locality, the card keeps the source region as its title.
+        assertEquals(QuakePlace("","Kreta","Ελλάδα"),parsePlace("""{"address":{"state_district":"Kreta","country":"Ελλάδα"}}"""))
+        assertEquals(null,parsePlace("""{"error":"Unable to geocode"}"""))
+        assertEquals(null,parsePlace("""{"place_id":2}"""))
+        assertEquals(null,parsePlace("""{"address":{}}"""))
     }
 }

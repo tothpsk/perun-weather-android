@@ -214,4 +214,5 @@
     <string name="lang_en">"English"</string>
     <string name="lang_choose">"App language"</string>
     <string name="lang_note">"After changing the language, the app restarts by itself. You can also change the language in the app's system settings."</string>
+    <string name="settings_earthquakes">"Earthquakes"</string>
 </resources>

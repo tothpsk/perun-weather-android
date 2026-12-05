@@ -40,7 +40,7 @@ import java.time.LocalDate
 
 private enum class SettingsPage(val titleRes:Int) {
     Background(R.string.settings_background),Language(R.string.settings_language),Units(R.string.settings_units_air),
-    Overview(R.string.settings_overview),Forecast(R.string.settings_forecast),Notifications(R.string.settings_notifications),
+    Overview(R.string.settings_overview),Forecast(R.string.settings_forecast),Earthquakes(R.string.settings_earthquakes),Notifications(R.string.settings_notifications),
     Widgets(R.string.settings_widgets),Backup(R.string.settings_backup),About(R.string.settings_about)
 }
 
@@ -70,6 +70,7 @@ private enum class SettingsPage(val titleRes:Int) {
                                     SettingsPage.Units->stringResource(R.string.settings_units_summary,s.units.temperature.symbol,s.units.wind.symbol,s.units.pressure.symbol,air.scale.label)
                                     SettingsPage.Overview->stringResource(R.string.tiles_summary_v2,tiles.count {it!=OverviewTileId.Alerts},OverviewTileId.entries.size-1)
                                     SettingsPage.Forecast->stringResource(R.string.settings_envelope_summary,envelope.lower,envelope.upper)
+                                    SettingsPage.Earthquakes->rememberNearbySettings().let {stringResource(R.string.events_summary,it.radiusKm,magnitudeText(it.minMagnitude),periodName(it.days))}
                                     SettingsPage.Notifications->notificationSummary(rememberNotificationSettings())
                                     SettingsPage.Widgets->widgetSummary()
                                     SettingsPage.Backup->stringResource(R.string.settings_backup_summary)
@@ -95,6 +96,7 @@ private enum class SettingsPage(val titleRes:Int) {
                         SettingsPage.Forecast->SettingsCategory(stringResource(R.string.settings_envelope_percentiles)) {LongEnvelopeSettings()}
                         SettingsPage.Background->SettingsCategory(stringResource(R.string.settings_background)) {BackgroundRefreshSettings()}
                         SettingsPage.Language->SettingsCategory(stringResource(R.string.settings_language)) {LanguageSettings()}
+                        SettingsPage.Earthquakes->SettingsCategory(stringResource(R.string.settings_earthquakes)) {EarthquakeSettings()}
                         SettingsPage.Notifications->SettingsCategory(stringResource(R.string.settings_notifications)) {NotificationSettingsPane()}
                         SettingsPage.Widgets->SettingsCategory(stringResource(R.string.settings_widgets)) {WidgetSettingsPane()}
                         SettingsPage.Backup->BackupSettings()
@@ -121,7 +123,7 @@ private enum class SettingsPage(val titleRes:Int) {
 @Composable private fun SettingsGlyph(page:SettingsPage) {
     GlyphIcon(when(page) {
         SettingsPage.Background->Glyph.SetBackground;SettingsPage.Language->Glyph.SetLanguage;SettingsPage.Units->Glyph.SetUnits
-        SettingsPage.Overview->Glyph.SetOverview;SettingsPage.Forecast->Glyph.SetForecast;SettingsPage.Notifications->Glyph.SetNotifications
+        SettingsPage.Overview->Glyph.SetOverview;SettingsPage.Forecast->Glyph.SetForecast;SettingsPage.Earthquakes->Glyph.SetQuake;SettingsPage.Notifications->Glyph.SetNotifications
         SettingsPage.Widgets->Glyph.SetWidgets;SettingsPage.About->Glyph.SetAbout;SettingsPage.Backup->Glyph.SetBackup
     },MaterialTheme.colorScheme.primary,24.dp)
 }
@@ -160,7 +162,7 @@ private enum class SettingsPage(val titleRes:Int) {
 // background refresh, the shown day of a widget). The widgets are also kept by kind, see WidgetBackup.
 private const val BackupVersion=1
 private val BackupSkip=listOf("apikey","api_key","token","secret","password")
-private val BackupSkipStores=setOf("perun_widget_alerts","perun_model_availability","perun_current_location",WidgetBackup.PendingStore)
+private val BackupSkipStores=setOf("perun_widget_alerts","perun_quake_places","perun_model_availability","perun_current_location",WidgetBackup.PendingStore)
 private val BackupSkipKeys=mapOf("perun_background" to setOf("lastAttempt","lastSuccess","lastSkipReason"),"perun_notifications" to setOf("sentAlerts"))
 internal fun backupKeeps(store:String,key:String):Boolean =
     store.startsWith("perun_") && store !in BackupSkipStores && key !in BackupSkipKeys[store].orEmpty() && !WidgetBackup.isState(store,key) && BackupSkip.none {key.lowercase().contains(it)}
@@ -286,4 +288,13 @@ private fun restartApp(context:Context) {
 }
 @Composable private fun SettingsChoices(title:String,labels:List<String>,selected:Int,enabled:Boolean=true,pick:(Int)->Unit) {
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {Text(title,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant);PerunChips(labels,selected,pick,enabled=enabled)}
+}
+// Nearby events tab: same "perun_events" keys as before, so earlier choices carry over.
+@Composable private fun EarthquakeSettings() {
+    val context=LocalContext.current
+    val prefs=remember(context) {NearbySettings.prefs(context)}
+    val s=rememberNearbySettings()
+    SettingsChoices(stringResource(R.string.events_radius),NearbySettings.Radii.map {stringResource(R.string.ui_value_km_d66a9de4,it)},NearbySettings.Radii.indexOf(s.radiusKm)) {NearbySettings.write(prefs,s.copy(radiusKm=NearbySettings.Radii[it]))}
+    SettingsChoices(stringResource(R.string.events_min_magnitude),NearbySettings.Magnitudes.map {magnitudeText(it)},NearbySettings.Magnitudes.indexOf(s.minMagnitude)) {NearbySettings.write(prefs,s.copy(minMagnitude=NearbySettings.Magnitudes[it]))}
+    SettingsChoices(stringResource(R.string.events_period),NearbySettings.Days.map {periodName(it)},NearbySettings.Days.indexOf(s.days)) {NearbySettings.write(prefs,s.copy(days=NearbySettings.Days[it]))}
 }

@@ -47,6 +47,7 @@ private fun JSONObject.str(key: String): String = if (isNull(key)) "" else optSt
 internal fun reversePlace(lat: Double, lon: Double): Location? {
     return try {
         val url = "https://nominatim.openstreetmap.org/reverse?lat=$lat&lon=$lon&format=jsonv2&zoom=10&addressdetails=1&accept-language=en"
+        NominatimGate.await()
         val data = JSONObject(String(fetchBytes(url), Charsets.UTF_8))
         if (data.has("error")) return null
         val address = data.optJSONObject("address") ?: JSONObject()

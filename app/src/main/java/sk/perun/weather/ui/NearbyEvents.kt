@@ -30,7 +30,7 @@ internal data class NearbyEvent(
 )
 internal data class NearbySettings(val radiusKm: Int=300, val minMagnitude: Double=2.5, val days: Int=7) {
     companion object {
-        val Radii=listOf(100,300,500,1000); val Magnitudes=listOf(2.0,2.5,3.0,4.0); val Days=listOf(1,3,7)
+        val Radii=listOf(100,300,500,1000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
         private const val Store="perun_events"
         fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(Store,Context.MODE_PRIVATE)
         fun read(p: SharedPreferences)=NearbySettings(
@@ -192,12 +192,6 @@ internal fun eventAgo(time: Instant,now: Instant): String {
     }
 }
 internal fun magnitudeText(m: Double?): String = if (m==null) "?" else String.format(appLocale(),"%.1f",m)
-/** "112 km S · hĺbka 10 km · pred 10 h": the second line of a card, under the region. */
-internal fun eventLine(e: NearbyEvent,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
-    uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
-    e.depthKm?.let { uiText(R.string.events_depth,it.roundToInt()) },
-    eventAgo(e.time,now),
-).joinToString(" · ")
 /** "49,309° S, 14,835° V" with the compass letters of the app. */
 internal fun positionText(lat: Double,lon: Double,letter: (Double)->String=::cardinal): String =
     String.format(appLocale(),"%.3f° %s, %.3f° %s",abs(lat),letter(if (lat>=0) 0.0 else 180.0),abs(lon),letter(if (lon>=0) 90.0 else 270.0))

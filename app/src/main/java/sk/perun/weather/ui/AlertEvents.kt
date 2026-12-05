@@ -2,6 +2,7 @@ package sk.perun.weather.ui
 
 import sk.perun.weather.R
 
+import android.content.SharedPreferences
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -18,16 +19,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
@@ -39,28 +48,77 @@ private val EvWarn=Color(0xFFFFB74D)
 private val EvAccent=Color(0xFF4FC3F7)
 internal fun magnitudeColor(m: Double?)=Color(magnitudeArgb(m))
 
-private fun periodName(days: Int)=uiText(when (days) { 1 ->R.string.events_period_1; 3 ->R.string.events_period_3; else ->R.string.events_period_7 })
+internal fun periodName(days: Int)=uiText(when (days) { 1 ->R.string.events_period_1; 3 ->R.string.events_period_3; else ->R.string.events_period_7 })
 private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSource to "https://earthquake.usgs.gov/")
+private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismological Centre (EMSC)",UsgsSource to "U.S. Geological Survey (USGS)")
+private const val OsmSite="https://www.openstreetmap.org/copyright"
 
-@Composable private fun EventPanel(open: Boolean=false,content: @Composable ColumnScope.()->Unit) {
-    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.outlinedCardColors(containerColor=EvPanel,contentColor=EvText),border=BorderStroke(1.dp,if (open) Color(0xFF7E57C2) else EvEdge)) {
+/** Settings of the Nearby events tab (Settings > Earthquakes), read again whenever they change. */
+@Composable internal fun rememberNearbySettings(): NearbySettings {
+    val context=LocalContext.current
+    val prefs=remember(context) { NearbySettings.prefs(context) }
+    var settings by remember { mutableStateOf(NearbySettings.read(prefs)) }
+    DisposableEffect(prefs) {
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener { p,_ -> settings=NearbySettings.read(p) }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return settings
+}
+
+@Composable private fun EventPanel(content: @Composable ColumnScope.()->Unit) {
+    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.outlinedCardColors(containerColor=EvPanel,contentColor=EvText),border=BorderStroke(1.dp,EvEdge)) {
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
 
-/** The "Nearby events" tab of the Alerts screen: settings line, map, scope chips, list with details in place, source. */
+/**
+ * Place names of the cards on the screen: a card asks while it is visible, one worker looks them up one by one (cache
+ * first, Nominatim at most once a second) and skips cards scrolled away meanwhile, so hundreds of Europe events never
+ * turn into hundreds of requests.
+ */
+private class PlaceResolver {
+    val places=mutableStateMapOf<String,QuakePlace?>()
+    private val visible=HashSet<String>()
+    private val queued=HashSet<String>()
+    // Failed lookups (offline, server error) wait for the next visit of the tab, never a retry on every scroll frame.
+    private val failed=HashSet<String>()
+    val queue=Channel<NearbyEvent>(Channel.UNLIMITED)
+    fun seen(e: NearbyEvent,shown: Boolean) {
+        val k=placeKey(e.latitude,e.longitude)
+        if (!shown) { visible.remove(k); return }
+        visible.add(k)
+        if (k !in places && k !in failed && queued.add(k)) queue.trySend(e)
+    }
+    fun stillShown(k: String)=k in visible
+    fun done(k: String,ok: Boolean) { queued.remove(k); if (!ok) failed.add(k) }
+}
+
+/** The "Nearby events" tab of the Alerts screen: map, list title, scope chips, list with details in place, source. */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,failed: Boolean,settings: NearbySettings,onSettings: (NearbySettings)->Unit) {
-    var editing by remember { mutableStateOf(false) }
+@Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,failed: Boolean) {
     var scopeIndex by rememberSaveable { mutableIntStateOf(0) }
     val scope=QuakeScope.entries[scopeIndex]
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
     val mapView=remember { BringIntoViewRequester() }; val coroutines=rememberCoroutineScope()
+    val context=LocalContext.current
+    val resolver=remember { PlaceResolver() }
+    LaunchedEffect(resolver) {
+        val language=appLocale().language
+        for (e in resolver.queue) {
+            val k=placeKey(e.latitude,e.longitude)
+            var ok=true
+            if (resolver.stillShown(k)) {
+                val (known,place)=withContext(Dispatchers.IO) { QuakePlaces.resolve(context,e.latitude,e.longitude,language) }
+                if (known) resolver.places[k]=place else ok=false
+            }
+            resolver.done(k,ok)
+        }
+    }
     fun open(e: NearbyEvent?,zoom: Int?) { selected=e?.id; focus=MapFocus(e,zoom,focus.tick+1) }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        EventSettings(settings,editing,{ editing=!editing },onSettings)
         if (failed) Text(uiText(R.string.events_failed),color=EvWarn,fontSize=13.sp)
         data?.let { d ->
             val list=d.scope(scope)
@@ -69,12 +127,18 @@ private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSou
                 if (list?.any { it.id==id }!=true) QuakeScope.entries.firstOrNull { s -> d.scope(s)?.any { it.id==id }==true }?.let { scopeIndex=it.ordinal }
                 open(e,null)
             } },onInfo={ note=true },modifier=Modifier.fillMaxWidth().height(250.dp).bringIntoViewRequester(mapView).clip(RoundedCornerShape(15.dp)).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
+            ListTitle(uiText(R.string.events_list_title))
             ScopeChips(d,scope) { scopeIndex=it.ordinal }
             when {
                 list==null ->Text(uiText(R.string.events_scope_failed),color=EvWarn,fontSize=13.sp)
                 list.isEmpty() ->Text(if (scope==QuakeScope.Radius) uiText(R.string.events_empty,d.settings.radiusKm) else uiText(R.string.events_empty_scope),color=EvText,fontSize=15.sp,fontWeight=FontWeight.SemiBold)
                 else ->list.forEach { e -> key(e.id) {
-                    QuakeCard(e,d,e.id==selected,onToggle={ open(if (e.id==selected) null else e,if (e.id==selected) null else 6) },onZoom={ open(e,8); coroutines.launch { mapView.bringIntoView() } })
+                    val place=resolver.places[placeKey(e.latitude,e.longitude)]
+                    val shown=Modifier.onGloballyPositioned { resolver.seen(e,it.boundsInWindow().height>0f) }
+                    Box(shown) {
+                        if (e.id==selected) QuakeDetail(e,place,d,onClose={ open(null,null) },onZoom={ open(e,8); coroutines.launch { mapView.bringIntoView() } })
+                        else QuakeCard(e,place,d) { open(e,6) }
+                    }
                 } }
             }
             SourceLine(d.sources) { note=true }
@@ -113,23 +177,6 @@ private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSou
     }
 }
 
-@Composable private fun EventSettings(s: NearbySettings,editing: Boolean,onToggle: ()->Unit,onChange: (NearbySettings)->Unit) {
-    EventPanel {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-            Text(uiText(R.string.events_summary,s.radiusKm,magnitudeText(s.minMagnitude),periodName(s.days)),Modifier.weight(1f),fontSize=14.sp,color=EvText)
-            TextButton(onClick=onToggle) { Text(uiText(if (editing) R.string.events_done else R.string.events_edit),color=EvAccent) }
-        }
-        if (editing) {
-            Text(uiText(R.string.events_radius),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold)
-            PerunChips(NearbySettings.Radii.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbySettings.Radii.indexOf(s.radiusKm),{ onChange(s.copy(radiusKm=NearbySettings.Radii[it])) })
-            Text(uiText(R.string.events_min_magnitude),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold)
-            PerunChips(NearbySettings.Magnitudes.map { "M "+magnitudeText(it) },NearbySettings.Magnitudes.indexOf(s.minMagnitude),{ onChange(s.copy(minMagnitude=NearbySettings.Magnitudes[it])) })
-            Text(uiText(R.string.events_period),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold)
-            PerunChips(NearbySettings.Days.map { periodName(it) },NearbySettings.Days.indexOf(s.days),{ onChange(s.copy(days=NearbySettings.Days[it])) })
-        }
-    }
-}
-
 /** A seismogram line, the earthquake mark of the list. */
 @Composable private fun QuakeGlyph(color: Color,size: Dp) {
     Canvas(Modifier.size(size)) {
@@ -142,59 +189,84 @@ private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSou
 }
 
 /**
- * One observed event in the list: icon on the left, title and line in the middle, the value on the right, all in the
- * event's colour; the detail opens in place. Generic, so fire detections and lightning can use it later.
+ * One observed event in the list: icon on the left, title and one line in the middle, the value on the right in the
+ * event's colour. Generic, so fire detections and lightning can use it later.
  */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun EventCard(icon: @Composable ()->Unit,color: Color,title: String,subtitle: String,value: String,open: Boolean,onToggle: ()->Unit,detail: @Composable ColumnScope.()->Unit) {
-    val view=remember { BringIntoViewRequester() }
-    LaunchedEffect(open) { if (open) { delay(80); view.bringIntoView() } }
-    Box(Modifier.bringIntoViewRequester(view)) {
-        EventPanel(open) {
-            Row(Modifier.fillMaxWidth().clickable(onClick=onToggle),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
+@Composable internal fun EventCard(icon: @Composable ()->Unit,color: Color,title: String,subtitle: String,value: String,onClick: ()->Unit) {
+    Box(Modifier.clip(RoundedCornerShape(15.dp)).clickable(onClickLabel=title,onClick=onClick)) {
+        EventPanel {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
                 icon()
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                    Text(title,fontSize=15.sp,fontWeight=FontWeight.Bold,color=EvText)
-                    Text(subtitle,fontSize=13.sp,color=ForecastMuted)
+                    Text(title,fontSize=15.sp,fontWeight=FontWeight.Bold,color=EvText,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    Text(subtitle,fontSize=13.sp,color=ForecastMuted,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
                 Text(value,fontSize=17.sp,fontWeight=FontWeight.Bold,color=color)
             }
-            if (open) detail()
         }
     }
 }
 
 private val DetailTime get()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm"),appLocale())
 
-@Composable private fun QuakeCard(e: NearbyEvent,d: NearbyData,open: Boolean,onToggle: ()->Unit,onZoom: ()->Unit) {
+@Composable private fun QuakeCard(e: NearbyEvent,place: QuakePlace?,d: NearbyData,onClick: ()->Unit) {
     val color=magnitudeColor(e.magnitude)
-    EventCard({ QuakeGlyph(color,24.dp) },color,e.title.ifBlank { uiText(R.string.events_note_title) },eventLine(e,d.now),"M "+magnitudeText(e.magnitude),open,onToggle) {
-        magnitudeClass(e.magnitude)?.let { Text(uiText(it),fontSize=13.sp,color=ForecastMuted) }
-        val km=uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())
-        val cells=listOfNotNull(
-            uiText(R.string.events_detail_time) to DetailTime.format(e.time.atZone(d.zone)),
-            uiText(R.string.events_detail_distance) to km+" "+cardinal(e.bearing),
-            uiText(R.string.events_detail_position) to positionText(e.latitude,e.longitude),
-            e.depthKm?.let { uiText(R.string.events_detail_depth) to uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) },
-            uiText(R.string.events_detail_magnitude) to listOfNotNull(magnitudeText(e.magnitude),e.magType?.uppercase(appLocale())).joinToString(" "),
-            e.felt?.let { uiText(R.string.events_detail_felt) to uiQuantityText(R.plurals.events_felt_reports,it,it) },
-            if (e.tsunami) uiText(R.string.events_detail_tsunami) to uiText(R.string.events_detail_tsunami_value) else null,
-        )
-        cells.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                row.forEach { (label,value) -> Column(Modifier.weight(1f)) {
-                    Text(label,fontSize=12.sp,color=ForecastMuted)
-                    Text(value,fontSize=15.sp,fontWeight=FontWeight.Bold,color=EvText)
-                } }
-                if (row.size==1) Spacer(Modifier.weight(1f))
+    EventCard({ QuakeGlyph(color,24.dp) },color,quakeTitle(e,place),quakeSubtitle(e,place,d.now),magnitudeText(e.magnitude),onClick)
+}
+
+/** "M 2,8" or "2,8 ML": the magnitude pill of the detail header. */
+internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNotBlank() }?.let { magnitudeText(e.magnitude)+" "+it.uppercase(appLocale()) } ?: "M "+magnitudeText(e.magnitude)
+
+/** The opened card, built like the alert detail: coloured container, header with the pill, labelled sections, sources at the end. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun QuakeDetail(e: NearbyEvent,place: QuakePlace?,d: NearbyData,onClose: ()->Unit,onZoom: ()->Unit) {
+    val c=magnitudeColor(e.magnitude)
+    val view=remember { BringIntoViewRequester() }
+    LaunchedEffect(e.id) { delay(80); view.bringIntoView() }
+    val title=quakeTitle(e,place)
+    CompositionLocalProvider(LocalContentColor provides EvText) {
+    Column(Modifier.bringIntoViewRequester(view).fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(lerp(EvPanel,c,.08f)).border(1.dp,lerp(EvPanel,c,.45f),RoundedCornerShape(15.dp)).padding(12.dp),
+        verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        // A tap on the header closes the detail, as on the Warnings tab.
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            QuakeGlyph(c,22.dp)
+            Text(title,Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold)
+            val shape=RoundedCornerShape(50)
+            Text(magnitudePill(e),Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
+        }
+        Section(uiText(R.string.events_detail_time)) {
+            Text(DetailTime.format(e.time.atZone(d.zone)),fontSize=14.sp)
+            Text(eventAgo(e.time,d.now),fontSize=13.sp,color=ForecastMuted)
+        }
+        Section(uiText(R.string.events_detail_location)) {
+            val area=placeArea(place)
+            if (place?.name?.isNotBlank()==true) Text(place.name,fontSize=14.sp)
+            Text(area ?: e.title,fontSize=14.sp)
+            if (area!=null && e.title.isNotBlank() && e.title!=title) Text(e.title,fontSize=13.sp,color=ForecastMuted)
+            Text(positionText(e.latitude,e.longitude),fontSize=13.sp,color=ForecastMuted)
+            Text(uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+cardinal(e.bearing),fontSize=13.sp,color=ForecastMuted)
+        }
+        e.depthKm?.let { Section(uiText(R.string.events_detail_depth)) { Text(uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()),fontSize=14.sp) } }
+        Section(uiText(R.string.events_detail_magnitude)) {
+            Text(listOfNotNull(magnitudeText(e.magnitude),e.magType?.uppercase(appLocale())).joinToString(" "),fontSize=14.sp)
+            magnitudeClass(e.magnitude)?.let { Text(uiText(it),fontSize=13.sp,color=ForecastMuted) }
+        }
+        e.felt?.let { Section(uiText(R.string.events_detail_felt)) { Text(uiQuantityText(R.plurals.events_felt_reports,it,it),fontSize=14.sp) } }
+        if (e.tsunami) Section(uiText(R.string.events_detail_tsunami)) { Text(uiText(R.string.events_detail_tsunami_value),fontSize=14.sp) }
+        Section(uiText(R.string.alert_detail_issuer)) {
+            Text(linkText(SourceNames[e.source] ?: e.source,SourceSites[e.source]),fontSize=14.sp)
+            if (place!=null) Text(linkText("OpenStreetMap Nominatim",OsmSite),fontSize=14.sp)
+        }
+        Section(uiText(R.string.alert_detail_sources)) {
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                listOfNotNull(e.source,if (place!=null) "OSM" else null).forEach { s -> val shape=RoundedCornerShape(50); Text(s,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText) }
             }
         }
+        val zoom=uiText(R.string.events_detail_zoom)
+        Text(zoom,Modifier.clickable(onClickLabel=zoom,onClick=onZoom),fontSize=13.sp,color=EvAccent)
         val uri=LocalUriHandler.current
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick=onZoom,Modifier.weight(1f),border=BorderStroke(1.dp,EvAccent)) { Text(uiText(R.string.events_detail_zoom),color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1) }
-            e.url?.let { url -> OutlinedButton(onClick={ uri.openUri(url) },Modifier.weight(1f),border=BorderStroke(1.dp,EvAccent)) { Text(e.source+" ↗",color=EvAccent,fontWeight=FontWeight.SemiBold,maxLines=1) } }
-        }
-        val updated=e.updated?.let { DetailTime.format(it.atZone(d.zone)) }
-        Text(listOfNotNull(if (updated!=null) uiText(R.string.events_detail_updated,e.source,updated) else e.source,uiText(R.string.events_detail_collapse)).joinToString(" · "),fontSize=11.sp,color=ForecastMuted)
+        e.url?.let { url -> val page=uiText(R.string.events_detail_page,e.source); Text(page,Modifier.clickable(onClickLabel=page) { uri.openUri(url) },fontSize=13.sp,color=EvAccent) }
+        e.updated?.let { Text(uiText(R.string.alert_detail_updated,DetailTime.format(it.atZone(d.zone))),fontSize=12.sp,color=ForecastMuted) }
+    }
     }
 }

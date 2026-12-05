@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="events_tab_warnings">Warnings</string>
+    <string name="events_tab_warnings">Alerts</string>
     <string name="events_tab_nearby">Nearby events</string>
-    <string name="events_depth">depth %1$s km</string>
     <string name="events_ago_now">just now</string>
     <string name="events_ago_min">%1$s min ago</string>
     <string name="events_ago_hours">%1$s h ago</string>
@@ -11,8 +10,6 @@
     <string name="events_failed">Events could not be loaded. That does not mean there were none.</string>
     <string name="events_note">Recorded earthquakes, not a forecast or an early warning.</string>
     <string name="events_summary">Within %1$s km · M ≥ %2$s · %3$s</string>
-    <string name="events_edit">Edit</string>
-    <string name="events_done">Done</string>
     <string name="events_radius">Radius</string>
     <string name="events_min_magnitude">Minimum magnitude</string>
     <string name="events_period">Period</string>
@@ -38,18 +35,17 @@
     <string name="events_class_major">Major earthquake</string>
     <string name="events_class_great">Great earthquake</string>
     <string name="events_detail_time">Time</string>
-    <string name="events_detail_distance">Distance</string>
-    <string name="events_detail_position">Position</string>
     <string name="events_detail_depth">Depth</string>
     <string name="events_detail_magnitude">Magnitude</string>
     <string name="events_detail_felt">Felt</string>
     <string name="events_detail_tsunami">Tsunami</string>
     <string name="events_detail_tsunami_value">Oceanic region – check official warnings</string>
     <string name="events_detail_zoom">Zoom in on the map</string>
-    <string name="events_detail_updated">%1$s · updated %2$s</string>
-    <string name="events_detail_collapse">tap the header to collapse</string>
     <plurals name="events_felt_reports">
         <item quantity="one">%1$s report</item>
         <item quantity="other">%1$s reports</item>
     </plurals>
+    <string name="events_list_title">Events overview</string>
+    <string name="events_detail_location">Location</string>
+    <string name="events_detail_page">Event on the %1$s website</string>
 </resources>

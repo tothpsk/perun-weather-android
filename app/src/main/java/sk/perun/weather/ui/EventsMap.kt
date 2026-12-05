@@ -72,7 +72,7 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
             // The map sits in the scrolling tab: a finger on the map pans the map, not the screen.
             setOnTouchListener { v,e -> if (e.actionMasked==MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true); false }
             settings.apply {
-                javaScriptEnabled=true; domStorageEnabled=false; allowFileAccess=false; allowContentAccess=false
+                javaScriptEnabled=true; domStorageEnabled=true; allowFileAccess=false; allowContentAccess=false
                 mixedContentMode=WebSettings.MIXED_CONTENT_NEVER_ALLOW; setSupportZoom(false); builtInZoomControls=false
                 userAgentString="$userAgentString PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)"
             }

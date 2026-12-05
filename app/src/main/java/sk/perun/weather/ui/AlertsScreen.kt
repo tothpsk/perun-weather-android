@@ -174,9 +174,8 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
     var tab by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(focus) { if (focus!=null) tab=0 }
-    val context=androidx.compose.ui.platform.LocalContext.current
-    val eventPrefs=remember(context) { NearbySettings.prefs(context) }
-    var eventSettings by remember { mutableStateOf(NearbySettings.read(eventPrefs)) }
+    // The radius, magnitude and period are set in Settings, Earthquakes.
+    val eventSettings=rememberNearbySettings()
     var events by remember(location) { mutableStateOf<NearbyData?>(null) }
     var eventsLoading by remember(location) { mutableStateOf(false) }
     var eventsFailed by remember(location) { mutableStateOf(false) }
@@ -193,7 +192,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             val count=events?.events?.size ?: 0
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,{ tab=it },equal=true)
-            if (tab==1) NearbyEventsContent(location,events,eventsFailed,eventSettings) { eventSettings=it; NearbySettings.write(eventPrefs,it) }
+            if (tab==1) NearbyEventsContent(location,events,eventsFailed)
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }
@@ -242,7 +241,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
                 }
                 AlertGantt(rows,d.zone,d.now,selected) { a -> selected=if (selected==a) null else a }
             }
-            Text(uiText(R.string.alert_list_title),modifier=Modifier.padding(top=4.dp),color=ForecastMuted,fontSize=13.sp,fontWeight=FontWeight.Bold)
+            ListTitle(uiText(R.string.alert_list_title))
             var group: Boolean?=null
             val grouped=d.alerts.any { it.local } && d.alerts.any { !it.local }
             d.alerts.forEach { a ->
@@ -412,17 +411,21 @@ private fun gutterOf(rows: List<AlertRow>): Dp {
         }
     }
 }
-@Composable private fun SectionLabel(text: String) {
+/** "Prehľad výstrah" above a list: the same title on the Warnings and the Nearby events tab. */
+@Composable internal fun ListTitle(text: String) {
+    Text(text,modifier=Modifier.padding(top=4.dp),color=ForecastMuted,fontSize=13.sp,fontWeight=FontWeight.Bold)
+}
+@Composable internal fun SectionLabel(text: String) {
     Text(text.uppercase(appLocale()),fontSize=11.sp,fontWeight=FontWeight.Bold,color=ForecastMuted,letterSpacing=.8.sp)
 }
-@Composable private fun Section(label: String,content: @Composable ColumnScope.()->Unit) {
+@Composable internal fun Section(label: String,content: @Composable ColumnScope.()->Unit) {
     Column(verticalArrangement=Arrangement.spacedBy(3.dp)) { SectionLabel(label); content() }
 }
 @Composable private fun LevelPill(a: UnifiedAlert) {
     val c=colorOf(a); val shape=RoundedCornerShape(50)
     Text(LevelNames[levelOf(a)] ?: "",Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=inkOf(a))
 }
-private fun linkText(label: String,page: String?): AnnotatedString = buildAnnotatedString {
+internal fun linkText(label: String,page: String?): AnnotatedString = buildAnnotatedString {
     if (page==null) append(label) else withLink(LinkAnnotation.Url(page,TextLinkStyles(style=SpanStyle(color=SelectedEdge)))) { append(label) }
 }
 @Composable private fun AlertDetail(a: UnifiedAlert,overlaps: List<UnifiedAlert>,z: ZoneId,now: Instant,onSelect: (UnifiedAlert)->Unit,onClose: ()->Unit) {
@@ -434,15 +437,11 @@ private fun linkText(label: String,page: String?): AnnotatedString = buildAnnota
     CompositionLocalProvider(LocalContentColor provides MainText) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(LevelSurface[levelOf(a)]?.first ?: TrackColor).border(1.dp,LevelSurface[levelOf(a)]?.second ?: EdgeColor,RoundedCornerShape(15.dp)).padding(12.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        // A tap on the header closes the detail, as the cross does.
-        Row(Modifier.fillMaxWidth().clickable(onClick=onClose),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        // A tap on the header closes the detail; the level stays at its end.
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             a.hazards.ifEmpty { listOf(AlertHazard.Generic) }.take(MaxIcons).forEach { AlertGlyph(it,inkOf(a),22.dp) }
             Text(nameOf(a),Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold)
             LevelPill(a)
-            val close=uiText(R.string.alert_detail_close)
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(50)).clickable(onClickLabel=close,onClick=onClose).semantics { contentDescription=close },contentAlignment=Alignment.Center) {
-                Canvas(Modifier.size(12.dp)) { val s=1.6.dp.toPx(); drawLine(ForecastMuted,Offset.Zero,Offset(size.width,size.height),s); drawLine(ForecastMuted,Offset(size.width,0f),Offset(0f,size.height),s) }
-            }
         }
         if (a.local) Text(uiText(R.string.alert_local_note),fontSize=12.sp,color=ForecastMuted)
         if (a.hazardEstimated()) Text(uiText(R.string.alert_hazard_estimated),fontSize=12.sp,color=ForecastMuted)
