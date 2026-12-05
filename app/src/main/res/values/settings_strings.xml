@@ -214,4 +214,5 @@
     <string name="lang_en">English</string>
     <string name="lang_choose">Jazyk aplikácie</string>
     <string name="lang_note">Po zmene jazyka sa aplikácia sama reštartuje. Jazyk sa dá zmeniť aj v systémových nastaveniach aplikácie.</string>
+    <string name="settings_earthquakes">Zemetrasenia</string>
 </resources>

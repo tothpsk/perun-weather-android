@@ -122,7 +122,7 @@ private fun trimTileCache(dir: File) {
     }
 }
 
-private fun osmTile(context: Context, uri: Uri): WebResourceResponse? {
+internal fun osmTile(context: Context, uri: Uri): WebResourceResponse? {
     val path = uri.path ?: return null
     if (uri.scheme != "https" || uri.host != TileHost || !TilePath.matches(path)) return null
     val dir = File(context.cacheDir, "osm-tiles").apply { mkdirs() }
