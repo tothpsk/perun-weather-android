@@ -84,7 +84,7 @@ private enum class FV(val label:String,val key:String) {
     Wind(uiText(R.string.ui_vietor_8a3ebf26),"wind_speed_10m"),Gust(uiText(R.string.ui_narazovy_vietor_ca701315),"wind_gusts_10m"),Direction(uiText(R.string.ui_smer_vetra_f7a54eb7),"wind_direction_10m"),Cloud(uiText(R.string.ui_oblacnost_b5a6e70c),"cloud_cover"),Uv(uiText(R.string.ui_uv_027fcbbc),"uv_index"),
     Humidity(uiText(R.string.ui_vlhkost_e06c751e),"relative_humidity_2m"),Dew(uiText(R.string.ui_rosny_bod_6caea4c6),"dew_point_2m"),Visibility(uiText(R.string.ui_viditelnost_7f90db41),"visibility"),Pressure(uiText(R.string.ui_tlak_vzduchu_cc4c1846),"pressure_msl"),Trend(uiText(R.string.ui_trend_tlaku_1e853b71),"pressure_trend")
 }
-private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Dew,FV.Visibility,FV.Pressure)
+private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Visibility,FV.Pressure)
 private fun unit(v:FV,u:WeatherUnits)=when(v) {
     FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
     FV.Prob,FV.Cloud,FV.Humidity->"%";FV.Direction->"°";FV.Visibility->"km";FV.Pressure->u.pressure.symbol;FV.Trend->u.pressure.symbol+uiText(R.string.ui_3_h_a8c2ce7c);else->""
@@ -195,7 +195,6 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
         FV.Wind->SummaryGlyph(SummaryIcon.Wind,color,22.dp)
         FV.Uv->SummaryGlyph(SummaryIcon.Uv,color,22.dp)
         FV.Humidity->HumidityGlyph(color,22.dp)
-        FV.Dew->DewPointGlyph(color,22.dp)
         FV.Cloud->GlyphIcon(Glyph.Cloud,color,22.dp)
         FV.Visibility->GlyphIcon(Glyph.Visibility,color,22.dp)
         FV.Pressure->PressureGaugeGlyph(color,22.dp)
@@ -247,13 +246,20 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
             WeatherSymbol(if(code.isFinite()) code.toInt() else -1,24.dp);ForecastChevron(open)
         }
         ForecastCompactBody(top={
-            if(v==FV.Temp || v==FV.Dew) Text(buildAnnotatedString {
+            if(v==FV.Temp) Text(buildAnnotatedString {
                 withStyle(SpanStyle(color=tint(v,day.max(v.key)),fontSize=28.sp,fontWeight=FontWeight.Bold)) { append(degrees(day.max(v.key),u)) }
                 withStyle(SpanStyle(color=FText,fontSize=19.sp)) { append(" / "+degrees(day.min(v.key),u)) }
             },maxLines=1,overflow=TextOverflow.Ellipsis)
             else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(value(v,a,u),fontSize=23.sp,fontWeight=FontWeight.Bold,color=color,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-                if(v==FV.Humidity) Text(uiText(R.string.ui_rosny_bod_754737bc)+degrees(dew,u),color=ForecastMuted,fontSize=11.sp,maxLines=1)
+                // The dew point of the day: its glyph, the highest value in its colour and the lowest, as the temperature card.
+                if(v==FV.Humidity) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=FV.Dew.label+" "+degrees(day.max(FV.Dew.key),u)+" / "+degrees(day.min(FV.Dew.key),u) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                    DewPointGlyph(ForecastMuted,20.dp)
+                    Text(buildAnnotatedString {
+                        withStyle(SpanStyle(color=tint(FV.Dew,day.max(FV.Dew.key)),fontSize=20.sp,fontWeight=FontWeight.Bold)) { append(degrees(day.max(FV.Dew.key),u)) }
+                        withStyle(SpanStyle(color=FText,fontSize=15.sp)) { append(" / "+degrees(day.min(FV.Dew.key),u)) }
+                    },maxLines=1)
+                }
             }
         },scaleBar={ ForecastDayScale(day,bundle,v) },bottom={
             when(v) {
@@ -265,7 +271,6 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                 FV.Wind->ForecastLine(uiText(R.string.ui_narazy_df599680)+value(FV.Gust,gust,u),fw(gust))
                 FV.Visibility->ForecastLine(visibilityBand(a)?.name ?: uiText(R.string.ui_udaj_nedostupny_8bbc9c94),color)
                 FV.Humidity->ForecastLine(humidityBand(a,dew)?.name ?: uiText(R.string.ui_udaj_nedostupny_8bbc9c94),color)
-                FV.Dew->ForecastLine(uiText(R.string.ui_vlhkost_e06c751e)+" "+value(FV.Humidity,day.mean("relative_humidity_2m"),u).trim())
                 FV.Pressure->ForecastLine(pressureBand(trend).name,tint(FV.Trend,trend))
                 FV.Uv->ForecastLine(uvLabel(a),color)
                 FV.Cloud->ForecastLine(forecastCloudName(a),FText)
@@ -280,7 +285,6 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                 FV.Uv->TkGlyph(Glyph.Uv,uvColor(a))
                 FV.Cloud->TkFillGraphic(Glyph.Cloud,(a/100).coerceIn(0.0,1.0),color)
                 FV.Rain->ForecastRainGraphic(day,a)
-                FV.Dew->DewPointGlyph(tint(FV.Dew,day.max(v.key)),40.dp)
                 else->TkGlyph(Glyph.Temp,tint(FV.Temp,day.max("temperature_2m")))
             }
         })
@@ -325,7 +329,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                     if(g.isFinite() && g>w) drawLine(FText.copy(alpha=.75f),Offset(end,0f),Offset(end,size.height),1.dp.toPx())
                 }
             }
-            FV.Temp,FV.Dew->{val a=day.min(v.key);val b=day.max(v.key);if(a.isFinite() && b.isFinite()) { val left=extent(a).coerceAtMost((size.width-size.height).coerceAtLeast(0f));val width=(extent(b)-left).coerceAtLeast(size.height).coerceAtMost(size.width-left);drawRoundRect(Brush.horizontalGradient(listOf(tempDotColor(a),tempDotColor(b))),Offset(left,0f),Size(width,size.height),radius) }}
+            FV.Temp->{val a=day.min(v.key);val b=day.max(v.key);if(a.isFinite() && b.isFinite()) { val left=extent(a).coerceAtMost((size.width-size.height).coerceAtLeast(0f));val width=(extent(b)-left).coerceAtLeast(size.height).coerceAtMost(size.width-left);drawRoundRect(Brush.horizontalGradient(listOf(tempDotColor(a),tempDotColor(b))),Offset(left,0f),Size(width,size.height),radius) }}
             else->fill(aggregate(day,v),tint(v,aggregate(day,v),day.mean("dew_point_2m")))
         }
     }
