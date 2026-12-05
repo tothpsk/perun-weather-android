@@ -1,0 +1,89 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src data: https://tile.openstreetmap.org https://unpkg.com">
+<title>Perun</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" onerror="window.__leafletFailed=true"></script>
+<style>
+html,body{margin:0;height:100%;background:#1A1D24;color:#E8EAF0;font:13px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+[hidden]{display:none!important}
+#map{position:absolute;left:0;top:0;right:0;bottom:0;background:#1A1D24}
+.bubble{width:40px;height:40px;border:1px solid #4B586C;border-radius:50%;background:rgba(32,40,51,.92);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:0;color:#E8EAF0}
+.bubble svg{width:20px;height:20px;fill:none;stroke:#E8EAF0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bubble:focus-visible{outline:2px solid #4FC3F7}
+#tools{position:absolute;z-index:1000;top:8px;right:8px;display:flex;flex-direction:column;gap:8px}
+#bInfo{position:absolute;z-index:1000;right:8px;bottom:30px}
+#msg{position:absolute;z-index:1000;top:8px;left:52px;right:56px;padding:6px 10px;border-radius:10px;background:rgba(32,40,51,.92);border:1px solid #4B586C;color:#FFB74D;font-size:12px}
+.leaflet-container{font:12px system-ui,sans-serif}
+.leaflet-control-attribution{font-size:10px;line-height:1.3;border-radius:6px 0 0 0;padding:2px 5px}
+.pin{background:none;border:0}
+</style></head><body>
+<div id="map" role="application"></div>
+<div id="tools">
+ <button class="bubble" id="bHome"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+ <button class="bubble" id="bWorld"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></button>
+</div>
+<button class="bubble" id="bInfo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button>
+<div id="msg" role="status" hidden></div>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const S={map:null,loc:null,km:0,circle:null,pin:null,dots:null,ring:null,sel:null,data:[]};
+function call(name,arg){try{const b=window.PerunEvents;if(b&&b[name])arg===undefined?b[name]():b[name](arg)}catch(e){}}
+function label(el,text){if(text){el.setAttribute('aria-label',text);el.title=text}}
+function home(animate){
+  if(!S.map||!S.loc)return;
+  S.map.fitBounds(S.circle.getBounds(),{padding:[10,10],animate:!!animate});
+}
+function create(labels){
+  if(S.map)return true;
+  if(!window.L||window.__leafletFailed){const m=$('msg');m.textContent=labels.failed||'Leaflet';m.hidden=false;return false}
+  const map=L.map('map',{minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
+  S.map=map;map.attributionControl.setPrefix('Leaflet');
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  S.dots=L.layerGroup().addTo(map);
+  return true;
+}
+function init(cfg){
+  const labels=cfg.labels||{};
+  label($('bHome'),labels.home);label($('bWorld'),labels.world);label($('bInfo'),labels.info);label($('map'),labels.map);
+  if(!create(labels))return;
+  const moved=!S.loc||S.loc[0]!==cfg.lat||S.loc[1]!==cfg.lon||S.km!==cfg.radiusKm;
+  S.loc=[cfg.lat,cfg.lon];S.km=cfg.radiusKm;
+  if(S.circle)S.circle.remove();
+  S.circle=L.circle(S.loc,{radius:cfg.radiusKm*1000,color:'#9575CD',weight:2,dashArray:'6 6',fill:false,interactive:false}).addTo(S.map);
+  const icon=L.divIcon({className:'pin',iconSize:[26,35],iconAnchor:[13,34],html:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="35" viewBox="0 0 36 48" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))"><path d="M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z" fill="#e53935" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="18" r="6" fill="#fff"/></svg>'});
+  if(S.pin)S.pin.setLatLng(S.loc);else S.pin=L.marker(S.loc,{icon,title:cfg.name||'',keyboard:false,interactive:false,zIndexOffset:1000}).addTo(S.map);
+  if(moved)home(false);
+}
+function setData(list){
+  if(!S.map)return;
+  S.data=Array.isArray(list)?list:[];
+  S.dots.clearLayers();
+  S.data.forEach(q=>{
+    const m=L.circleMarker([q.lat,q.lon],{radius:q.r,color:q.in?'rgba(0,0,0,.55)':'rgba(0,0,0,.35)',weight:1,fillColor:q.c,fillOpacity:q.in?.9:.7});
+    m.on('click',()=>call('select',q.id));
+    S.dots.addLayer(m);
+  });
+  if(S.sel)select(Object.assign({},S.sel,{zoom:0}));
+}
+function select(q){
+  if(!S.map)return;
+  if(S.ring){S.ring.remove();S.ring=null}
+  S.sel=q;
+  if(!q)return;
+  const at=[q.lat,q.lon];
+  S.ring=L.circleMarker(at,{radius:(q.r||6)+5,color:'#FFFFFF',weight:2.5,fill:false,interactive:false}).addTo(S.map);
+  if(q.zoom)S.map.flyTo(at,Math.max(S.map.getZoom(),q.zoom),{duration:.8});
+}
+$('bHome').addEventListener('click',()=>home(true));
+$('bWorld').addEventListener('click',()=>{if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
+$('bInfo').addEventListener('click',()=>call('info'));
+window.addEventListener('resize',()=>{if(S.map)S.map.invalidateSize()});
+window.PerunEventsMap={init:init,setData:setData,select:select};
+call('ready');
+})();
+</script>
+</body></html>

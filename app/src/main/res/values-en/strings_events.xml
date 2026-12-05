@@ -2,7 +2,6 @@
 <resources>
     <string name="events_tab_warnings">Warnings</string>
     <string name="events_tab_nearby">Nearby events</string>
-    <string name="events_quake_title">Earthquake M %1$s</string>
     <string name="events_depth">depth %1$s km</string>
     <string name="events_ago_now">just now</string>
     <string name="events_ago_min">%1$s min ago</string>
@@ -10,10 +9,7 @@
     <string name="events_ago_days">%1$s d ago</string>
     <string name="events_empty">No earthquakes recorded within %1$s km in the selected period.</string>
     <string name="events_failed">Events could not be loaded. That does not mean there were none.</string>
-    <string name="events_source">Source: %1$s</string>
     <string name="events_note">Recorded earthquakes, not a forecast or an early warning.</string>
-    <string name="events_radar_description">Earthquakes relative to the location, north is up, radius %1$s km</string>
-    <string name="events_legend_quake">earthquake</string>
     <string name="events_summary">Within %1$s km · M ≥ %2$s · %3$s</string>
     <string name="events_edit">Edit</string>
     <string name="events_done">Done</string>
@@ -23,4 +19,37 @@
     <string name="events_period_1">1 day</string>
     <string name="events_period_3">3 days</string>
     <string name="events_period_7">7 days</string>
+    <string name="events_scope_radius">Within %1$s km · %2$s</string>
+    <string name="events_scope_europe">Europe · %1$s</string>
+    <string name="events_scope_world">World · M ≥ %1$s</string>
+    <string name="events_empty_scope">No earthquakes recorded here in the selected period.</string>
+    <string name="events_scope_failed">This list could not be loaded.</string>
+    <string name="events_note_title">Earthquakes</string>
+    <string name="events_info">About the data</string>
+    <string name="events_close">Close</string>
+    <string name="events_map_description">Earthquake map, radius %1$s km</string>
+    <string name="events_map_home">Back to the location and radius</string>
+    <string name="events_map_world">Whole world</string>
+    <string name="events_class_minor">Micro to minor earthquake – usually not felt</string>
+    <string name="events_class_weak">Minor earthquake – some people may have felt it</string>
+    <string name="events_class_light">Light earthquake – felt by many people</string>
+    <string name="events_class_moderate">Moderate earthquake</string>
+    <string name="events_class_strong">Strong earthquake</string>
+    <string name="events_class_major">Major earthquake</string>
+    <string name="events_class_great">Great earthquake</string>
+    <string name="events_detail_time">Time</string>
+    <string name="events_detail_distance">Distance</string>
+    <string name="events_detail_position">Position</string>
+    <string name="events_detail_depth">Depth</string>
+    <string name="events_detail_magnitude">Magnitude</string>
+    <string name="events_detail_felt">Felt</string>
+    <string name="events_detail_tsunami">Tsunami</string>
+    <string name="events_detail_tsunami_value">Oceanic region – check official warnings</string>
+    <string name="events_detail_zoom">Zoom in on the map</string>
+    <string name="events_detail_updated">%1$s · updated %2$s</string>
+    <string name="events_detail_collapse">tap the header to collapse</string>
+    <plurals name="events_felt_reports">
+        <item quantity="one">%1$s report</item>
+        <item quantity="other">%1$s reports</item>
+    </plurals>
 </resources>

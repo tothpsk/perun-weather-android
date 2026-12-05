@@ -193,7 +193,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             val count=events?.events?.size ?: 0
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,{ tab=it })
-            if (tab==1) NearbyEventsContent(events,eventsFailed,eventSettings) { eventSettings=it; NearbySettings.write(eventPrefs,it) }
+            if (tab==1) NearbyEventsContent(location,events,eventsFailed,eventSettings) { eventSettings=it; NearbySettings.write(eventPrefs,it) }
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }

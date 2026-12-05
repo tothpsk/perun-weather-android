@@ -99,7 +99,7 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         val e=selectEvents(parseEmsc(emsc,lat,lon),NearbySettings(500,2.5,7),now).first()
         // The compass letters (cardinal in OverviewArt.kt) need the Android runtime; the bearing is about 283°, west.
         assertEquals(283.0,e.bearing,1.0)
-        assertEquals("Czech Republic · 321 km W · hĺbka 2 km · pred 11 h",eventLine(e,now) { if (it in 247.5..292.5) "W" else "?" })
+        assertEquals("321 km W · hĺbka 2 km · pred 11 h",eventLine(e,now) { if (it in 247.5..292.5) "W" else "?" })
         assertEquals("práve teraz",eventAgo(now,now))
         assertEquals("pred 5 min",eventAgo(now.minusSeconds(300),now))
         assertEquals("pred 3 d",eventAgo(now.minusSeconds(3*86400),now))
