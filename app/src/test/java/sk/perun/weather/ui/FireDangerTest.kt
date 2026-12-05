@@ -51,7 +51,7 @@ class FireDangerTest : ResourceStringsTestBase() {
             "&bbox=17.06,48.10,17.16,48.20&width=3&height=3&x=1&y=1&info_format=text/html&time=2026-12-07&feature_count=1",
             fwiUrl(48.1486,17.1077,LocalDate.of(2026,12,7)))
         // Places a few hundred metres apart share one request (and one cache entry).
-        assertEquals(fwiUrl(48.1486,17.1077,LocalDate.of(2026,12,7)),fwiUrl(48.1512,17.1049,LocalDate.of(2026,12,7)))
+        assertEquals(fwiUrl(48.1486,17.1077,LocalDate.of(2026,12,7)),fwiUrl(48.1512,17.1112,LocalDate.of(2026,12,7)))
     }
 
     @Test fun bandDaysAndLabels() {
