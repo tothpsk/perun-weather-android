@@ -4,10 +4,13 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Forecast, the expanded day, and the widget Day by hours: the curves run on to midnight. The values are for the full hours, so the lines used to end at 23:00 and the last hour stayed empty; now they continue to 0:00 of the next day when the forecast has it.
+
 ### Changed
 
-- Sea data: the charts mark the daylight, from sunrise to sunset, with a lighter band, as the long-term forecast does.
-- Sea temperature: the curve runs through the middle of the steps of 0.1 °C in which the model gives it, so it no longer climbs like a staircase. The values at the cursor stay as the model gives them.
+- Forecast, humidity: each day shows the highest and the lowest dew point with its icon, larger and in the colour of the temperature, instead of one average value with the words "Dew point".
 - Test builds: the debug build is called Perun Debug and installs next to Perun Weather, with its own locations, settings and widgets. All debug builds share one signature, so a new one installs over the previous one without uninstalling.
 
 ## [1.5.2] - 2026-12-02

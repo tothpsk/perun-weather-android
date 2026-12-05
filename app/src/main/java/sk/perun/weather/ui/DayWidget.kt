@@ -252,7 +252,7 @@ internal object DayWidgets {
         val bw=(cw*fit).roundToInt().coerceAtLeast(1);val ch=(fullH*fit).roundToInt().coerceAtLeast(1)
         val units=readForecastPreferences(c.getSharedPreferences("perun_forecast",Context.MODE_PRIVATE)).units
         val chosen=rows(c,id)
-        v.setImageViewBitmap(R.id.wg_chart,chart(data.day(date),data.zone,units,chosen.take(dayWidgetRowCount(chartDp,chosen.size)),bw,ch,dn*fit))
+        v.setImageViewBitmap(R.id.wg_chart,chart(data.day(date),data.zone,units,data.hours.firstOrNull { it.time==data.day(date).end },chosen.take(dayWidgetRowCount(chartDp,chosen.size)),bw,ch,dn*fit))
         manager.updateAppWidget(id,v)
     }
     private fun convert(row:String,x:Double,u:WeatherUnits):Double = when(row) {
@@ -277,7 +277,8 @@ internal object DayWidgets {
         }
     }
     /** From top: the now badge, weather icons, the chosen rows, the time axis. Colours, scales and labels follow the expanded day of the Forecast screen. */
-    private fun chart(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rows:List<String>,wPx:Int,hPx:Int,dn:Float):Bitmap {
+    // next: the first hour of the next day (at day.end), when known; the curves run on to it, as in the expanded day of the app.
+    private fun chart(day:ForecastDay,zone:ZoneId,u:WeatherUnits,next:ForecastHour?,rows:List<String>,wPx:Int,hPx:Int,dn:Float):Bitmap {
         val bmp=Bitmap.createBitmap(wPx,hPx,Bitmap.Config.ARGB_8888);val cv=Canvas(bmp)
         if(day.hours.isEmpty() || rows.isEmpty()) return bmp
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -318,7 +319,8 @@ internal object DayWidgets {
                 return@forEachIndexed
             }
             val values=day.hours.map { convert(row,it.v(key),u) }
-            val finite=values.filter { it.isFinite() }
+            val nextValue=if(next!=null && row!="rain") convert(row,next.v(key),u) else Double.NaN
+            val finite=(values+nextValue).filter { it.isFinite() }
             if(finite.isEmpty()) return@forEachIndexed
             // Temperature and dew point: a day with differences under 4 °C keeps its curve in the middle of a 4 °C scale, as in the expanded day of the app.
             val tempScale=if(row=="temp" || row=="dew") dayRowScale(finite,u.temperature.fromCelsius(4.0)-u.temperature.fromCelsius(0.0)) else null
@@ -346,6 +348,8 @@ internal object DayWidgets {
                     previous=i
                 } else previous=-1
             }
+            // 23:00 to 24:00: on to the first hour of the next day, without its dot.
+            if(row!="rain" && previous>=0 && next!=null && nextValue.isFinite() && next.time-day.hours[previous].time==3600L) line(color(row,next),x(day.hours[previous].time),y(values[previous]),x(next.time),y(nextValue),1.4f*dn)
             // The app shows no numbers in the pressure row either.
             if(row!="pressure") {
                 var lastEnd=left-100f
