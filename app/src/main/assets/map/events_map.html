@@ -6,25 +6,27 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" onerror="window.__leafletFailed=true"></script>
 <style>
-html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden}
+html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 system-ui,sans-serif;-webkit-tap-highlight-color:transparent;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 [hidden]{display:none!important}
 #map{position:absolute;left:0;top:0;right:0;bottom:0;background:#1A1D24;border-radius:15px;overflow:hidden}
 .bubble{width:40px;height:40px;border:1px solid #4B586C;border-radius:50%;background:rgba(32,40,51,.92);box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:0;color:#E8EAF0}
 .bubble svg{width:20px;height:20px;fill:none;stroke:#E8EAF0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .bubble:focus-visible{outline:2px solid #4FC3F7}
 #tools{position:absolute;z-index:1000;top:8px;right:8px;display:flex;flex-direction:column;gap:8px}
-#bInfo{position:absolute;z-index:1000;right:8px;bottom:30px}
 #msg{position:absolute;z-index:1000;top:8px;left:52px;right:56px;padding:6px 10px;border-radius:10px;background:rgba(32,40,51,.92);border:1px solid #4B586C;color:#FFB74D;font-size:12px}
 .leaflet-container{font:12px system-ui,sans-serif}
 .leaflet-control-attribution{font-size:10px;line-height:1.3;border-radius:6px 0 0 0;padding:2px 5px}
 .pin{background:none;border:0}
+.qpop .leaflet-popup-content-wrapper{background:rgba(32,40,51,.96);color:#E8EAF0;border:1px solid #4B586C;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
+.qpop .leaflet-popup-tip{background:#202833;border:1px solid #4B586C;box-shadow:none}
+.qpop .leaflet-popup-content{margin:8px 12px;font:13px/1.35 system-ui,sans-serif;min-width:120px}
+.qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:#BBC4D2}.ql{margin-top:2px}.ql b{margin-right:8px}
 </style></head><body>
 <div id="map" role="application"></div>
 <div id="tools">
  <button class="bubble" id="bHome"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
  <button class="bubble" id="bWorld"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg></button>
 </div>
-<button class="bubble" id="bInfo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></button>
 <div id="msg" role="status" hidden></div>
 <script>
 (function(){
@@ -53,6 +55,8 @@ function create(labels){
   const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
   S.map=map;map.attributionControl.setPrefix('Leaflet');
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  // Scale bar as on the Maps screen.
+  L.control.scale({position:'bottomleft',metric:true,imperial:false}).addTo(map);
   S.dots=L.layerGroup().addTo(map);
   return true;
 }
@@ -72,7 +76,7 @@ function checkSize(quiet){
 function initMap(cfg){
   const labels=cfg.labels||{};
   setHeight(cfg.height);
-  label($('bHome'),labels.home);label($('bWorld'),labels.world);label($('bInfo'),labels.info);label($('map'),labels.map);
+  label($('bHome'),labels.home);label($('bWorld'),labels.world);label($('map'),labels.map);
   if(!create(labels))return;
   const moved=!S.loc||S.loc[0]!==cfg.lat||S.loc[1]!==cfg.lon||S.km!==cfg.radiusKm;
   S.loc=[cfg.lat,cfg.lon];S.km=cfg.radiusKm;
@@ -90,7 +94,7 @@ function setDots(list){
   S.dots.clearLayers();
   S.data.forEach(q=>{
     const m=L.circleMarker([q.lat,q.lon],{radius:q.r,color:q.in?'rgba(0,0,0,.55)':'rgba(0,0,0,.35)',weight:1,fillColor:q.c,fillOpacity:q.in?.9:.7});
-    m.on('click',()=>call('select',q.id));
+    m.on('click',()=>{if(Date.now()-pressed>800)call('tap',q.id)});
     S.dots.addLayer(m);
   });
   if(S.sel)selectDot(Object.assign({},S.sel,{zoom:0}));
@@ -107,13 +111,49 @@ function selectDot(q){
 }
 $('bHome').addEventListener('click',()=>{touched=false;home(true)});
 $('bWorld').addEventListener('click',()=>{touched=true;if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
-$('bInfo').addEventListener('click',()=>call('info'));
+// Popup of a tapped dot: the app sends the texts (place, country, magnitude, time), again with the same tick when the place arrives.
+let pop=null,popId=null,popTick=null;
+function div(cls,text){const d=document.createElement('div');d.className=cls;if(text!=null)d.textContent=text;return d}
+function popupContent(q){
+  const el=div('qp');el.setAttribute('role','button');
+  el.appendChild(div('qt',q.title));
+  if(q.country)el.appendChild(div('qc',q.country));
+  const l=div('ql');const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(q.time));el.appendChild(l);
+  // A tap on the bubble opens the detail in the list.
+  el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
+  return el;
+}
+function popup(q){try{showPopup(q)}catch(e){show('popup: '+(e&&e.message||e))}}
+function showPopup(q){
+  if(!S.map||!q)return;
+  if(q.tick===popTick){if(pop&&popId===q.id&&S.map.hasLayer(pop))pop.setContent(popupContent(q));return}
+  popTick=q.tick;popId=q.id;
+  if(pop)pop.remove();
+  pop=L.popup({closeButton:false,className:'qpop',maxWidth:240,autoPanPadding:[12,12],offset:[0,7-(q.r||6)]}).setLatLng([q.lat,q.lon]).setContent(popupContent(q)).openOn(S.map);
+}
+// Long press on a dot opens its detail. Own timer on the pointer events, and the contextmenu event the WebView sends on a long press too.
+let pressed=0,lpTimer=null,lpAt=null;
+function nearest(pt){
+  let best=null,bd=1e9;
+  S.data.forEach(q=>{const d=S.map.latLngToContainerPoint([q.lat,q.lon]).distanceTo(pt);if(d<=q.r+10&&d<bd){bd=d;best=q}});
+  return best;
+}
+function longPress(pt){if(!S.map||Date.now()-pressed<1000)return;const q=nearest(pt);if(q){pressed=Date.now();call('open',q.id)}}
+function cancelPress(){if(lpTimer){clearTimeout(lpTimer);lpTimer=null}}
+$('map').addEventListener('pointerdown',ev=>{
+  cancelPress();if(!ev.isPrimary||!S.map)return;
+  const pt=S.map.mouseEventToContainerPoint(ev);lpAt=pt;
+  lpTimer=setTimeout(()=>{lpTimer=null;longPress(pt)},550);
+});
+$('map').addEventListener('pointermove',ev=>{if(lpTimer&&S.map&&S.map.mouseEventToContainerPoint(ev).distanceTo(lpAt)>10)cancelPress()});
+['pointerup','pointercancel'].forEach(n=>$('map').addEventListener(n,cancelPress));
+document.addEventListener('contextmenu',ev=>{ev.preventDefault();if(S.map&&ev.target&&$('map').contains(ev.target))longPress(S.map.mouseEventToContainerPoint(ev))});
 // The card may get its size after the page has started: refit while the user has not moved the map.
 function resized(){checkSize(true);if(!S.map)return;S.map.invalidateSize(false);if(!touched&&S.loc)home(false)}
 if(window.ResizeObserver)new ResizeObserver(resized).observe($('map'));
 window.addEventListener('resize',resized);
 $('map').addEventListener('pointerdown',()=>{touched=true});
-window.PerunEventsMap={init:init,setData:setData,select:select};
+window.PerunEventsMap={init:init,setData:setData,select:select,popup:popup};
 // The map and its tiles start with the page, centred on Central Europe; the app only adds the location and the data.
 try{create({})}catch(e){show('map: '+(e&&e.message||e))}
 // A map without a size shows nothing: say so instead of a blank card.

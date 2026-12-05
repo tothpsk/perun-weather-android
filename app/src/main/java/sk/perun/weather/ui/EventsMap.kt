@@ -40,10 +40,11 @@ internal fun quakeMapJson(all: List<NearbyEvent>,inside: Set<String>): String {
 }
 
 // The page reports readiness, a tapped earthquake and the (i) button; everything else goes in as JSON via evaluateJavascript.
-private class EventsBridge(private val view: ()->WebView?,private val onReady: ()->Unit,private val onSelect: (String)->Unit,private val onInfo: ()->Unit) {
+// tap: a dot was tapped (the app answers with the popup); open: the popup or a long press asks for the detail.
+private class EventsBridge(private val view: ()->WebView?,private val onReady: ()->Unit,private val onTap: (String)->Unit,private val onOpen: (String)->Unit) {
     @JavascriptInterface fun ready() { view()?.post { onReady() } }
-    @JavascriptInterface fun select(id: String) { view()?.post { onSelect(id) } }
-    @JavascriptInterface fun info() { view()?.post { onInfo() } }
+    @JavascriptInterface fun tap(id: String) { view()?.post { onTap(id) } }
+    @JavascriptInterface fun open(id: String) { view()?.post { onOpen(id) } }
 }
 
 /**
@@ -55,6 +56,12 @@ internal fun mapCall(name: String,json: String): String {
     return "(function(){var m=window.PerunEventsMap;if(!m){var e=document.getElementById('msg');if(e){e.textContent='PerunEventsMap missing';e.hidden=false}return}m.$name($arg)})()"
 }
 
+/** The popup of a dot: place, country (or the source region), magnitude in its colour and time, all formatted by the app. */
+internal fun quakePopupJson(e: NearbyEvent,place: QuakePlace?,time: String,tick: Int): String =
+    JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude))
+        .put("title",quakeTitle(e,place)).put("country",quakeCountry(e,place) ?: "").put("mag",magnitudePill(e)).put("time",time)
+        .put("c",cssColor(magnitudeArgb(e.magnitude))).toString()
+
 /** Selection request for the page: the event, and how close to fly (null: highlight only). */
 internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
 
@@ -63,13 +70,13 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
  * OSM gets the app's User-Agent), the location pin, a dashed circle of the radius and the earthquakes.
  */
 @SuppressLint("SetJavaScriptEnabled","AddJavascriptInterface","JavascriptInterface","ClickableViewAccessibility")
-@Composable internal fun EventsMap(location: Location,d: NearbyData,focus: MapFocus,onSelect: (String)->Unit,onInfo: ()->Unit,heightDp: Int,modifier: Modifier=Modifier) {
+@Composable internal fun EventsMap(location: Location,d: NearbyData,focus: MapFocus,popup: String?,onTap: (String)->Unit,onOpen: (String)->Unit,heightDp: Int,modifier: Modifier=Modifier) {
     var ready by remember { mutableStateOf(false) }
     val views=remember { arrayOfNulls<WebView>(1) }
     // The last calls for the page (init, data, selection), sent on ready and again on onPageFinished; init is idempotent.
     val calls=remember { arrayOfNulls<String>(3) }
     fun push() { val v=views[0] ?: return; calls.forEach { js -> if (js!=null) v.evaluateJavascript(js,null) } }
-    val select by rememberUpdatedState(onSelect); val info by rememberUpdatedState(onInfo)
+    val tap by rememberUpdatedState(onTap); val openDetail by rememberUpdatedState(onOpen)
     DisposableEffect(Unit) {
         onDispose {
             views[0]?.let { v -> v.removeJavascriptInterface("PerunEvents"); v.stopLoading(); (v.parent as? ViewGroup)?.removeView(v); v.destroy() }
@@ -85,6 +92,8 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
             // The page draws the rounded map on the colour of the screen, so the view needs no clip.
             setBackgroundColor(0xFF323E4F.toInt()); overScrollMode=View.OVER_SCROLL_NEVER
             // The map sits in the scrolling tab: a finger on the map pans the map, not the screen.
+            // A long press belongs to the page (it opens the detail of a dot): no text selection or context menu of the view.
+            isLongClickable=false; isHapticFeedbackEnabled=false; setOnLongClickListener { true }
             setOnTouchListener { v,e -> if (e.actionMasked==MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true); false }
             settings.apply {
                 javaScriptEnabled=true; domStorageEnabled=true; allowFileAccess=false; allowContentAccess=false
@@ -109,11 +118,11 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
                 }
                 override fun onRenderProcessGone(view: WebView,detail: RenderProcessGoneDetail): Boolean=true
             }
-            addJavascriptInterface(EventsBridge({ views[0] },{ ready=true },{ select(it) },{ info() }),"PerunEvents")
+            addJavascriptInterface(EventsBridge({ views[0] },{ ready=true },{ tap(it) },{ openDetail(it) }),"PerunEvents")
             loadUrl(EventsPage)
         }
     })
-    val labels=JSONObject().put("home",uiText(R.string.events_map_home)).put("world",uiText(R.string.events_map_world)).put("info",uiText(R.string.events_info))
+    val labels=JSONObject().put("home",uiText(R.string.events_map_home)).put("world",uiText(R.string.events_map_world))
         .put("failed",uiText(R.string.ui_kniznicu_mapy_leaflet_sa_nepodarilo_nacitat_skontroluj_pri_a323dd2e)).put("map",description)
     LaunchedEffect(ready,location,d) {
         val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",d.settings.radiusKm).put("name",location.name).put("labels",labels).put("height",heightDp)
@@ -121,6 +130,8 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
         calls[1]=mapCall("setData",quakeMapJson(d.mapEvents,d.events.map { it.id }.toSet()))
         if (ready) push()
     }
+    // The popup of a tapped dot: sent again with the same tick when its place name arrives (the page then only updates it).
+    LaunchedEffect(ready,popup) { if (ready && popup!=null) views[0]?.evaluateJavascript(mapCall("popup",popup),null) }
     LaunchedEffect(ready,focus.tick) {
         val e=focus.event
         val arg=if (e==null) "null" else JSONObject().put("id",e.id).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude)).put("zoom",focus.zoom ?: 0).toString()
