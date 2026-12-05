@@ -84,7 +84,7 @@ private enum class FV(val label:String,val key:String) {
     Wind(uiText(R.string.ui_vietor_8a3ebf26),"wind_speed_10m"),Gust(uiText(R.string.ui_narazovy_vietor_ca701315),"wind_gusts_10m"),Direction(uiText(R.string.ui_smer_vetra_f7a54eb7),"wind_direction_10m"),Cloud(uiText(R.string.ui_oblacnost_b5a6e70c),"cloud_cover"),Uv(uiText(R.string.ui_uv_027fcbbc),"uv_index"),
     Humidity(uiText(R.string.ui_vlhkost_e06c751e),"relative_humidity_2m"),Dew(uiText(R.string.ui_rosny_bod_6caea4c6),"dew_point_2m"),Visibility(uiText(R.string.ui_viditelnost_7f90db41),"visibility"),Pressure(uiText(R.string.ui_tlak_vzduchu_cc4c1846),"pressure_msl"),Trend(uiText(R.string.ui_trend_tlaku_1e853b71),"pressure_trend")
 }
-private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Visibility,FV.Pressure)
+private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Dew,FV.Visibility,FV.Pressure)
 private fun unit(v:FV,u:WeatherUnits)=when(v) {
     FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
     FV.Prob,FV.Cloud,FV.Humidity->"%";FV.Direction->"°";FV.Visibility->"km";FV.Pressure->u.pressure.symbol;FV.Trend->u.pressure.symbol+uiText(R.string.ui_3_h_a8c2ce7c);else->""
@@ -195,6 +195,7 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
         FV.Wind->SummaryGlyph(SummaryIcon.Wind,color,22.dp)
         FV.Uv->SummaryGlyph(SummaryIcon.Uv,color,22.dp)
         FV.Humidity->HumidityGlyph(color,22.dp)
+        FV.Dew->DewPointGlyph(color,22.dp)
         FV.Cloud->GlyphIcon(Glyph.Cloud,color,22.dp)
         FV.Visibility->GlyphIcon(Glyph.Visibility,color,22.dp)
         FV.Pressure->PressureGaugeGlyph(color,22.dp)
@@ -246,7 +247,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
             WeatherSymbol(if(code.isFinite()) code.toInt() else -1,24.dp);ForecastChevron(open)
         }
         ForecastCompactBody(top={
-            if(v==FV.Temp) Text(buildAnnotatedString {
+            if(v==FV.Temp || v==FV.Dew) Text(buildAnnotatedString {
                 withStyle(SpanStyle(color=tint(v,day.max(v.key)),fontSize=28.sp,fontWeight=FontWeight.Bold)) { append(degrees(day.max(v.key),u)) }
                 withStyle(SpanStyle(color=FText,fontSize=19.sp)) { append(" / "+degrees(day.min(v.key),u)) }
             },maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -264,6 +265,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                 FV.Wind->ForecastLine(uiText(R.string.ui_narazy_df599680)+value(FV.Gust,gust,u),fw(gust))
                 FV.Visibility->ForecastLine(visibilityBand(a)?.name ?: uiText(R.string.ui_udaj_nedostupny_8bbc9c94),color)
                 FV.Humidity->ForecastLine(humidityBand(a,dew)?.name ?: uiText(R.string.ui_udaj_nedostupny_8bbc9c94),color)
+                FV.Dew->ForecastLine(uiText(R.string.ui_vlhkost_e06c751e)+" "+value(FV.Humidity,day.mean("relative_humidity_2m"),u).trim())
                 FV.Pressure->ForecastLine(pressureBand(trend).name,tint(FV.Trend,trend))
                 FV.Uv->ForecastLine(uvLabel(a),color)
                 FV.Cloud->ForecastLine(forecastCloudName(a),FText)
@@ -278,6 +280,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                 FV.Uv->TkGlyph(Glyph.Uv,uvColor(a))
                 FV.Cloud->TkFillGraphic(Glyph.Cloud,(a/100).coerceIn(0.0,1.0),color)
                 FV.Rain->ForecastRainGraphic(day,a)
+                FV.Dew->DewPointGlyph(tint(FV.Dew,day.max(v.key)),40.dp)
                 else->TkGlyph(Glyph.Temp,tint(FV.Temp,day.max("temperature_2m")))
             }
         })
@@ -322,7 +325,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                     if(g.isFinite() && g>w) drawLine(FText.copy(alpha=.75f),Offset(end,0f),Offset(end,size.height),1.dp.toPx())
                 }
             }
-            FV.Temp->{val a=day.min(v.key);val b=day.max(v.key);if(a.isFinite() && b.isFinite()) { val left=extent(a).coerceAtMost((size.width-size.height).coerceAtLeast(0f));val width=(extent(b)-left).coerceAtLeast(size.height).coerceAtMost(size.width-left);drawRoundRect(Brush.horizontalGradient(listOf(tempDotColor(a),tempDotColor(b))),Offset(left,0f),Size(width,size.height),radius) }}
+            FV.Temp,FV.Dew->{val a=day.min(v.key);val b=day.max(v.key);if(a.isFinite() && b.isFinite()) { val left=extent(a).coerceAtMost((size.width-size.height).coerceAtLeast(0f));val width=(extent(b)-left).coerceAtLeast(size.height).coerceAtMost(size.width-left);drawRoundRect(Brush.horizontalGradient(listOf(tempDotColor(a),tempDotColor(b))),Offset(left,0f),Size(width,size.height),radius) }}
             else->fill(aggregate(day,v),tint(v,aggregate(day,v),day.mean("dew_point_2m")))
         }
     }
@@ -347,7 +350,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val rowHeight=((maxHeight-98.dp)/ForecastPlotRows.size).coerceAtLeast(40.dp)
-                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value) }
+                // The first hour of the next day closes the curves at 24:00.
+                val next=bundle.days.getOrNull(bundle.days.indexOf(day)+1)?.hours?.firstOrNull()?.takeIf { it.time==day.end }
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value,next) }
             }
         }
     }
@@ -368,7 +373,8 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
         DropdownMenu(expanded=show,onDismissRequest={show=false}) { Text(description,modifier=Modifier.widthIn(max=260.dp).padding(12.dp),fontSize=13.sp) }
     }
 }
-@Composable private fun ForecastMeteogram(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rowDp:Float) {
+// next: the first hour of the next day (at day.end), when known; the curves run on to it, so the last hour is not empty.
+@Composable private fun ForecastMeteogram(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rowDp:Float,next:ForecastHour?=null) {
     val tm=rememberTextMeasurer();val style=TextStyle(color=FText,fontSize=9.sp)
     var press by remember(day.date) { mutableStateOf<Int?>(null) };var drag by remember(day.date) { mutableStateOf<Int?>(null) }
     val selected=drag ?: press
@@ -401,7 +407,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 val v=row.v
                 fun number(h:ForecastHour)=weatherUnitNumber(convert(v,h.v(row.key),u),decimals(v,u))
                 fun col(h:ForecastHour)=if(v==FV.Rain) forecastPrecipColor(h) else tint(v,h.v(row.key),h.v("dew_point_2m"))
-                val values=day.values(row.key).map { convert(v,it,u) }.filter(Double::isFinite)
+                val values=(day.values(row.key)+listOfNotNull(next?.v(row.key)?.takeIf { v!=FV.Rain && v!=FV.Direction })).map { convert(v,it,u) }.filter(Double::isFinite)
                 // Temperature and dew point: a day with differences under 4 °C keeps its curve in the middle of a 4 °C scale,
                 // so small changes look small.
                 val tempScale=if(v==FV.Temp || v==FV.Dew) dayRowScale(values,u.temperature.fromCelsius(4.0)-u.temperature.fromCelsius(0.0)) else null
@@ -424,6 +430,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                             drawCircle(col(h),1.3.dp.toPx(),Offset(x(h.time),y(a)));previous=h
                         } else previous=null
                     }
+                    // 23:00 to 24:00: on to the first hour of the next day, without its dot.
+                    val p=previous;val n=next
+                    if(p!=null && n!=null && n.time-p.time==3600L) { val a=convert(v,n.v(row.key),u);if(a.isFinite()) drawLine(col(n),Offset(x(p.time),y(convert(v,p.v(row.key),u))),Offset(x(n.time),y(a)),1.4.dp.toPx()) }
                 }
                 val selectedHour=selected?.let { day.hours[it] }
                 fun label(h:ForecastHour,chosen:Boolean):String {
