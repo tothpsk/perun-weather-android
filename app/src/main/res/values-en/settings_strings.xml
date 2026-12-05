@@ -70,6 +70,7 @@
     <string name="nt_channel_alerts">"Alerts"</string>
     <string name="nt_channel_rules">"Custom rules"</string>
     <string name="nt_channel_summary">"Daily summaries"</string>
+    <string name="nt_channel_nearby">"Nearby events"</string>
     <string name="nt_enable">"Notifications"</string>
     <string name="nt_permission_granted">"Notification permission is granted"</string>
     <string name="nt_permission_missing">"Notification permission is not granted – turn on the switch above"</string>
@@ -224,5 +225,9 @@
     <string name="nt_nb_distance">"Within"</string>
     <string name="nt_nb_renotify">"Notify again at the earliest after"</string>
     <string name="nt_nb_minutes">"%1$d min"</string>
-    <string name="nt_nb_note">"Checked in the background refresh, at most every 15 minutes, and lightning data can be up to about 30 minutes behind. This is not an early warning. Each earthquake notifies once."</string>
+    <string name="nt_nb_note">"Checked in the background refresh, at most every 15 minutes, and lightning data can be up to about 30 minutes behind. This is not an early warning. Each earthquake notifies once; a storm sounds once as a new event and further strikes silently update the same notification. In the system settings you can let the Nearby events channel override Do Not Disturb."</string>
+    <string name="nt_nb_lightning_notify">"Lightning"</string>
+    <string name="nt_nb_depth">"depth %1$s"</string>
+    <string name="nt_nb_last_strike">"Last strike %1$s"</string>
+    <string name="nt_nb_delay">"Data may be up to %1$d min behind"</string>
 </resources>

@@ -70,6 +70,7 @@
     <string name="nt_channel_alerts">Výstrahy</string>
     <string name="nt_channel_rules">Vlastné pravidlá</string>
     <string name="nt_channel_summary">Denné prehľady</string>
+    <string name="nt_channel_nearby">Udalosti v okolí</string>
     <string name="nt_enable">Notifikácie</string>
     <string name="nt_permission_granted">Povolenie na notifikácie je udelené</string>
     <string name="nt_permission_missing">Povolenie na notifikácie nie je udelené – zapnite prepínač vyššie</string>
@@ -224,5 +225,9 @@
     <string name="nt_nb_distance">Vzdialenosť do</string>
     <string name="nt_nb_renotify">Znova upozorniť najskôr o</string>
     <string name="nt_nb_minutes">%1$d min</string>
-    <string name="nt_nb_note">Kontroluje sa pri obnovení na pozadí, najčastejšie každých 15 minút, a údaje o bleskoch môžu meškať až asi 30 minút. Nie je to včasné varovanie. Každé zemetrasenie upozorní raz.</string>
+    <string name="nt_nb_note">Kontroluje sa pri obnovení na pozadí, najčastejšie každých 15 minút, a údaje o bleskoch môžu meškať až asi 30 minút. Nie je to včasné varovanie. Každé zemetrasenie upozorní raz; búrka sa so zvukom ohlási ako nová a ďalšie blesky potichu aktualizujú tú istú notifikáciu. Kanálu Udalosti v okolí môžeš v nastaveniach systému povoliť prepísanie režimu Nerušiť.</string>
+    <string name="nt_nb_lightning_notify">Blesky</string>
+    <string name="nt_nb_depth">hĺbka %1$s</string>
+    <string name="nt_nb_last_strike">Posledný blesk %1$s</string>
+    <string name="nt_nb_delay">Údaje môžu meškať až %1$d min</string>
 </resources>

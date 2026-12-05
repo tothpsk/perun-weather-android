@@ -11,7 +11,8 @@ import kotlin.math.roundToInt
 /**
  * Notification rules of the group Nearby events, checked in the background refresh (RefreshWorker, at most every 15
  * minutes, no worker of their own). Earthquake: magnitude at least threshold within extra km, each earthquake once.
- * Lightning: a strike within threshold km, again at the earliest after extra minutes and only for a newer strike.
+ * Lightning: a strike within threshold km, again with a sound at the earliest after extra minutes and only for a newer
+ * strike; in between, newer strikes update the same notification silently.
  */
 internal object NearbyRules {
     const val Quake="nb_quake"
@@ -30,6 +31,9 @@ internal object NearbyRules {
     const val LightningWindowMinutes=30
     /** At most this many earthquake notifications in one run. */
     const val MaxQuakesPerRun=3
+    /** A lightning notification goes away this long after the last strike in it, an earthquake one after a day. */
+    const val LightningKeepMinutes=60L
+    const val QuakeKeepHours=24L
     /** Remembered announced earthquakes: a week, at most this many. */
     const val KeepNotifiedDays=7L
     const val KeepNotified=300
@@ -55,7 +59,7 @@ internal fun quakesToNotify(events: List<NearbyEvent>,rules: List<NotifyRule>,no
         .take(NearbyRules.MaxQuakesPerRun)
 }
 
-/** What a lightning rule remembers for its place: when it last notified and the time of that strike. */
+/** What a lightning rule remembers for its place: when it last notified with a sound and the newest strike shown. */
 internal data class LightningRuleState(val notified: Instant,val strike: Instant) {
     fun encode()=notified.epochSecond.toString()+","+strike.epochSecond
     companion object {
@@ -67,17 +71,31 @@ internal data class LightningRuleState(val notified: Instant,val strike: Instant
 }
 
 /**
- * The strike to announce for a lightning rule, or null: the nearest strike within threshold km from the last
- * [NearbyRules.LightningWindowMinutes], newer than the strike announced last time, and only when the re-notify interval
- * (extra minutes) since the last notification has passed.
+ * What a lightning rule shows now: the nearest strike within threshold km from the last
+ * [NearbyRules.LightningWindowMinutes], the newest strike, their count and whether it is a new event (with a sound).
  */
-internal fun lightningToNotify(strikes: List<Strike>,r: NotifyRule,latitude: Double,longitude: Double,state: LightningRuleState?,now: Instant): Strike? {
-    if (state!=null && now.isBefore(state.notified.plusSeconds(r.extra.toLong()*60))) return null
+internal data class LightningFinding(val nearest: Strike,val last: Instant,val count: Int,val loud: Boolean) {
+    /** The state to store after showing it: a new event restarts the re-notify interval. */
+    fun state(previous: LightningRuleState?,now: Instant)=LightningRuleState(if (loud || previous==null) now else previous.notified,last)
+}
+
+/**
+ * The lightning to show for a rule, or null when there is no strike newer than the one shown last time. It is a new
+ * event (sound) the first time, after the re-notify interval (extra minutes) and when the last notification has
+ * already gone away ([NearbyRules.LightningKeepMinutes] after its last strike); otherwise it silently updates the same
+ * notification (closer, more strikes).
+ */
+internal fun lightningCheck(strikes: List<Strike>,r: NotifyRule,latitude: Double,longitude: Double,state: LightningRuleState?,now: Instant): LightningFinding? {
     val from=now.minusSeconds(NearbyRules.LightningWindowMinutes*60L)
-    return strikes.filter { !it.time.isBefore(from) && (state==null || it.time.isAfter(state.strike)) }
-        .map { it to distanceKm(latitude,longitude,it.latitude,it.longitude) }
-        .filter { it.second<=r.threshold }
-        .minWithOrNull(compareBy<Pair<Strike,Double>> { it.second }.thenByDescending { it.first.time })?.first
+    val inside=strikes.filter { !it.time.isBefore(from) && !it.time.isAfter(now.plusSeconds(600)) }
+        .map { it to distanceKm(latitude,longitude,it.latitude,it.longitude) }.filter { it.second<=r.threshold }
+    if (inside.isEmpty()) return null
+    val last=inside.maxOf { it.first.time }
+    if (state!=null && !last.isAfter(state.strike)) return null
+    val loud=state==null || !now.isBefore(state.notified.plusSeconds(r.extra.toLong()*60)) ||
+        !now.isBefore(state.strike.plusSeconds(NearbyRules.LightningKeepMinutes*60))
+    val nearest=inside.minWithOrNull(compareBy<Pair<Strike,Double>> { it.second }.thenByDescending { it.first.time })!!.first
+    return LightningFinding(nearest,last,inside.size,loud)
 }
 
 /** Entries "place|id|epoch second" of announced earthquakes: older than a week dropped, at most the newest [NearbyRules.KeepNotified]. */
@@ -92,25 +110,50 @@ internal fun notifiedIds(entries: Collection<String>,placeKey: String): Set<Stri
     entries.filter { it.startsWith("$placeKey|") }.map { it.removePrefix("$placeKey|").substringBeforeLast('|') }.toSet()
 
 private val NotifyTime: DateTimeFormatter=DateTimeFormatter.ofPattern("HH:mm")
+private fun dayTime()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm"),appLocale())
 private fun km(d: Double)=uiText(R.string.ui_value_km_d66a9de4,d.roundToInt())
 
 /** "Tucapy, Cesko": the locality and the country (as in the bubble, joined by a comma), the country left out when it is the title already. */
 internal fun notifyEventPlace(title: String,country: String?): String = popupCountry(title,country).let { if (it.isEmpty()) title else "$title, $it" }
 
-/** "Zemetrasenie M 3,1 · Tucapy, Cesko · 214 km SZ · 23:34". */
-internal fun quakeNotifyText(e: NearbyEvent,place: QuakePlace?,zone: ZoneId,direction: (Double)->String=::cardinal): String = listOf(
-    uiText(R.string.nt_nb_quake_title)+" M "+magnitudeText(e.magnitude),
-    notifyEventPlace(quakeTitle(e,place),quakeCountry(e,place)),
-    km(e.distanceKm)+" "+direction(e.bearing),
-    e.time.atZone(zone).format(NotifyTime),
-).joinToString(" · ")
+/** A nearby notification in the layout of the warnings: one bold line, and when expanded the lines under it. */
+internal data class NearbyNotice(val title: String,val detail: String)
 
-/** "Blesk 18 km JV · Trnava · 16:02": distance and direction of the strike, the place (when known) and its time. */
-internal fun lightningNotifyText(s: Strike,latitude: Double,longitude: Double,place: QuakePlace?,zone: ZoneId,direction: (Double)->String=::cardinal): String = listOfNotNull(
-    uiText(R.string.nt_nb_lightning_title)+" "+km(distanceKm(latitude,longitude,s.latitude,s.longitude))+" "+direction(bearingDeg(latitude,longitude,s.latitude,s.longitude)),
-    place?.let { stormTitle(it) }?.takeIf { it.isNotBlank() },
-    s.time.atZone(zone).format(NotifyTime),
-).joinToString(" · ")
+/**
+ * "Zemetrasenie M 3,1 · Tucapy, Cesko"; expanded "4. 12. 23:34 · 214 km SZ · hlbka 2 km" and the class of the
+ * earthquake as in its detail.
+ */
+internal fun quakeNotice(e: NearbyEvent,place: QuakePlace?,zone: ZoneId,direction: (Double)->String=::cardinal): NearbyNotice {
+    val title=uiText(R.string.nt_nb_quake_title)+" M "+magnitudeText(e.magnitude)+" · "+notifyEventPlace(quakeTitle(e,place),quakeCountry(e,place))
+    val facts=listOfNotNull(e.time.atZone(zone).format(dayTime()),km(e.distanceKm)+" "+direction(e.bearing),
+        e.depthKm?.takeIf { it.isFinite() }?.let { uiText(R.string.nt_nb_depth,km(it)) }).joinToString(" · ")
+    return NearbyNotice(title,listOfNotNull(facts,magnitudeClass(e.magnitude)?.let { uiText(it) }).joinToString("\n"))
+}
+
+/**
+ * "Blesky 18 km JV · Trnava": distance and direction of the nearest strike and the place of the storm (when known);
+ * expanded "Posledny blesk 16:02 · 24 bleskov za 30 min" and that the data can be up to 30 minutes behind.
+ */
+internal fun lightningNotice(f: LightningFinding,latitude: Double,longitude: Double,place: QuakePlace?,zone: ZoneId,direction: (Double)->String=::cardinal): NearbyNotice {
+    val s=f.nearest
+    val title=listOfNotNull(
+        uiText(R.string.nt_nb_lightning_notify)+" "+km(distanceKm(latitude,longitude,s.latitude,s.longitude))+" "+direction(bearingDeg(latitude,longitude,s.latitude,s.longitude)),
+        place?.let { stormTitle(it) }?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    val minutes=NearbyRules.LightningWindowMinutes
+    val facts=uiText(R.string.nt_nb_last_strike,f.last.atZone(zone).format(NotifyTime))+" · "+
+        uiText(R.string.events_strikes_in,uiQuantityText(R.plurals.events_strikes,f.count,f.count),minutes)
+    return NearbyNotice(title,facts+"\n"+uiText(R.string.nt_nb_delay,minutes))
+}
+
+/** How long a nearby notification stays: an earthquake a day after it happened, lightning an hour after the last strike (at least a minute). */
+internal fun quakeTimeout(e: NearbyEvent,now: Instant): Long =
+    Duration.between(now,e.time.plusSeconds(NearbyRules.QuakeKeepHours*3600)).toMillis().coerceAtLeast(60_000L)
+internal fun lightningTimeout(f: LightningFinding,now: Instant): Long =
+    Duration.between(now,f.last.plusSeconds(NearbyRules.LightningKeepMinutes*60)).toMillis().coerceAtLeast(60_000L)
+
+/** The header of the nearby notifications of a place when there are two or more: "Udalosti v okoli · Petrzalka". */
+internal fun nearbyGroupTitle(placeName: String)=uiText(R.string.nt_group_nearby)+" · "+placeName
 
 /** Label of a rule in the list of rules: "Zemetrasenie · M >= 3,0 · do 300 km", "Blesk · do 25 km · znova najskor o 30 min". */
 internal fun nearbyRuleLabel(r: NotifyRule): String = when (r.metric) {
@@ -123,7 +166,7 @@ internal const val NearbyFocusPrefix="nearby:"
 internal fun nearbyFocus(alert: String?): String? = alert?.takeIf { it.startsWith(NearbyFocusPrefix) }?.removePrefix(NearbyFocusPrefix)?.ifBlank { null }
 
 /** One check of the nearby rules of a place; network errors leave everything for the next run. */
-internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,Strike>>)
+internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,LightningFinding>>)
 internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant): NearbyFindings {
     val quakeRules=rules.filter { it.metric==NearbyRules.Quake }
     val lightRules=rules.filter { it.metric==NearbyRules.Lightning }
@@ -136,6 +179,6 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
     val strikes=if (lightRules.isEmpty()) emptyList() else runCatching {
         val km=lightRules.maxOf { it.threshold.roundToInt() }.coerceAtLeast(1)
         parseLightning(String(fetchBytes(lightningUrl(l.latitude,l.longitude,km,NearbyRules.LightningWindowMinutes,LightningRadiusLimit)),Charsets.UTF_8))
-    }.getOrNull()?.let { all -> lightRules.mapNotNull { r -> lightningToNotify(all,r,l.latitude,l.longitude,states[r.id],now)?.let { r to it } } }.orEmpty()
+    }.getOrNull()?.let { all -> lightRules.mapNotNull { r -> lightningCheck(all,r,l.latitude,l.longitude,states[r.id],now)?.let { r to it } } }.orEmpty()
     return NearbyFindings(quakes,strikes)
 }

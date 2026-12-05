@@ -66,42 +66,64 @@ class NearbyNotifyTest : ResourceStringsTestBase() {
         assertFalse(notifiedEntry("home","e${NearbyRules.KeepNotified+39}",now.minusSeconds((NearbyRules.KeepNotified+39)*60L)) in kept)
     }
 
-    @Test fun lightningRenotifyInterval() {
+    @Test fun lightningNewEventAndSilentUpdates() {
         val near=at(10.0,10.0,5); val nearer=at(3.0,4.0,12); val far=at(40.0,0.0,1); val old=at(1.0,0.0,45)
         val strikes=listOf(near,nearer,far,old)
-        // The nearest strike within 25 km from the last 30 minutes.
-        assertEquals(nearer,lightningToNotify(strikes,lightRule,lat,lon,null,now))
-        assertNull(lightningToNotify(listOf(far,old),lightRule,lat,lon,null,now))
-        val state=LightningRuleState(now,nearer.time)
-        // Within the 30 minutes after a notification: nothing, even with a new strike.
-        val fresh=at(2.0,2.0,0)
-        assertNull(lightningToNotify(strikes+fresh,lightRule,lat,lon,state,now.plusSeconds(29*60)))
-        // After the interval: only a strike newer than the one announced.
-        val later=now.plusSeconds(30*60)
-        assertNull(lightningToNotify(listOf(nearer,near.copy(time=nearer.time.minusSeconds(60))),lightRule,lat,lon,state,later))
-        val newer=Strike(now.plusSeconds(20*60),lat+0.1,lon,"MTG-I1")
-        assertEquals(newer,lightningToNotify(listOf(nearer,newer),lightRule,lat,lon,state,later))
-        // A longer interval of the rule.
+        // The first time: a new event with the nearest strike within 25 km from the last 30 minutes, the newest one and the count.
+        val first=lightningCheck(strikes,lightRule,lat,lon,null,now)!!
+        assertEquals(nearer,first.nearest); assertEquals(near.time,first.last); assertEquals(2,first.count); assertTrue(first.loud)
+        assertNull(lightningCheck(listOf(far,old),lightRule,lat,lon,null,now))
+        val state=first.state(null,now)
+        assertEquals(LightningRuleState(now,near.time),state)
+        // Nothing newer: nothing to show.
+        assertNull(lightningCheck(strikes,lightRule,lat,lon,state,now.plusSeconds(10*60)))
+        // A newer strike within the re-notify interval: the same notification is updated silently, the interval keeps running.
+        val t1=now.plusSeconds(10*60); val fresh=Strike(t1.minusSeconds(60),lat+0.02,lon,"MTG-I1")
+        val update=lightningCheck(strikes+fresh,lightRule,lat,lon,state,t1)!!
+        assertFalse(update.loud); assertEquals(fresh,update.nearest); assertEquals(fresh.time,update.last); assertEquals(3,update.count)
+        val state2=update.state(state,t1)
+        assertEquals(now,state2.notified); assertEquals(fresh.time,state2.strike)
+        // After the interval (30 min since the sound): a new event again, but only with a newer strike.
+        val t2=now.plusSeconds(30*60)
+        assertNull(lightningCheck(listOf(fresh),lightRule,lat,lon,state2,t2))
+        val newer=Strike(t2.minusSeconds(120),lat+0.1,lon,"MTG-I1")
+        assertTrue(lightningCheck(listOf(fresh,newer),lightRule,lat,lon,state2,t2)!!.loud)
+        // A longer interval of the rule: silent at 30 min, a sound at 60 min.
         val hour=lightRule.copy(extra=60.0)
-        assertNull(lightningToNotify(listOf(newer),hour,lat,lon,state,later))
-        // Strikes older than 30 minutes no longer count.
-        assertNull(lightningToNotify(listOf(newer),hour,lat,lon,state,now.plusSeconds(60*60)))
-        val recent=Strike(now.plusSeconds(50*60),lat+0.1,lon,"MTG-I1")
-        assertEquals(recent,lightningToNotify(listOf(newer,recent),hour,lat,lon,state,now.plusSeconds(60*60)))
+        assertFalse(lightningCheck(listOf(fresh,newer),hour,lat,lon,state2,t2)!!.loud)
+        val t3=now.plusSeconds(60*60); val late=Strike(t3.minusSeconds(60),lat+0.1,lon,"MTG-I1")
+        assertTrue(lightningCheck(listOf(late),hour,lat,lon,state2,t3)!!.loud)
+        // The last notification has gone away (an hour after its last strike): a new storm is a new event even within the interval.
+        val quiet=LightningRuleState(now,now.minusSeconds(61*60))
+        val back=Strike(now.minusSeconds(60),lat,lon+0.05,"MTG-I1")
+        assertTrue(lightningCheck(listOf(back),lightRule.copy(extra=120.0),lat,lon,quiet,now)!!.loud)
         // The state survives storing.
         assertEquals(state,LightningRuleState.decode(state.encode()))
         assertNull(LightningRuleState.decode(null)); assertNull(LightningRuleState.decode("x"))
+        // Timeouts: lightning an hour after the last strike, an earthquake a day after it happened.
+        assertEquals(55*60_000L,lightningTimeout(first,now))
+        assertEquals((24*60-30)*60_000L,quakeTimeout(quake("a",3.0,10.0,30),now))
+        assertEquals(60_000L,quakeTimeout(quake("a",3.0,10.0,25*60),now))
     }
 
     @Test fun notificationTexts() {
         val letters={ b: Double -> when { b<22.5 || b>=337.5 ->"S"; b<67.5 ->"SV"; b<112.5 ->"V"; b<157.5 ->"JV"; b<202.5 ->"J"; b<247.5 ->"JZ"; b<292.5 ->"Z"; else ->"SZ" } }
-        val e=NearbyEvent(NearbyKind.Earthquake,"x",Instant.parse("2026-12-04T22:34:00Z"),49.3,14.8,214.0,315.0,"CZECH REPUBLIC",3.1,5.0,EmscSource,magType="ml")
-        assertEquals("Zemetrasenie M 3,1 · Tučapy, Česko · 214 km SZ · 23:34",quakeNotifyText(e,QuakePlace("Tučapy","Jihočeský kraj","Česko"),zone,letters))
-        // Without Nominatim: the EMSC region.
-        assertEquals("Zemetrasenie M 3,1 · CZECH REPUBLIC · 214 km SZ · 23:34",quakeNotifyText(e,null,zone,letters))
+        val e=NearbyEvent(NearbyKind.Earthquake,"x",Instant.parse("2026-12-04T22:34:00Z"),49.3,14.8,214.0,315.0,"CZECH REPUBLIC",3.1,2.0,EmscSource,magType="ml")
+        val q=quakeNotice(e,QuakePlace("Tučapy","Jihočeský kraj","Česko"),zone,letters)
+        assertEquals("Zemetrasenie M 3,1 · Tučapy, Česko",q.title)
+        assertEquals("4. 12. 23:34 · 214 km SZ · hĺbka 2 km\nSlabé zemetrasenie – mohli ho pocítiť niektorí ľudia",q.detail)
+        // Without Nominatim: the EMSC region; without the depth: no depth.
+        val noDepth=quakeNotice(e.copy(depthKm=null,magnitude=2.4),null,zone,letters)
+        assertEquals("Zemetrasenie M 2,4 · CZECH REPUBLIC",noDepth.title)
+        assertEquals("4. 12. 23:34 · 214 km SZ\nMikro až slabé zemetrasenie – väčšinou ho nebolo cítiť",noDepth.detail)
         val s=Strike(Instant.parse("2026-12-05T15:02:00Z"),lat-12.7/111.2,lon+12.7/(111.2*cos(Math.toRadians(lat))),"MTG-I1")
-        assertEquals("Blesk 18 km JV · Trnava · 16:02",lightningNotifyText(s,lat,lon,QuakePlace("Trnava","Trnavský kraj","Slovensko"),zone,letters))
-        assertEquals("Blesk 18 km JV · 16:02",lightningNotifyText(s,lat,lon,null,zone,letters))
+        val f=LightningFinding(s,s.time,24,true)
+        val l=lightningNotice(f,lat,lon,QuakePlace("Trnava","Trnavský kraj","Slovensko"),zone,letters)
+        assertEquals("Blesky 18 km JV · Trnava",l.title)
+        assertEquals("Posledný blesk 16:02 · 24 bleskov za 30 min\nÚdaje môžu meškať až 30 min",l.detail)
+        assertEquals("Blesky 18 km JV",lightningNotice(f,lat,lon,null,zone,letters).title)
+        assertEquals("Posledný blesk 16:02 · 3 blesky za 30 min\nÚdaje môžu meškať až 30 min",lightningNotice(f.copy(count=3),lat,lon,null,zone,letters).detail)
+        assertEquals("Udalosti v okolí · Petržalka",nearbyGroupTitle("Petržalka"))
         assertEquals("Tučapy, Česko",notifyEventPlace("Tučapy","Česko")); assertEquals("Česko",notifyEventPlace("Česko","Česko"))
         assertEquals("Zemetrasenie · M ≥ 3,0 · do 300 km",nearbyRuleLabel(quakeRule))
         assertEquals("Blesk · do 25 km · znova najskôr o 30 min",nearbyRuleLabel(lightRule))

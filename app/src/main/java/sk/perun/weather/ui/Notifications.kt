@@ -261,6 +261,7 @@ internal object Notifier {
     private const val ChAlerts="perun_alerts"
     private const val ChRules="perun_rules"
     private const val ChSummary="perun_summary"
+    private const val ChNearby="perun_nearby"
     private const val SummaryWork="perun-summary-"
     private const val IdCurrent=1
     private const val IdStatus=5
@@ -348,6 +349,8 @@ internal object Notifier {
         nm.createNotificationChannel(NotificationChannel(ChAlerts,uiText(R.string.nt_channel_alerts),NotificationManager.IMPORTANCE_HIGH))
         nm.createNotificationChannel(NotificationChannel(ChRules,uiText(R.string.nt_channel_rules),NotificationManager.IMPORTANCE_DEFAULT))
         nm.createNotificationChannel(NotificationChannel(ChSummary,uiText(R.string.nt_channel_summary),NotificationManager.IMPORTANCE_DEFAULT))
+        // Pops up like the warnings; the user may let it override Do Not Disturb in the system settings (no permission needed).
+        nm.createNotificationChannel(NotificationChannel(ChNearby,uiText(R.string.nt_channel_nearby),NotificationManager.IMPORTANCE_HIGH))
     }
     fun permitted(c:Context):Boolean =
         ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED && NotificationManagerCompat.from(c).areNotificationsEnabled()
@@ -568,6 +571,9 @@ internal object Notifier {
      * Earthquake and lightning rules of a place, in the same background run as the other rules: each earthquake is
      * announced once (its ID is kept for a week), a lightning rule again only after its interval and for a newer strike.
      */
+    // Nearby events of a place have their own group (not the one of its warnings) with a header when there are two or more.
+    private fun nearbyGroup(key:String)="nearby|"+key
+    private fun nearbySummaryId(key:String)=190000+(key.hashCode() and 0xFFF)
     private suspend fun checkNearby(c:Context,l:Location,rules:List<NotifyRule>,p:SharedPreferences) {
         val key=BackgroundRefresh.locationKey(l);val now=Instant.now()
         val zone=runCatching { java.time.ZoneId.of(l.timezone) }.getOrNull() ?: java.time.ZoneId.systemDefault()
@@ -576,26 +582,50 @@ internal object Notifier {
         val found=withContext(Dispatchers.IO) {
             try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
         } ?: return
-        if(found.quakes.isEmpty() && found.strikes.isEmpty()) return
-        val language=appLocale().language
-        fun place(lat:Double,lon:Double):QuakePlace? = QuakePlaces.resolve(c,lat,lon,language).second
-        val ed=p.edit()
-        if(found.quakes.isNotEmpty()) {
-            found.quakes.forEach { (e,_) ->
-                val text=withContext(Dispatchers.IO) { quakeNotifyText(e,place(e.latitude,e.longitude),zone) }
-                show(c,ChRules,nearbyId(key,e.id),text,"",null,null,target="alerts",location=key,alert=NearbyFocusPrefix+e.id,
-                    color=magnitudeArgb(e.magnitude).toInt(),subText=notifyPlace(l))
+        val group=nearbyGroup(key)
+        fun active()=runCatching { c.getSystemService(NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
+            .filter { it.notification.group==group && it.id!=nearbySummaryId(key) }
+        val posted=LinkedHashMap<Int,String>()
+        if(found.quakes.isNotEmpty() || found.strikes.isNotEmpty()) {
+            val language=appLocale().language
+            fun place(lat:Double,lon:Double):QuakePlace? = QuakePlaces.resolve(c,lat,lon,language).second
+            val shown=active().map { it.id }.toSet()
+            val ed=p.edit()
+            if(found.quakes.isNotEmpty()) {
+                found.quakes.forEach { (e,_) ->
+                    val n=withContext(Dispatchers.IO) { quakeNotice(e,place(e.latitude,e.longitude),zone) }
+                    val color=magnitudeArgb(e.magnitude).toInt();val icon=glyphPicture(Glyph.SetQuake,color,72,24f)
+                    val id=nearbyId(key,e.id)
+                    show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+                        alert=NearbyFocusPrefix+e.id,color=color,group=group,sortKey="1"+(Long.MAX_VALUE-e.time.epochSecond),timeout=quakeTimeout(e,now),subText=notifyPlace(l))
+                    posted[id]=n.title
+                }
+                ed.putStringSet(NearbyNotified,trimNotified(entries+found.quakes.map { notifiedEntry(key,it.first.id,now) },now))
             }
-            ed.putStringSet(NearbyNotified,trimNotified(entries+found.quakes.map { notifiedEntry(key,it.first.id,now) },now))
+            found.strikes.forEach { (r,f) ->
+                val id=nearbyId(key,"L|"+r.id)
+                // A storm that goes on updates its notification without a sound; one swiped away is not brought back until a new event.
+                if(f.loud || id in shown) {
+                    val n=withContext(Dispatchers.IO) { lightningNotice(f,l.latitude,l.longitude,place(f.nearest.latitude,f.nearest.longitude),zone) }
+                    val color=strikeAge(f.last,now).argb.toInt();val icon=glyphPicture(Glyph.Bolt,color,72,24f)
+                    show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+                        alert=NearbyFocusPrefix+f.nearest.id,color=color,group=group,sortKey="0"+(Long.MAX_VALUE-f.last.epochSecond),timeout=lightningTimeout(f,now),
+                        silent=!f.loud,subText=notifyPlace(l))
+                    posted[id]=n.title
+                }
+                ed.putString(lightningStateKey(r,key),f.state(states[r.id],now).encode())
+            }
+            ed.apply()
         }
-        found.strikes.forEach { (r,s) ->
-            val text=withContext(Dispatchers.IO) { lightningNotifyText(s,l.latitude,l.longitude,place(s.latitude,s.longitude),zone) }
-            // One notification per rule and place, replaced by the next one; it goes away after 2 hours.
-            show(c,ChRules,nearbyId(key,"L|"+r.id),text,"",null,null,target="alerts",location=key,alert=NearbyFocusPrefix+s.id,
-                color=strikeAge(s.time,now).argb.toInt(),timeout=Duration.ofHours(2).toMillis(),subText=notifyPlace(l))
-            ed.putString(lightningStateKey(r,key),LightningRuleState(now,s.time).encode())
-        }
-        ed.apply()
+        postNearbySummary(c,l,active().associate { it.id to (it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()) }+posted)
+    }
+    /** The silent header of the nearby group of a place with two or more notifications: "Udalosti v okoli · Petrzalka" and their lines. */
+    private fun postNearbySummary(c:Context,l:Location,children:Map<Int,String>) {
+        val key=BackgroundRefresh.locationKey(l);val id=nearbySummaryId(key)
+        if(children.size<2) { NotificationManagerCompat.from(c).cancel(id);return }
+        val lines=children.values.filter { it.isNotBlank() }
+        show(c,ChNearby,id,nearbyGroupTitle(notifyPlace(l)),lines.firstOrNull().orEmpty(),null,null,target="alerts",location=key,detail=lines.joinToString("\n"),
+            group=nearbyGroup(key),summary=true,silent=true,timeout=Duration.ofHours(NearbyRules.QuakeKeepHours).toMillis(),subText=notifyPlace(l))
     }
 
     private fun postCurrent(c:Context,l:Location,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,gas:AirGasUnit,params:List<String>,statusParam:String?) {
@@ -698,6 +728,9 @@ internal object Notifier {
         // Notifications of a place that is no longer saved (removed, or a fixed place replaced by the Current location) go away with their group.
         val saved=all.map { BackgroundRefresh.locationKey(it) }.toSet()
         active.filter { val g=it.notification.group ?: "";g.startsWith("perun_alerts:") && g.removePrefix("perun_alerts:") !in saved }.forEach { nm.cancel(it.id) }
+        active.filter { val g=it.notification.group ?: "";g.startsWith("nearby|") && g.removePrefix("nearby|") !in saved }.forEach { nm.cancel(it.id) }
+        // Nearby notifications of the test builds were in the rules channel.
+        active.filter { it.notification.channelId==ChRules && it.id in NearbyIdBase until RuleIdBase }.forEach { nm.cancel(it.id) }
     }
     private fun ruleDetail(text:String,until:Instant?,zone:java.time.ZoneId):String =
         if(until!=null && ruleLeft(until)>0L) text+"\n"+uiText(R.string.nt_alert_until,until.atZone(zone).format(DayDm)) else text
