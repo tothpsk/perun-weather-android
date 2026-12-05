@@ -75,9 +75,9 @@ internal object QuakePlaces {
 internal fun quakeTitle(e: NearbyEvent,place: QuakePlace?): String = place?.name?.takeIf { it.isNotBlank() } ?: e.title.ifBlank { uiText(R.string.events_note_title) }
 /** "region, country" of the place, or null. */
 internal fun placeArea(place: QuakePlace?): String? = place?.let { listOf(it.region,it.country).filter { s -> s.isNotBlank() }.distinct().joinToString(", ") }?.ifBlank { null }
-/** "255 km JZ · Jihočeský kraj, Česko · pred 23 h": the second line of a card. */
+/** "214 km SZ · Česko · pred 15 h": the second line of a card; the region stays in the detail. Without a country the source region, unless it is the title already. */
 internal fun quakeSubtitle(e: NearbyEvent,place: QuakePlace?,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
     uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
-    placeArea(place),
+    place?.country?.takeIf { it.isNotBlank() } ?: e.title.takeIf { it.isNotBlank() && it!=quakeTitle(e,place) },
     eventAgo(e.time,now),
 ).joinToString(" · ")

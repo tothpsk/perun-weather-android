@@ -63,7 +63,7 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
  * OSM gets the app's User-Agent), the location pin, a dashed circle of the radius and the earthquakes.
  */
 @SuppressLint("SetJavaScriptEnabled","AddJavascriptInterface","JavascriptInterface","ClickableViewAccessibility")
-@Composable internal fun EventsMap(location: Location,d: NearbyData,focus: MapFocus,onSelect: (String)->Unit,onInfo: ()->Unit,modifier: Modifier=Modifier) {
+@Composable internal fun EventsMap(location: Location,d: NearbyData,focus: MapFocus,onSelect: (String)->Unit,onInfo: ()->Unit,heightDp: Int,modifier: Modifier=Modifier) {
     var ready by remember { mutableStateOf(false) }
     val views=remember { arrayOfNulls<WebView>(1) }
     // The last calls for the page (init, data, selection), sent on ready and again on onPageFinished; init is idempotent.
@@ -80,6 +80,8 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
     AndroidView(modifier=modifier.semantics { contentDescription=description },factory={ ctx ->
         WebView(ctx).apply {
             views[0]=this
+            // AndroidView gives WRAP_CONTENT: inside the scrolling tab the page would get a height of 0. Fill the 250 dp box.
+            layoutParams=ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT)
             // The page draws the rounded map on the colour of the screen, so the view needs no clip.
             setBackgroundColor(0xFF323E4F.toInt()); overScrollMode=View.OVER_SCROLL_NEVER
             // The map sits in the scrolling tab: a finger on the map pans the map, not the screen.
@@ -114,7 +116,7 @@ internal class MapFocus(val event: NearbyEvent?,val zoom: Int?,val tick: Int)
     val labels=JSONObject().put("home",uiText(R.string.events_map_home)).put("world",uiText(R.string.events_map_world)).put("info",uiText(R.string.events_info))
         .put("failed",uiText(R.string.ui_kniznicu_mapy_leaflet_sa_nepodarilo_nacitat_skontroluj_pri_a323dd2e)).put("map",description)
     LaunchedEffect(ready,location,d) {
-        val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",d.settings.radiusKm).put("name",location.name).put("labels",labels)
+        val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",d.settings.radiusKm).put("name",location.name).put("labels",labels).put("height",heightDp)
         calls[0]=mapCall("init",cfg.toString())
         calls[1]=mapCall("setData",quakeMapJson(d.mapEvents,d.events.map { it.id }.toSet()))
         if (ready) push()

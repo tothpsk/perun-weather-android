@@ -58,8 +58,20 @@ function create(labels){
 }
 // Called by the app on ready and again when the page has finished loading: the same cfg changes nothing.
 function init(cfg){try{initMap(cfg)}catch(e){show('init: '+(e&&e.message||e))}}
+// The height comes from the app too: inside a scrolling screen the WebView may report a page height of 0.
+function setHeight(h){
+  if(!(h>0))return;
+  const px=h+'px';document.documentElement.style.height=px;document.body.style.height=px;$('map').style.height=px;
+  if(S.map)S.map.invalidateSize(false);
+}
+function checkSize(quiet){
+  const el=$('map');if(!el)return;
+  if(!el.clientWidth||!el.clientHeight){if(!quiet)show('map '+el.clientWidth+'x'+el.clientHeight+' (window '+window.innerWidth+'x'+window.innerHeight+')')}
+  else{const m=$('msg');if(m&&/^map \d/.test(m.textContent))m.hidden=true}
+}
 function initMap(cfg){
   const labels=cfg.labels||{};
+  setHeight(cfg.height);
   label($('bHome'),labels.home);label($('bWorld'),labels.world);label($('bInfo'),labels.info);label($('map'),labels.map);
   if(!create(labels))return;
   const moved=!S.loc||S.loc[0]!==cfg.lat||S.loc[1]!==cfg.lon||S.km!==cfg.radiusKm;
@@ -69,6 +81,7 @@ function initMap(cfg){
   const icon=L.divIcon({className:'pin',iconSize:[26,35],iconAnchor:[13,34],html:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="35" viewBox="0 0 36 48" aria-hidden="true" style="display:block;overflow:visible;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))"><path d="M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z" fill="#e53935" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="18" r="6" fill="#fff"/></svg>'});
   if(S.pin)S.pin.setLatLng(S.loc);else S.pin=L.marker(S.loc,{icon,title:cfg.name||'',keyboard:false,interactive:false,zIndexOffset:1000}).addTo(S.map);
   if(moved)home(false);
+  setTimeout(checkSize,1500);
 }
 function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}
 function setDots(list){
@@ -96,13 +109,15 @@ $('bHome').addEventListener('click',()=>{touched=false;home(true)});
 $('bWorld').addEventListener('click',()=>{touched=true;if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
 $('bInfo').addEventListener('click',()=>call('info'));
 // The card may get its size after the page has started: refit while the user has not moved the map.
-function resized(){if(!S.map)return;S.map.invalidateSize(false);if(!touched&&S.loc)home(false)}
+function resized(){checkSize(true);if(!S.map)return;S.map.invalidateSize(false);if(!touched&&S.loc)home(false)}
 if(window.ResizeObserver)new ResizeObserver(resized).observe($('map'));
 window.addEventListener('resize',resized);
 $('map').addEventListener('pointerdown',()=>{touched=true});
 window.PerunEventsMap={init:init,setData:setData,select:select};
 // The map and its tiles start with the page, centred on Central Europe; the app only adds the location and the data.
 try{create({})}catch(e){show('map: '+(e&&e.message||e))}
+// A map without a size shows nothing: say so instead of a blank card.
+setTimeout(checkSize,4000);
 call('ready');
 })();
 </script>

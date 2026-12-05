@@ -43,8 +43,9 @@ import kotlin.math.roundToInt
 private val EvPanel=Color(0xFF202833)
 private val EvEdge=Color(0xFF4B586C)
 private val EvText=Color(0xFFE8EAF0)
-private val EvWarn=Color(0xFFFFB74D)
 private val EvAccent=Color(0xFF4FC3F7)
+// The map box; the page gets the same number as CSS pixels (1 dp = 1 CSS px at the default zoom).
+private const val MapHeightDp=250
 internal fun magnitudeColor(m: Double?)=Color(magnitudeArgb(m))
 
 internal fun periodName(days: Int)=uiText(when (days) { 1 ->R.string.events_period_1; 3 ->R.string.events_period_3; else ->R.string.events_period_7 })
@@ -116,13 +117,14 @@ private class PlaceResolver {
     }
     fun open(e: NearbyEvent?,zoom: Int?) { selected=e?.id; focus=MapFocus(e,zoom,focus.tick+1) }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        if (failed) Text(uiText(R.string.events_failed),color=EvWarn,fontSize=13.sp)
+        // Same text as the empty Sea panel.
+        if (failed) Text(uiText(R.string.events_failed),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
         data?.let { d ->
             // The list shows the radius only; a dot on the map opens its card, a grey one (outside the radius) is only marked.
             val list=d.events
             EventsMap(location,d,focus,onSelect={ id -> d.mapEvents.firstOrNull { it.id==id }?.let { e ->
                 if (list.any { it.id==id }) open(e,null) else { selected=null; focus=MapFocus(e,null,focus.tick+1) }
-            } },onInfo={ note=true },modifier=Modifier.fillMaxWidth().height(250.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
+            } },onInfo={ note=true },heightDp=MapHeightDp,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
             ListTitle(uiText(R.string.events_list_title))
             when {
                 // Same text as the empty Sea panel.
@@ -206,13 +208,13 @@ private val DetailTime get()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm
 /** "M 2,8" or "2,8 ML": the magnitude pill of the detail header. */
 internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNotBlank() }?.let { magnitudeText(e.magnitude)+" "+it.uppercase(appLocale()) } ?: "M "+magnitudeText(e.magnitude)
 
-/** One cell of the detail grid: a small glyph, the label above and the value below, like the tiles of the overview. */
+/** One cell of the detail grid: a small glyph with the label in one row, the value under the label as in the alert detail. */
 @Composable private fun DetailCell(glyph: Glyph,label: String,value: String,note: String?=null,modifier: Modifier=Modifier) {
-    Row(modifier,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        GlyphIcon(glyph,ForecastMuted,18.dp,modifier=Modifier.padding(top=1.dp))
-        Column(verticalArrangement=Arrangement.spacedBy(1.dp)) {
-            Text(label,fontSize=12.sp,color=ForecastMuted)
-            Text(value,fontSize=16.sp,fontWeight=FontWeight.Bold)
+    Row(modifier,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        GlyphIcon(glyph,ForecastMuted,14.dp,modifier=Modifier.padding(top=1.dp))
+        Column(verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Text(label,fontSize=12.sp,color=ForecastMuted,lineHeight=16.sp)
+            Text(value,fontSize=14.sp)
             note?.let { Text(it,fontSize=12.sp,color=ForecastMuted) }
         }
     }

@@ -104,7 +104,9 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals(e.title,quakeTitle(e,null))
         val place=QuakePlace("Tábor","Jihočeský kraj","Česko")
         assertEquals("Tábor",quakeTitle(e,place))
-        assertEquals("321 km W · Jihočeský kraj, Česko · pred 11 h",quakeSubtitle(e,place,now,west))
+        // The card names the country only; the region is in the detail. Without a country the source region, unless it is the title.
+        assertEquals("321 km W · Česko · pred 11 h",quakeSubtitle(e,place,now,west))
+        assertEquals("321 km W · "+e.title+" · pred 11 h",quakeSubtitle(e,QuakePlace("Tábor","Jihočeský kraj",""),now,west))
         // Open sea or no locality: the source region stays the title, Nominatim adds region and country.
         assertEquals(e.title,quakeTitle(e,QuakePlace("","Jihočeský kraj","Česko")))
         assertTrue(magnitudePill(e),magnitudePill(e).endsWith(" ML"))
