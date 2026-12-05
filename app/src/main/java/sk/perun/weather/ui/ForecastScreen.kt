@@ -72,7 +72,7 @@ internal fun forecastWindParts(w:Double,g:Double,max:Double):Pair<Double,Double>
     val a=(w/max).coerceIn(0.0,1.0)
     return a to if(g.isFinite()) ((g/max).coerceIn(a,1.0)-a) else 0.0
 }
-private data class ForecastBundle(val days:List<ForecastDay>,val zone:ZoneId,val note:String,val filledNote:String?=null)
+private data class ForecastBundle(val days:List<ForecastDay>,val zone:ZoneId,val note:String,val filledNote:String?=null,val latitude:Double=Double.NaN,val longitude:Double=Double.NaN)
 private val FText=Color(0xFFE8EAF0)
 private val FPanel=Color(0xFF202833)
 private val FEdge=Color(0xFF4B586C)
@@ -138,7 +138,7 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
     val ix=hours.associateBy { it.time }
     hours=hours.map { it.copy(values=it.values+("pressure_trend" to forecastTrend(it,ix))) }
     val days=hours.filter { it.time>=start }.groupBy { Instant.ofEpochSecond(it.time).atZone(z).toLocalDate() }.toSortedMap().map { (date,rows)->ForecastDay(date,date.atStartOfDay(z).toEpochSecond(),date.plusDays(1).atStartOfDay(z).toEpochSecond(),rows) }
-    ForecastBundle(days,z,note,listOfNotNull(fromBestMatch,fromGfs).joinToString("\n").ifEmpty { null })
+    ForecastBundle(days,z,note,listOfNotNull(fromBestMatch,fromGfs).joinToString("\n").ifEmpty { null },l.latitude,l.longitude)
 }
 
 // targetDay is an ISO date such as 2026-11-20: that day opens expanded (the tap on the Day by hours widget); empty opens the list.
@@ -177,7 +177,7 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
             }
         }
         item { Box(Modifier.fillMaxWidth()) {
-            Text(mode.label,modifier=Modifier.fillMaxWidth().padding(top=6.dp,bottom=2.dp),color=FText,fontSize=20.sp,fontWeight=FontWeight.Bold)
+            Text(if(mode==FV.Humidity) uiText(R.string.forecast_humidity_dew_title) else mode.label,modifier=Modifier.fillMaxWidth().padding(top=6.dp,bottom=2.dp),color=FText,fontSize=20.sp,fontWeight=FontWeight.Bold)
             // The visible circle of the (i) ends at the edge of the cards: the 36 dp button reaches 9 dp beyond it and does not change the height of the title.
             if(mode==FV.Cloud) Box(Modifier.matchParentSize(),contentAlignment=Alignment.CenterEnd) { Box(Modifier.requiredSize(36.dp).offset(x=9.dp,y=2.dp)) { SettingsInfo(uiText(R.string.cloud_median_note)) } }
         } }
@@ -356,7 +356,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 val rowHeight=((maxHeight-98.dp)/ForecastPlotRows.size).coerceAtLeast(40.dp)
                 // The first hour of the next day closes the curves at 24:00.
                 val next=bundle.days.getOrNull(bundle.days.indexOf(day)+1)?.hours?.firstOrNull()?.takeIf { it.time==day.end }
-                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value,next) }
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value,next,bundle.latitude,bundle.longitude) }
             }
         }
     }
@@ -378,7 +378,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
     }
 }
 // next: the first hour of the next day (at day.end), when known; the curves run on to it, so the last hour is not empty.
-@Composable private fun ForecastMeteogram(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rowDp:Float,next:ForecastHour?=null) {
+@Composable private fun ForecastMeteogram(day:ForecastDay,zone:ZoneId,u:WeatherUnits,rowDp:Float,next:ForecastHour?=null,lat:Double=Double.NaN,lon:Double=Double.NaN) {
+    // Daylight from sunrise to sunset, as on the Sun and Moon screen; without a position, the hours the model marks as day.
+    val daylight=remember(day.start,lat,lon) { if(lat.isFinite() && lon.isFinite()) SunMoonMath.daylight(day.start,day.end,lat,lon) else day.hours.filter { it.v("is_day")==1.0 }.map { it.time to min(it.time+3600,day.end) } }
     val tm=rememberTextMeasurer();val style=TextStyle(color=FText,fontSize=9.sp)
     var press by remember(day.date) { mutableStateOf<Int?>(null) };var drag by remember(day.date) { mutableStateOf<Int?>(null) }
     val selected=drag ?: press
@@ -402,11 +404,12 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
             fun x(t:Long)=left+((t-day.start).toDouble()/duration*width).toFloat()
             fun slot(h:Int):Long=when { h<=0->day.start;h>=24->day.end;else->day.date.atTime(h,0).atZone(zone).toEpochSecond() }
             fun text(s:String,xx:Float,yy:Float,c:Color=FText) { val m=tm.measure(s,style.copy(color=c));drawText(m,topLeft=Offset(xx.coerceIn(left,(right-m.size.width).coerceAtLeast(left)),yy)) }
-            day.hours.forEach { h->drawRect(if(h.v("is_day")==1.0) Color(0xFF25303C) else Color(0xFF202833),Offset(x(h.time),40.dp.toPx()),Size((x(min(h.time+3600,day.end))-x(h.time)).coerceAtLeast(0f),28.dp.toPx())) }
+            drawRect(Color(0xFF202833),Offset(x(day.start),40.dp.toPx()),Size((x(day.end)-x(day.start)).coerceAtLeast(0f),28.dp.toPx()))
+            daylight.forEach { (a,b)->drawRect(Color(0xFF25303C),Offset(x(a),40.dp.toPx()),Size((x(b)-x(a)).coerceAtLeast(0f),28.dp.toPx())) }
             rows.forEachIndexed { ri,row->
                 val y0=top+ri*rh;val y1=y0+rh
                 drawRect(if(ri%2==0) Color(0xFF202833) else Color(0xFF2A3543),Offset(0f,y0),Size(size.width,rh))
-                day.hours.filter { it.v("is_day")==1.0 }.forEach { h->drawRect(Color(0x06FFFFFF),Offset(x(h.time),y0),Size((x(min(h.time+3600,day.end))-x(h.time)).coerceAtLeast(0f),rh)) }
+                daylight.forEach { (a,b)->drawRect(Color(0x06FFFFFF),Offset(x(a),y0),Size((x(b)-x(a)).coerceAtLeast(0f),rh)) }
                 drawRect(Color(0xFF18212C),Offset(0f,y0),Size(size.width,1.dp.toPx()))
                 val v=row.v
                 fun number(h:ForecastHour)=weatherUnitNumber(convert(v,h.v(row.key),u),decimals(v,u))

@@ -68,7 +68,7 @@ internal fun dayWidgetDate(wanted:LocalDate?,days:List<LocalDate>):LocalDate? = 
 }
 internal fun dayWidgetStep(current:LocalDate,days:List<LocalDate>,delta:Int):LocalDate = days[(days.indexOf(current)+delta).coerceIn(0,days.lastIndex)]
 
-private class DayData(val zone:ZoneId,val hours:List<ForecastHour>) {
+private class DayData(val zone:ZoneId,val hours:List<ForecastHour>,val latitude:Double=Double.NaN,val longitude:Double=Double.NaN) {
     private fun date(h:ForecastHour):LocalDate = Instant.ofEpochSecond(h.time).atZone(zone).toLocalDate()
     fun days(from:LocalDate):List<LocalDate> = hours.map { date(it) }.distinct().filter { it>=from }
     fun day(d:LocalDate):ForecastDay = ForecastDay(d,d.atStartOfDay(zone).toEpochSecond(),d.plusDays(1).atStartOfDay(zone).toEpochSecond(),hours.filter { date(it)==d })
@@ -140,7 +140,7 @@ internal object DayWidgets {
         val root=JSONObject(raw);val zone=ZoneId.of(root.getString("timezone"));val h=root.getJSONObject("hourly");val t=h.getJSONArray("time")
         val all=List(t.length()) { i -> ForecastHour(t.getLong(i),Keys.associateWith { k -> val a=h.optJSONArray(k);if(a==null || a.isNull(i)) Double.NaN else a.optDouble(i,Double.NaN) }) }
         val last=all.lastOrNull { it.v("temperature_2m").isFinite() }?.time ?: throw IllegalStateException()
-        return DayData(zone,all.filter { it.time<=last })
+        return DayData(zone,all.filter { it.time<=last },root.optDouble("latitude",Double.NaN),root.optDouble("longitude",Double.NaN))
     }
     suspend fun download(c:Context,id:Int,l:Location) {
         val src=LocationSourceStore(c).read(l)
@@ -252,7 +252,7 @@ internal object DayWidgets {
         val bw=(cw*fit).roundToInt().coerceAtLeast(1);val ch=(fullH*fit).roundToInt().coerceAtLeast(1)
         val units=readForecastPreferences(c.getSharedPreferences("perun_forecast",Context.MODE_PRIVATE)).units
         val chosen=rows(c,id)
-        v.setImageViewBitmap(R.id.wg_chart,chart(data.day(date),data.zone,units,data.hours.firstOrNull { it.time==data.day(date).end },chosen.take(dayWidgetRowCount(chartDp,chosen.size)),bw,ch,dn*fit))
+        v.setImageViewBitmap(R.id.wg_chart,chart(data.day(date),data.zone,units,data.hours.firstOrNull { it.time==data.day(date).end },data.latitude,data.longitude,chosen.take(dayWidgetRowCount(chartDp,chosen.size)),bw,ch,dn*fit))
         manager.updateAppWidget(id,v)
     }
     private fun convert(row:String,x:Double,u:WeatherUnits):Double = when(row) {
@@ -278,7 +278,7 @@ internal object DayWidgets {
     }
     /** From top: the now badge, weather icons, the chosen rows, the time axis. Colours, scales and labels follow the expanded day of the Forecast screen. */
     // next: the first hour of the next day (at day.end), when known; the curves run on to it, as in the expanded day of the app.
-    private fun chart(day:ForecastDay,zone:ZoneId,u:WeatherUnits,next:ForecastHour?,rows:List<String>,wPx:Int,hPx:Int,dn:Float):Bitmap {
+    private fun chart(day:ForecastDay,zone:ZoneId,u:WeatherUnits,next:ForecastHour?,lat:Double,lon:Double,rows:List<String>,wPx:Int,hPx:Int,dn:Float):Bitmap {
         val bmp=Bitmap.createBitmap(wPx,hPx,Bitmap.Config.ARGB_8888);val cv=Canvas(bmp)
         if(day.hours.isEmpty() || rows.isEmpty()) return bmp
         val p=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -296,12 +296,15 @@ internal object DayWidgets {
             val tx=cx+vx*r;val ty=cy+vy*r;val bx=tx-vx*r*.57f;val by=ty-vy*r*.57f;val sx=-vy*r*.43f;val sy=vx*r*.43f
             line(green,cx-vx*r,cy-vy*r,tx,ty,1.5f*dn);line(green,tx,ty,bx+sx,by+sy,1.5f*dn);line(green,tx,ty,bx-sx,by-sy,1.5f*dn)
         }
-        day.hours.forEach { h -> rect(if(h.v("is_day")==1.0) 0xFF25303C.toInt() else Panel,x(h.time),badge,x(min(h.time+3600,day.end)),top) }
+        // Daylight from sunrise to sunset, as on the Sun and Moon screen; without a position, the hours the model marks as day.
+        val daylight=if(lat.isFinite() && lon.isFinite()) SunMoonMath.daylight(day.start,day.end,lat,lon) else day.hours.filter { it.v("is_day")==1.0 }.map { it.time to min(it.time+3600,day.end) }
+        rect(Panel,x(day.start),badge,x(day.end),top)
+        daylight.forEach { (a,b) -> rect(0xFF25303C.toInt(),x(a),badge,x(b),top) }
         p.textSize=9*dn;p.textAlign=Paint.Align.LEFT
         rows.forEachIndexed { ri,row ->
             val y0=top+ri*rh;val y1=y0+rh;val key=RowKey.getValue(row)
             rect(if(ri%2==0) Panel else PanelAlt,0f,y0,wPx.toFloat(),y1)
-            day.hours.filter { it.v("is_day")==1.0 }.forEach { h -> rect(0x06FFFFFF,x(h.time),y0,x(min(h.time+3600,day.end)),y1) }
+            daylight.forEach { (a,b) -> rect(0x06FFFFFF,x(a),y0,x(b),y1) }
             rect(Divider,0f,y0,wPx.toFloat(),y0+dn)
             val gs=min(18*dn,rh-6*dn).roundToInt().coerceAtLeast(8)
             val icon=when(row) {

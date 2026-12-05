@@ -178,6 +178,7 @@ private fun seaCurve(points:List<Offset>):Path {
     val currentMove by rememberUpdatedState(move);val currentStart by rememberUpdatedState(start);val scroll=rememberScrollableState {delta->currentMove(-delta.toDouble()*span/plotPixels);delta}
     val scales=axes.associate {axis->val group=shown.filter {seaUnit(it,u)==seaUnit(axis,u)};val v=group.flatMap {m->d.times.indices.filter {d.times[it] in start..start+span}.map {seaValue(m,d.at(m.key,it),u)}}.filter {it.isFinite()};val zero=group.all {it==SeaMetric.Waves || it==SeaMetric.Period};var lo=if(zero) 0.0 else v.minOrNull() ?: 0.0;var hi=v.maxOrNull() ?: lo+1;if(hi<=lo) hi=lo+1;val p=(hi-lo)*.1;hi+=p;if(!zero) lo-=p;seaUnit(axis,u) to (lo to hi)}
     val extremes=remember(d) {marineExtremes(d.values["sea_level_height_msl"].orEmpty())}
+    val daylight=remember(d) {if(d.times.isEmpty()) emptyList() else SunMoonMath.daylight(d.times.first(),d.times.last()+3600,d.latitude,d.longitude)}
     val selected=cursor?.takeIf {it in start..start+span}?.let {t->d.times.indices.minByOrNull {abs(d.times[it]-t)}?.takeIf {abs(d.times[it]-t)<=1800}}
     Surface(color=SeaPanel,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,SeaEdge)) {
         Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
@@ -198,6 +199,8 @@ private fun seaCurve(points:List<Offset>):Path {
                     fun y(m:SeaMetric,v:Double):Float {val (lo,hi)=scales.getValue(seaUnit(m,u));return bottom-((v-lo)/(hi-lo)*(bottom-top)).toFloat()}
                     fun text(s:String,xx:Float,yy:Float,c:Color=ForecastMuted) {val r=tm.measure(s,style.copy(color=c));drawText(r,topLeft=Offset(xx.coerceIn(0f,(size.width-r.size.width).coerceAtLeast(0f)),yy))}
                     clipRect(left,top,right,bottom) {
+                        // Daylight from sunrise to sunset, as on the Sun and Moon screen, as a lighter band.
+                        daylight.forEach {(a,b)->if(b>start && a<start+span) {val x0=x(a);val x1=x(b);drawRect(Color(0x0CFFFFFF),Offset(x0,top),Size((x1-x0).coerceAtLeast(0f),bottom-top))}}
                         for(k in 0..4) {val yy=top+(bottom-top)*k/4;drawLine(SeaEdge.copy(alpha=.5f),Offset(left,yy),Offset(right,yy),.5.dp.toPx())}
                         shown.forEach {m->val segment=ArrayList<Offset>();var prev:Long?=null
                             fun flush() {drawPath(seaCurve(segment),m.color,style=Stroke(1.8.dp.toPx(),cap=StrokeCap.Round,join=StrokeJoin.Round));segment.clear()}

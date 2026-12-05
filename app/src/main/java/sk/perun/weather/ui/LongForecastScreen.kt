@@ -126,7 +126,7 @@ private val LongTipPosition=object:PopupPositionProvider {
         LongMetric.Pressure->HelpText(uiText(R.string.ui_tlak_vzduchu_prepocitany_na_hladinu_mora_rychly_pokles_tla_9b07cb62))
     }
 }
-private data class LongData(val times:List<Long>,val values:Map<String,List<Double>>,val zone:ZoneId,val sources:Map<String,String> = emptyMap()) {
+private data class LongData(val times:List<Long>,val values:Map<String,List<Double>>,val zone:ZoneId,val sources:Map<String,String> = emptyMap(),val latitude:Double=Double.NaN,val longitude:Double=Double.NaN) {
     fun value(key:String,i:Int)=values[key]?.getOrNull(i) ?: Double.NaN
 }
 private fun longBase(l:Location)="latitude=${l.latitude}&longitude=${l.longitude}&timezone="+URLEncoder.encode(l.timezone.ifBlank {"auto"},"UTF-8")+"&timeformat=unixtime&forecast_days=16&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm"+(l.elevation?.let {"&elevation=$it"} ?: "")
@@ -150,7 +150,7 @@ private suspend fun longLoad(l:Location,model:String):LongData=withContext(Dispa
             if(filled>0) sources[key]="Best match"
         }
     } catch(e:CancellationException) {throw e} catch(e:Exception) {}
-    LongData(times.take(last+1),values.mapValues {it.value.take(last+1)},ZoneId.of(root.getString("timezone")),sources)
+    LongData(times.take(last+1),values.mapValues {it.value.take(last+1)},ZoneId.of(root.getString("timezone")),sources,l.latitude,l.longitude)
 }
 @Composable private fun LongModeIcon(m:LongMetric,color:Color) {
     when(m) {
@@ -227,6 +227,7 @@ private suspend fun longLoad(l:Location,model:String):LongData=withContext(Dispa
     val move by rememberUpdatedState(shift);val currentStart by rememberUpdatedState(start)
     val scroll=rememberScrollableState {delta->move(-delta.toDouble()*span/plotPixels);delta}
     var tip by remember {mutableStateOf(false)};var help by remember {mutableStateOf(false)}
+    val daylight=remember(d) {if(d.times.isEmpty()) emptyList() else SunMoonMath.daylight(d.times.first(),d.times.last()+3600,d.latitude,d.longitude)}
     val indices=d.times.indices.filter {d.times[it] in start..start+span}
     // With the envelope on, a line is the median of the ensemble (P50); hours that the ensemble does not cover keep the value of the model.
     // The bars of precipitation and UV index are the median too; the probability of precipitation has no median and stays the forecast of the model.
@@ -278,7 +279,8 @@ private suspend fun longLoad(l:Location,model:String):LongData=withContext(Dispa
                 fun y(m:LongMetric,v:Double):Float {val (lo,hi)=scales.getValue(m.axis);return bottom-((v-lo)/(hi-lo)*(bottom-top)).toFloat()}
                 fun text(s:String,xx:Float,yy:Float,c:Color=ForecastMuted) {val r=tm.measure(s,TextStyle(color=c,fontSize=9.sp));drawText(r,topLeft=Offset(xx.coerceIn(0f,(size.width-r.size.width).coerceAtLeast(0f)),yy))}
                 clipRect(left,top,right,bottom) {
-                    indices.forEach {i->if(d.value("is_day",i)==1.0) {val a=x(d.times[i]);val b=x(d.times[i]+3600);drawRect(Color(0x0CFFFFFF),Offset(a,top),Size((b-a).coerceAtLeast(0f),bottom-top))}}
+                    // Daylight from sunrise to sunset, as on the Sun and Moon screen.
+                    daylight.forEach {(a,b)->if(b>start && a<start+span) {val x0=x(a);val x1=x(b);drawRect(Color(0x0CFFFFFF),Offset(x0,top),Size((x1-x0).coerceAtLeast(0f),bottom-top))}}
                     for(k in 0..4) {val yy=top+(bottom-top)*k/4;drawLine(LongEdge.copy(alpha=.5f),Offset(left,yy),Offset(right,yy),.5.dp.toPx())}
                     if(showBand) shown.forEach {m->val points=ens.bands[m.key].orEmpty()
                         // A bar covers the hour before its time, so its band is drawn hour by hour over the same width.

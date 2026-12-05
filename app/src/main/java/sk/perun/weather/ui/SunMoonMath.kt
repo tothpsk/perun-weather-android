@@ -36,6 +36,25 @@ internal object SunMoonMath {
         val elongation=norm(ml-norm(280.4665+36000.7698*t))
         return SkyPoint(time,altitude(sunRa,sunDec,jd,lat,lon),altitude(moonRa,moonDec,jd,lat,lon),(1-cos(rad(elongation)))/2*100,floor(elongation/45+.5).toInt()%8)
     }
+    /**
+     * Daylight between [from] and [to] (epoch seconds): the Sun above -0.833° (sunrise and sunset), checked every 5 minutes
+     * with the crossing interpolated, the same calculation as the sunrise and sunset of the Sun and Moon screen. Every chart
+     * draws its day bands from it.
+     */
+    fun daylight(from:Long,to:Long,lat:Double,lon:Double):List<Pair<Long,Long>> {
+        if(to<=from || !lat.isFinite() || !lon.isFinite()) return emptyList()
+        val out=ArrayList<Pair<Long,Long>>()
+        var pt=from;var pv=position(Instant.ofEpochSecond(from),lat,lon).sun+0.833;var start=if(pv>=0) from else -1L
+        var t=from
+        while(t<to) {
+            t=minOf(t+300,to);val v=position(Instant.ofEpochSecond(t),lat,lon).sun+0.833
+            val cross={ pt+(-pv/(v-pv)*(t-pt)).toLong() }
+            if(pv<0 && v>=0) start=cross() else if(pv>=0 && v<0) { if(start>=0) out+=start to cross();start=-1L }
+            pv=v;pt=t
+        }
+        if(start>=0) out+=start to to
+        return out
+    }
     fun times(date:LocalDate,zone:ZoneId,days:Int,stepHours:Int):List<Instant> {
         require(days in 1..16 && stepHours in 1..6)
         val out=mutableListOf<Instant>();var t=date.atStartOfDay(zone).toInstant();val end=date.plusDays(days.toLong()).atStartOfDay(zone).toInstant()

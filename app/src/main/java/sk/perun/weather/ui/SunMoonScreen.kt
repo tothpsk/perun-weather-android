@@ -275,6 +275,7 @@ private val SkyTipPosition=object:PopupPositionProvider {
     val lat=l.latitude;val lon=l.longitude
     val base=(start/3600)*3600
     val window=remember(base,lat,lon) { skyWindow(base,span,lat,lon) }
+    val daylight=remember(base,lat,lon) { SunMoonMath.daylight(base-3600,base+span+7200,lat,lon) }
     val mains=remember(window) { skyMain(window) }
     val leftMargin=38.dp;val rightMargin=38.dp
     var canvasWidth by remember { mutableFloatStateOf(800f) };val density=LocalDensity.current
@@ -327,7 +328,8 @@ private val SkyTipPosition=object:PopupPositionProvider {
                         return path
                     }
                     clipRect(left,top,right,bottom) {
-                        window.forEach { p->if(p.sun>=-0.833) { val a=x(p.time.epochSecond);val b=x(p.time.epochSecond+3600);drawRect(Color(0x0CFFFFFF),Offset(a,top),Size((b-a).coerceAtLeast(0f),bottom-top)) } }
+                        // Daylight from the sunrise to the sunset shown on this screen, not by whole hours.
+                        daylight.forEach { (a0,b0)->val a=x(a0);val b=x(b0);drawRect(Color(0x0CFFFFFF),Offset(a,top),Size((b-a).coerceAtLeast(0f),bottom-top)) }
                         for(v in listOf(-90,-45,0,45,90)) drawLine(if(v==0) ForecastMuted.copy(alpha=.8f) else SkyGrid.copy(alpha=.5f),Offset(left,y(v.toDouble())),Offset(right,y(v.toDouble())),if(v==0) .9.dp.toPx() else .5.dp.toPx())
                         if(showSun) {
                             window.zipWithNext().forEach { (a,b)->
