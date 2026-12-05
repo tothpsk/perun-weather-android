@@ -28,13 +28,23 @@ private const val EventsPage="https://appassets.androidplatform.net/assets/map/e
 
 /** Hex colour for the page, "#RRGGBB". */
 internal fun cssColor(argb: Long)=String.format(Locale.ROOT,"#%06X",argb and 0xFFFFFF)
-/** Dot radius on the map in CSS pixels: a bigger dot for a stronger earthquake. */
-internal fun quakeDotPx(m: Double?)=(3.0+((m ?: 1.0)-1.0).coerceIn(0.0,7.0)*1.6)
+/** Marker radius on the map in CSS pixels: a bigger disc for a stronger earthquake, at least 14 px across for the seismogram inside. */
+internal fun quakeDotPx(m: Double?)=(7.0+((m ?: 1.0)-1.0).coerceIn(0.0,7.0)*1.1)
+/** Colour of the seismogram on an earthquake marker: dark on the light colours, white on the dark ones (relative luminance). */
+internal fun glyphOn(argb: Long): String {
+    fun ch(shift: Int)=((argb shr shift) and 0xFF)/255.0
+    fun lin(c: Double)=if (c<=0.03928) c/12.92 else Math.pow((c+0.055)/1.055,2.4)
+    val lum=0.2126*lin(ch(16))+0.7152*lin(ch(8))+0.0722*lin(ch(0))
+    return if (lum>0.3) GlyphDark else GlyphLight
+}
+internal const val GlyphDark="#10131A"
+internal const val GlyphLight="#FFFFFF"
 /** The earthquakes for the page: those inside the radius list in the magnitude colour, the rest grey; drawn in this order. */
 internal fun quakeMapItems(all: List<NearbyEvent>,inside: Set<String>): List<JSONObject> =
     all.sortedWith(compareBy<NearbyEvent>({ it.id in inside },{ it.time })).map { e ->
         JSONObject().put("id",e.id).put("k","q").put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude))
             .put("c",cssColor(if (e.id in inside) magnitudeArgb(e.magnitude) else QuakeOutsideArgb)).put("in",e.id in inside)
+            .put("g",glyphOn(if (e.id in inside) magnitudeArgb(e.magnitude) else QuakeOutsideArgb))
     }
 internal fun quakeMapJson(all: List<NearbyEvent>,inside: Set<String>): String = JSONArray(quakeMapItems(all,inside)).toString()
 /** Half the height of the lightning bolt on the map in CSS pixels (a bolt of about 13 px), also its hit radius. */
@@ -53,12 +63,37 @@ internal fun strikeMapItems(strikes: List<Strike>,inside: Set<String>,now: Insta
 /** Earthquakes first, strikes after them: the page draws in this order, so the bolts are above the dots. */
 internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>): String = JSONArray(quakes+strikes).toString()
 
-/** What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data. */
-internal data class MapModel(val circles: List<Int>,val fitKm: Int,val data: String,val description: String)
+/** Sources in the map attribution, after OpenStreetMap, each with its site. */
+internal const val LibreWxrSource="LibreWXR"
+private val AttributionSites=linkedMapOf(EmscSource to ("EMSC" to "https://www.emsc-csem.org/"),UsgsSource to ("USGS" to "https://earthquake.usgs.gov/"),
+    LibreWxrSource to ("LibreWXR (EUMETSAT, NOAA)" to "https://librewxr.net/"))
+/** The attribution entries of the sources now on the map (selected types only), in a fixed order. */
+internal fun mapAttribution(sources: Collection<String>): JSONArray =
+    JSONArray(AttributionSites.filterKeys { it in sources }.values.map { (name,url) -> JSONObject().put("name",name).put("url",url) })
+
+/** Magnitude bands of the map legend: label and a magnitude inside the band (colour from [magnitudeArgb]). */
+internal val MagnitudeBands=listOf("< 2" to 1.0,"2–3" to 2.0,"3–4" to 3.0,"4–5" to 4.0,"5–6" to 5.0,"≥ 6" to 6.0)
+/** The legend behind the (i) on the map: symbols of the selected types with the colours really used, area, location, outside. */
+internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int): JSONObject {
+    val o=JSONObject().put("title",uiText(R.string.events_map_legend))
+        .put("area",uiText(R.string.events_legend_area,areaKm)).put("location",uiText(R.string.events_legend_location))
+        .put("outside",JSONObject().put("c",cssColor(QuakeOutsideArgb)).put("t",uiText(R.string.events_legend_outside)))
+    if (quakes) o.put("quake",JSONObject().put("label",uiText(R.string.events_legend_quake)).put("bands",JSONArray(MagnitudeBands.map { (t,m) ->
+        JSONObject().put("t",t).put("c",cssColor(magnitudeArgb(m))).put("g",glyphOn(magnitudeArgb(m))) })))
+    if (lightning) o.put("bolt",JSONObject().put("label",uiText(R.string.events_legend_lightning)).put("bands",JSONArray(ageLegend().map { (a,label) ->
+        JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
+    return o
+}
+
+/** What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data, attribution and legend. */
+internal data class MapModel(val circles: List<Int>,val fitKm: Int,val data: String,val description: String,
+    val attribution: String="[]",val legend: String="{}")
 
 // The page reports readiness, a tapped dot or bolt and a request for its detail; everything else goes in as JSON via evaluateJavascript.
 // tap: a dot was tapped (the app answers with the popup); open: the popup or a long press asks for the detail.
-private class EventsBridge(private val view: ()->WebView?,private val onReady: ()->Unit,private val onTap: (String)->Unit,private val onOpen: (String)->Unit) {
+private class EventsBridge(private val view: ()->WebView?,private val onReady: ()->Unit,private val onTap: (String)->Unit,private val onOpen: (String)->Unit,
+    private val onRefresh: ()->Unit) {
+    @JavascriptInterface fun refresh() { view()?.post { onRefresh() } }
     @JavascriptInterface fun ready() { view()?.post { onReady() } }
     @JavascriptInterface fun tap(id: String) { view()?.post { onTap(id) } }
     @JavascriptInterface fun open(id: String) { view()?.post { onOpen(id) } }
@@ -73,15 +108,15 @@ internal fun mapCall(name: String,json: String): String {
     return "(function(){var m=window.PerunEventsMap;if(!m){var e=document.getElementById('msg');if(e){e.textContent='PerunEventsMap missing';e.hidden=false}return}m.$name($arg)})()"
 }
 
-/** The popup of a dot: "place · country" on one line (or the source region), magnitude in its colour and time, all formatted by the app. */
+/** The popup of a dot: place with the muted country (or the source region), then "M 4,6 · time" with the magnitude in its colour; formatted by the app. */
 internal fun quakePopupJson(e: NearbyEvent,place: QuakePlace?,time: String,tick: Int): String =
     JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude))
-        .put("title",popupPlace(quakeTitle(e,place),quakeCountry(e,place))).put("country","").put("mag",magnitudePill(e)).put("time",time)
+        .put("title",quakeTitle(e,place)).put("country",popupCountry(quakeTitle(e,place),quakeCountry(e,place))).put("mag",magnitudePill(e)).put("sep"," · ").put("time",time)
         .put("c",cssColor(magnitudeArgb(e.magnitude))).toString()
 /** The popup of a bolt: "place · country" of its storm on one line, "⚡ blesk" in the colour of the strike's age and the time of that strike. */
 internal fun strikePopupJson(s: Strike,place: QuakePlace?,label: String,time: String,now: Instant,tick: Int): String =
     JSONObject().put("id",s.id).put("tick",tick).put("lat",s.latitude).put("lon",s.longitude).put("r",BoltPx)
-        .put("title",popupPlace(stormTitle(place),stormCountry(place))).put("country","").put("mag",label).put("sep"," · ").put("time",time)
+        .put("title",stormTitle(place)).put("country",popupCountry(stormTitle(place),stormCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
         .put("c",cssColor(strikeAge(s.time,now).argb)).toString()
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
@@ -94,13 +129,14 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
  * OSM gets the app's User-Agent), the location pin, dashed circles of the radii, earthquake dots and lightning bolts.
  */
 @SuppressLint("SetJavaScriptEnabled","AddJavascriptInterface","JavascriptInterface","ClickableViewAccessibility")
-@Composable internal fun EventsMap(location: Location,model: MapModel,focus: MapFocus,popup: String?,onTap: (String)->Unit,onOpen: (String)->Unit,heightDp: Int,modifier: Modifier=Modifier) {
+@Composable internal fun EventsMap(location: Location,model: MapModel,focus: MapFocus,popup: String?,onTap: (String)->Unit,onOpen: (String)->Unit,heightDp: Int,
+    loading: Boolean=false,onRefresh: ()->Unit={},modifier: Modifier=Modifier) {
     var ready by remember { mutableStateOf(false) }
     val views=remember { arrayOfNulls<WebView>(1) }
     // The last calls for the page (init, data, selection), sent on ready and again on onPageFinished; init is idempotent.
-    val calls=remember { arrayOfNulls<String>(3) }
+    val calls=remember { arrayOfNulls<String>(4) }
     fun push() { val v=views[0] ?: return; calls.forEach { js -> if (js!=null) v.evaluateJavascript(js,null) } }
-    val tap by rememberUpdatedState(onTap); val openDetail by rememberUpdatedState(onOpen)
+    val tap by rememberUpdatedState(onTap); val openDetail by rememberUpdatedState(onOpen); val refresh by rememberUpdatedState(onRefresh)
     DisposableEffect(Unit) {
         onDispose {
             views[0]?.let { v -> v.removeJavascriptInterface("PerunEvents"); v.stopLoading(); (v.parent as? ViewGroup)?.removeView(v); v.destroy() }
@@ -142,19 +178,23 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
                 }
                 override fun onRenderProcessGone(view: WebView,detail: RenderProcessGoneDetail): Boolean=true
             }
-            addJavascriptInterface(EventsBridge({ views[0] },{ ready=true },{ tap(it) },{ openDetail(it) }),"PerunEvents")
+            addJavascriptInterface(EventsBridge({ views[0] },{ ready=true },{ tap(it) },{ openDetail(it) },{ refresh() }),"PerunEvents")
             loadUrl(EventsPage)
         }
     })
     val labels=JSONObject().put("home",uiText(R.string.events_map_home)).put("world",uiText(R.string.events_map_world))
         .put("failed",uiText(R.string.ui_kniznicu_mapy_leaflet_sa_nepodarilo_nacitat_skontroluj_pri_a323dd2e)).put("map",description)
+        .put("refresh",uiText(R.string.events_map_refresh)).put("legend",uiText(R.string.events_map_legend))
     LaunchedEffect(ready,location,model) {
         val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",model.fitKm).put("circles",JSONArray(model.circles))
             .put("name",location.name).put("labels",labels).put("height",heightDp)
+            .put("attribution",JSONArray(model.attribution)).put("legend",JSONObject(model.legend))
         calls[0]=mapCall("init",cfg.toString())
         calls[1]=mapCall("setData",model.data)
         if (ready) push()
     }
+    // The spinning refresh button while earthquakes or lightning load; kept for a reloaded page.
+    LaunchedEffect(ready,loading) { calls[3]=mapCall("setLoading",if (loading) "true" else "false"); if (ready) views[0]?.evaluateJavascript(calls[3]!!,null) }
     // The popup of a tapped dot: sent again with the same tick when its place name arrives (the page then only updates it).
     LaunchedEffect(ready,popup) { if (ready && popup!=null) views[0]?.evaluateJavascript(mapCall("popup",popup),null) }
     LaunchedEffect(ready,focus.tick) {

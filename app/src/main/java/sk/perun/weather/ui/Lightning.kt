@@ -208,18 +208,20 @@ internal fun stormPill(s: Storm): String = uiQuantityText(R.plurals.events_strik
 /** "Búrka s bleskami – posledný blesk pred 2 min". */
 internal fun stormClass(s: Storm,now: Instant): String = uiText(R.string.events_storm_class,eventAgo(s.last,now))
 
-/** Cells of the storm detail: position, region, last strike / distance (and the nearest strike), strikes, first strike. */
+/**
+ * Cells of the storm detail: position, region, strikes / distance, first and last strike. The distance is the one of
+ * the card (the nearest strike, no extra note); the centroid is the position.
+ */
 internal fun stormCells(s: Storm,place: QuakePlace?,time: (Instant)->String,minutes: Int,direction: (Double)->String=::cardinal): Pair<List<EventCell>,List<EventCell>> {
-    val km={ d: Double -> uiText(R.string.ui_value_km_d66a9de4,d.roundToInt()) }
     val left=listOf(
         EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(s.latitude,s.longitude,direction)),
         EventCell(EventIcon.Region,uiText(R.string.events_detail_region),placeArea(place) ?: "–"),
-        EventCell(EventIcon.Time,uiText(R.string.events_detail_last),time(s.last)),
+        EventCell(EventIcon.Strikes,uiText(R.string.events_detail_strikes),uiText(R.string.events_strikes_in,s.count,minutes)),
     )
     val right=listOf(
-        EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),km(s.distanceKm)+" "+direction(s.bearing),uiText(R.string.events_detail_nearest,km(s.nearestKm))),
-        EventCell(EventIcon.Strikes,uiText(R.string.events_detail_strikes),uiText(R.string.events_strikes_in,s.count,minutes)),
+        EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,s.nearestKm.roundToInt())+" "+direction(s.nearestBearing)),
         EventCell(EventIcon.Time,uiText(R.string.events_detail_first),time(s.first)),
+        EventCell(EventIcon.Time,uiText(R.string.events_detail_last),time(s.last)),
     )
     return left to right
 }

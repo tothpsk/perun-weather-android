@@ -206,14 +206,17 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             }
         }
     }
+    // Pull-to-refresh and the refresh button of the map: earthquakes and lightning again, past the cache.
+    fun reloadEvents() { if (!eventsLoading && !lightLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; eventsReload++ } }
     PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading || lightLoading else loading,onRefresh={
-        if (tab==1) { if (!eventsLoading && !lightLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; eventsReload++ } }
+        if (tab==1) reloadEvents()
         else if (!loading) { NetCache.invalidate(); loading=true; reload++ }
     },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             val count=nearbyItems(events?.events,light?.storms,types).size
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
-            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed))
+            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed),
+                loading=eventsLoading || lightLoading,onRefresh={ reloadEvents() })
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }

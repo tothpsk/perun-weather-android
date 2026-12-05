@@ -110,16 +110,16 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals("321 km W · "+e.title+" · pred 11 h",quakeSubtitle(e,QuakePlace("Tábor","Jihočeský kraj",""),now,west))
         // Map popup: the same place, country and magnitude as the card, the time as the app formats it.
         val pop=org.json.JSONObject(quakePopupJson(e,place,"4. 12. 23:34",3))
-        // Place and country on one line of the bubble.
-        assertEquals("Tábor · Česko",pop.getString("title")); assertEquals("",pop.getString("country")); assertEquals("4. 12. 23:34",pop.getString("time"))
+        // Place and the muted country on one line of the bubble, then "M 2,9 · time".
+        assertEquals("Tábor",pop.getString("title")); assertEquals("Česko",pop.getString("country")); assertEquals(" · ",pop.getString("sep")); assertEquals("4. 12. 23:34",pop.getString("time"))
         assertEquals(magnitudePill(e),pop.getString("mag")); assertEquals(3,pop.getInt("tick")); assertEquals(e.id,pop.getString("id"))
         assertEquals(cssColor(magnitudeArgb(e.magnitude)),pop.getString("c"))
         val bare=org.json.JSONObject(quakePopupJson(e,null,"",0))
         assertEquals(e.title,bare.getString("title")); assertEquals("",bare.getString("country"))
         // Open sea or no locality: the source region stays the title, Nominatim adds region and country.
         assertEquals(e.title,quakeTitle(e,QuakePlace("","Jihočeský kraj","Česko")))
-        assertTrue(magnitudePill(e),magnitudePill(e).endsWith(" ML"))
-        assertTrue(magnitudePill(e.copy(magType=null)),magnitudePill(e.copy(magType=null)).startsWith("M "))
+        // Bubble and detail pill: "M 2,9", never the type (the methods are not convertible); the card shows the bare number.
+        assertEquals("M "+magnitudeText(e.magnitude),magnitudePill(e)); assertEquals(magnitudePill(e),magnitudePill(e.copy(magType=null)))
         // Detail grid: position, region, time on the left; distance, depth, magnitude on the right; felt and tsunami only when given.
         val (left,right)=quakeCells(e,place,"4. 12. 23:34",west)
         assertEquals(listOf(EventIcon.Position,EventIcon.Region,EventIcon.Time),left.map { it.icon })
@@ -153,11 +153,11 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         assertEquals("Bagadó",quakeTitle(bagado,null)); assertEquals("Colombia",quakeCountry(bagado,null))
         val west={ _: Double -> "W" }
         assertEquals("500 km W · Colombia · pred 2 min",quakeSubtitle(bagado,null,now,west))
-        assertEquals("Bagadó · Colombia",org.json.JSONObject(quakePopupJson(bagado,null,"t",1)).getString("title"))
+        org.json.JSONObject(quakePopupJson(bagado,null,"t",1)).let { assertEquals("Bagadó",it.getString("title")); assertEquals("Colombia",it.getString("country")) }
         assertEquals("Tonosí",quakeTitle(usgs("Tonosí, Panama"),null)); assertEquals("Panama",quakeCountry(usgs("Tonosí, Panama"),null))
         assertEquals("Palora",quakeTitle(usgs("Palora"),null)); assertNull(quakeCountry(usgs("Palora"),null))
         assertEquals("Northern Italy",quakeTitle(usgs("Northern Italy"),null)); assertNull(quakeCountry(usgs("Northern Italy"),null))
-        assertEquals("Northern Italy",org.json.JSONObject(quakePopupJson(usgs("Northern Italy"),null,"t",1)).getString("title"))
+        org.json.JSONObject(quakePopupJson(usgs("Northern Italy"),null,"t",1)).let { assertEquals("Northern Italy",it.getString("title")); assertEquals("",it.getString("country")) }
         // Nominatim wins; a locality never carries its country, the source country fills a missing one.
         assertEquals("Bagadó",quakeTitle(bagado,QuakePlace("Bagadó, Colombia","Chocó","Colombia")))
         assertEquals("Bagadó",quakeTitle(bagado,QuakePlace("Bagadó","Chocó","Colombia")))
@@ -165,6 +165,7 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         // Open sea: the source locality without the country.
         assertEquals("Tonosí",quakeTitle(usgs("Tonosí, Panama"),QuakePlace("","","Panamá")))
         assertEquals("Bagadó · Colombia",popupPlace("Bagadó","Colombia"))
+        assertEquals("Colombia",popupCountry("Bagadó","Colombia")); assertEquals("",popupCountry("Colombia","Colombia")); assertEquals("",popupCountry("Palora",null))
         assertEquals("Colombia",popupPlace("Colombia","Colombia")); assertEquals("Palora",popupPlace("Palora",null)); assertEquals("Palora",popupPlace("Palora",""))
         assertEquals("Bagadó",withoutCountry("Bagadó, Colombia","Colombia")); assertEquals("Bagadó",withoutCountry("Bagadó",null))
     }

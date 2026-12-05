@@ -57,7 +57,6 @@
     <string name="events_detail_last">Last</string>
     <string name="events_detail_first">First</string>
     <string name="events_detail_strikes">Strikes</string>
-    <string name="events_detail_nearest">nearest %1$s</string>
     <string name="events_strikes_in">%1$s in %2$s min</string>
     <string name="events_popup_lightning">⚡ lightning</string>
     <string name="events_empty_lightning">No lightning recorded within %1$s km in the last %2$s min.</string>
@@ -66,6 +65,17 @@
     <string name="events_age_fresh">under 15 min</string>
     <string name="events_age_recent">15–30 min</string>
     <string name="events_age_old">over 30 min</string>
-    <string name="events_age_legend">Colour by the age of the strike</string>
     <string name="events_minutes">%1$d min</string>
+    <string name="events_magtype_local">local (Richter)</string>
+    <string name="events_magtype_body">body-wave</string>
+    <string name="events_magtype_surface">surface-wave</string>
+    <string name="events_magtype_moment">moment magnitude</string>
+    <string name="events_magtype_duration">duration</string>
+    <string name="events_map_refresh">Refresh earthquakes and lightning</string>
+    <string name="events_map_legend">Map legend</string>
+    <string name="events_legend_quake">Earthquake, colour by magnitude, bigger when stronger</string>
+    <string name="events_legend_lightning">Lightning, colour by age</string>
+    <string name="events_legend_area">Dashed circle: the chosen area, %1$d km</string>
+    <string name="events_legend_location">Selected location</string>
+    <string name="events_legend_outside">Grey and faded: outside the chosen area</string>
 </resources>

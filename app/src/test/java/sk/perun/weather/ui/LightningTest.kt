@@ -179,14 +179,15 @@ class LightningTest : ResourceStringsTestBase() {
         assertEquals("42 km SV · pred 2 min",stormSubtitle(s,null,now,letters))
         assertEquals("Búrka s bleskami – posledný blesk pred 2 min",stormClass(s,now))
         val (left,right)=stormCells(s,place,{ "t"+it.epochSecond },30,letters)
-        assertEquals(listOf(EventIcon.Position,EventIcon.Region,EventIcon.Time),left.map { it.icon })
-        assertEquals(listOf(EventIcon.Distance,EventIcon.Strikes,EventIcon.Time),right.map { it.icon })
-        assertEquals(listOf("Poloha","Región","Posledný"),left.map { it.label })
-        assertEquals(listOf("Vzdialenosť","Blesky","Prvý"),right.map { it.label })
+        assertEquals(listOf(EventIcon.Position,EventIcon.Region,EventIcon.Strikes),left.map { it.icon })
+        assertEquals(listOf(EventIcon.Distance,EventIcon.Time,EventIcon.Time),right.map { it.icon })
+        assertEquals(listOf("Poloha","Región","Blesky"),left.map { it.label })
+        assertEquals(listOf("Vzdialenosť","Prvý","Posledný"),right.map { it.label })
         assertEquals("Trnavský kraj, Slovensko",left[1].value)
-        assertEquals("t"+s.last.epochSecond,left[2].value); assertEquals("t"+s.first.epochSecond,right[2].value)
-        assertEquals("44 km SV",right[0].value); assertEquals("najbližší 42 km",right[0].note)
-        assertEquals("3 za 30 min",right[1].value)
+        assertEquals("t"+s.first.epochSecond,right[1].value); assertEquals("t"+s.last.epochSecond,right[2].value)
+        // The distance of the nearest strike, as on the card, without an extra note.
+        assertEquals("42 km SV",right[0].value); assertNull(right[0].note)
+        assertEquals("3 za 30 min",left[2].value)
         assertEquals("–",stormCells(s,null,{ "" },30,letters).first[1].value)
         assertEquals(placeKey(48.4,17.6),stormPlacePoint(s.copy(latitude=48.4321,longitude=17.5876)).let { placeKey(it.first,it.second) })
     }
@@ -215,10 +216,11 @@ class LightningTest : ResourceStringsTestBase() {
         val capped=strikeMapItems(many+inside,setOf(inside.id),now)
         assertEquals(MaxBolts,capped.size); assertEquals(inside.id,capped.last().getString("id"))
         val pop=JSONObject(strikePopupJson(inside,QuakePlace("Trnava","Trnavský kraj","Slovensko"),"⚡ blesk","5. 12. 16:02",now,4))
-        assertEquals("Trnava · Slovensko",pop.getString("title")); assertEquals("",pop.getString("country"))
+        // Place in bold, the country muted on the same line (the page adds " · ").
+        assertEquals("Trnava",pop.getString("title")); assertEquals("Slovensko",pop.getString("country"))
         assertEquals(BoltPx,pop.getDouble("r"),0.0)
         // Without a locality the region, then the country once.
-        assertEquals("Slovensko",JSONObject(strikePopupJson(inside,QuakePlace("","","Slovensko"),"x","t",now,1)).getString("title"))
+        JSONObject(strikePopupJson(inside,QuakePlace("","","Slovensko"),"x","t",now,1)).let { assertEquals("Slovensko",it.getString("title")); assertEquals("",it.getString("country")) }
         assertEquals("⚡ blesk",pop.getString("mag")); assertEquals(" · ",pop.getString("sep")); assertEquals("5. 12. 16:02",pop.getString("time"))
         assertEquals("#FF5252",pop.getString("c")); assertEquals(4,pop.getInt("tick")); assertEquals(inside.id,pop.getString("id"))
     }

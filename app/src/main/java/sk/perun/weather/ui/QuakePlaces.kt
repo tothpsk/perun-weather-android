@@ -95,6 +95,9 @@ internal fun quakeCountry(e: NearbyEvent,place: QuakePlace?): String? = place?.c
 /** First line of a map bubble: "Bagado · Colombia", the country left out when it is missing or the title already. */
 internal fun popupPlace(title: String,country: String?): String =
     if (country.isNullOrBlank() || country==title || title.endsWith(country)) title else "$title · $country"
+/** The muted country after the place in a map bubble: empty when it is missing or the title already. */
+internal fun popupCountry(title: String,country: String?): String =
+    if (country.isNullOrBlank() || country==title || title.endsWith(country)) "" else country
 /** "214 km SZ · Česko · pred 15 h": the second line of a card; the region stays in the detail. Without a country the source region, unless it is the title already. */
 internal fun quakeSubtitle(e: NearbyEvent,place: QuakePlace?,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
     uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),

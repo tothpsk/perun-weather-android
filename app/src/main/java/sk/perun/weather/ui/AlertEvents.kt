@@ -142,7 +142,8 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
  * a point outside the radius at the top of the list).
  */
 @OptIn(ExperimentalFoundationApi::class)
-@Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,light: LightningData?,types: Set<NearbyType>,onTypes: (Set<NearbyType>)->Unit,failed: Boolean) {
+@Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,light: LightningData?,types: Set<NearbyType>,onTypes: (Set<NearbyType>)->Unit,failed: Boolean,
+    loading: Boolean=false,onRefresh: ()->Unit={}) {
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
@@ -184,7 +185,9 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
             // Built once per load: a few thousand strikes are not turned into JSON again on every tap.
             val model=remember(quakes,storms) {
                 MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
-                    storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty()),uiText(R.string.events_map_description,fit))
+                    storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty()),uiText(R.string.events_map_description,fit),
+                    mapAttribution(quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null })).toString(),
+                    mapLegend(quakes!=null,storms!=null,fit).toString())
             }
             val popup=tapped?.let { id ->
                 if (id.startsWith("L:")) storms?.let { l -> l.strike(id)?.let { s ->
@@ -197,7 +200,7 @@ private fun NearbyItem.detailZoom()=if (this is NearbyItem.Lightning) 9 else 8
                 onOpen={ id -> itemFor(id)?.let { item ->
                     open(item,null)
                     if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
-                } },heightDp=MapHeightDp,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
+                } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
         TypePills(types,quakes?.events?.size,storms?.storms?.size,onTypes)
         ListTitle(uiText(R.string.events_list_title))
@@ -339,7 +342,11 @@ private val DetailTime get()=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm
 }
 
 /** "M 2,8" or "2,8 ML": the magnitude pill of the detail header. */
-internal fun magnitudePill(e: NearbyEvent): String = e.magType?.takeIf { it.isNotBlank() }?.let { magnitudeText(e.magnitude)+" "+it.uppercase(appLocale()) } ?: "M "+magnitudeText(e.magnitude)
+/**
+ * "M 4,6" in the bubble, the detail pill and notifications. ML, mb, Ms, Mw and Md are different methods and cannot be
+ * converted, so the type appears only in the Magnitude cell of the detail (magnitudeDetail).
+ */
+internal fun magnitudePill(e: NearbyEvent): String = "M "+magnitudeText(e.magnitude)
 
 /** One cell of the detail grid: a small glyph with the label in one row, the value under the label as in the alert detail. */
 @Composable private fun DetailCell(glyph: Glyph,label: String,value: String,note: String?=null,modifier: Modifier=Modifier) {
@@ -371,7 +378,7 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     val right=listOf(
         EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
         EventCell(EventIcon.Depth,uiText(R.string.events_detail_depth),e.depthKm?.let { uiText(R.string.ui_value_km_d66a9de4,it.roundToInt()) } ?: "–"),
-        EventCell(EventIcon.Magnitude,uiText(R.string.events_detail_magnitude),listOfNotNull(magnitudeText(e.magnitude),e.magType?.takeIf { it.isNotBlank() }?.uppercase(appLocale())).joinToString(" ")),
+        EventCell(EventIcon.Magnitude,uiText(R.string.events_detail_magnitude),magnitudeDetail(e.magnitude,e.magType)),
     )
     val felt=e.felt?.let { EventCell(EventIcon.Felt,uiText(R.string.events_detail_felt),uiQuantityText(R.plurals.events_felt_reports,it,it)) }
     val tsunami=if (e.tsunami) EventCell(EventIcon.Tsunami,uiText(R.string.events_detail_tsunami),uiText(R.string.events_detail_tsunami_value)) else null
@@ -393,22 +400,7 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     EventDetail(s.id,c,{ GlyphIcon(Glyph.Bolt,c,22.dp) },stormTitle(place),stormPill(s),stormClass(s,l.fetched),
         stormCells(s,place,{ DetailTime.format(it.atZone(l.zone)) },l.settings.minutes),null,
         LibreWxrSource,LibreWxrSite,s.satellites+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(l.fetched.atZone(l.zone)),onClose,onZoom,
-        eumetsatCredit(s.strikes,l.fetched,l.zone)) { AgeLegend() }
-}
-
-/** The colours of the strikes under the muted line of a storm: (red bolt) under 15 min, (yellow) 15-30 min, (grey) over 30 min. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable private fun AgeLegend() {
-    val legend=uiText(R.string.events_age_legend)
-    FlowRow(Modifier.semantics(mergeDescendants=true) { contentDescription=legend+": "+ageLegend().joinToString(", ") { uiText(it.second) } },
-        horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-        ageLegend().forEach { (age,label) ->
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                GlyphIcon(Glyph.Bolt,Color(age.argb),12.dp)
-                Text(uiText(label),Modifier.clearAndSetSemantics {},fontSize=11.sp,color=ForecastMuted)
-            }
-        }
-    }
+        eumetsatCredit(s.strikes,l.fetched,l.zone))
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.
@@ -420,7 +412,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
-    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null,legend: (@Composable ()->Unit)?=null) {
+    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null) {
     val view=remember { BringIntoViewRequester() }
     LaunchedEffect(id) { delay(80); view.bringIntoView() }
     val uri=LocalUriHandler.current
@@ -436,7 +428,6 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
                 Text(pill,Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
             }
             line?.let { Text(it,fontSize=13.sp,color=ForecastMuted) }
-            legend?.invoke()
         }
         val (left,right)=cells
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {

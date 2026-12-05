@@ -61,7 +61,6 @@
     <string name="events_detail_last">Posledný</string>
     <string name="events_detail_first">Prvý</string>
     <string name="events_detail_strikes">Blesky</string>
-    <string name="events_detail_nearest">najbližší %1$s</string>
     <string name="events_strikes_in">%1$s za %2$s min</string>
     <string name="events_popup_lightning">⚡ blesk</string>
     <string name="events_empty_lightning">V okruhu %1$s km nebol za posledných %2$s min zaznamenaný žiadny blesk.</string>
@@ -70,6 +69,17 @@
     <string name="events_age_fresh">do 15 min</string>
     <string name="events_age_recent">15–30 min</string>
     <string name="events_age_old">nad 30 min</string>
-    <string name="events_age_legend">Farba podľa veku blesku</string>
     <string name="events_minutes">%1$d min</string>
+    <string name="events_magtype_local">lokálna (Richter)</string>
+    <string name="events_magtype_body">objemové vlny</string>
+    <string name="events_magtype_surface">povrchové vlny</string>
+    <string name="events_magtype_moment">momentová magnitúda</string>
+    <string name="events_magtype_duration">z trvania</string>
+    <string name="events_map_refresh">Obnoviť zemetrasenia a blesky</string>
+    <string name="events_map_legend">Legenda mapy</string>
+    <string name="events_legend_quake">Zemetrasenie, farba podľa magnitúdy, väčšie pri silnejšom</string>
+    <string name="events_legend_lightning">Blesk, farba podľa veku</string>
+    <string name="events_legend_area">Prerušovaný kruh: zvolená oblasť, %1$d km</string>
+    <string name="events_legend_location">Zvolená lokalita</string>
+    <string name="events_legend_outside">Sivé a tlmené: mimo zvolenej oblasti</string>
 </resources>

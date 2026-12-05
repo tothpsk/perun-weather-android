@@ -194,6 +194,18 @@ internal fun eventAgo(time: Instant,now: Instant): String {
         else ->uiText(R.string.events_ago_days,m/(24*60))
     }
 }
+/** The magnitude type as seismologists write it: ML, mb, Ms, Mw, Mww, Md; others with a capital M. */
+internal fun magnitudeTypeLabel(t: String): String { val l=t.trim().lowercase(Locale.ROOT); return when {
+    l.startsWith("ml") ->"ML"+l.removePrefix("ml"); l.startsWith("mb") ->l; else ->l.replaceFirstChar { it.titlecase(Locale.ROOT) } } }
+/** Short name of the method: local (Richter), body-wave, surface-wave, moment magnitude, duration; null for others. */
+internal fun magnitudeTypeName(t: String): Int? { val l=t.trim().lowercase(Locale.ROOT); return when {
+    l.startsWith("ml") ->R.string.events_magtype_local; l.startsWith("mb") ->R.string.events_magtype_body; l.startsWith("ms") ->R.string.events_magtype_surface
+    l.startsWith("mw") ->R.string.events_magtype_moment; l.startsWith("md") ->R.string.events_magtype_duration; else ->null } }
+/** The Magnitude cell of the detail: "4,6 (mb, objemove vlny)", "4,6 (Mh)" for an unknown type, "4,6" without one. */
+internal fun magnitudeDetail(m: Double?,type: String?): String {
+    val t=type?.trim()?.takeIf { it.isNotEmpty() } ?: return magnitudeText(m)
+    return magnitudeText(m)+" ("+listOfNotNull(magnitudeTypeLabel(t),magnitudeTypeName(t)?.let { uiText(it) }).joinToString(", ")+")"
+}
 internal fun magnitudeText(m: Double?): String = if (m==null) "?" else String.format(appLocale(),"%.1f",m)
 /** "49,309° S, 14,835° V" with the compass letters of the app. */
 internal fun positionText(lat: Double,lon: Double,letter: (Double)->String=::cardinal): String =
