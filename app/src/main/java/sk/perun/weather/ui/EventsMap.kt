@@ -64,7 +64,6 @@ internal fun strikeMapItems(strikes: List<Strike>,inside: Set<String>,now: Insta
 internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>): String = JSONArray(quakes+strikes).toString()
 
 /** Sources in the map attribution, after OpenStreetMap, each with its site. */
-internal const val LibreWxrSource="LibreWXR"
 private val AttributionSites=linkedMapOf(EmscSource to ("EMSC" to "https://www.emsc-csem.org/"),UsgsSource to ("USGS" to "https://earthquake.usgs.gov/"),
     LibreWxrSource to ("LibreWXR (EUMETSAT, NOAA)" to "https://librewxr.net/"))
 /** The attribution entries of the sources now on the map (selected types only), in a fixed order. */
