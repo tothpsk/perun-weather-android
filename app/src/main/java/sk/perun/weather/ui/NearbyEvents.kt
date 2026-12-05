@@ -28,9 +28,13 @@ internal data class NearbyEvent(
     // Detail only, when the source gives them: magnitude type ("ml", "mww"), USGS felt reports and tsunami flag, event page.
     val magType: String?=null, val felt: Int?=null, val tsunami: Boolean=false, val url: String?=null,
 )
+/**
+ * Settings > Nearby events. The radius (key "radius_km", the earthquake radius of 1.6.0 builds, so an earlier choice
+ * carries over) is the one area of all event types: earthquakes, lightning and later fires. 2000 km is the LibreWXR limit.
+ */
 internal data class NearbySettings(val radiusKm: Int=1000, val minMagnitude: Double=2.5, val days: Int=7) {
     companion object {
-        val Radii=listOf(100,300,500,1000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
+        val Radii=listOf(100,300,500,1000,2000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
         private const val Store="perun_events"
         fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(Store,Context.MODE_PRIVATE)
         fun read(p: SharedPreferences)=NearbySettings(
@@ -189,6 +193,18 @@ internal fun eventAgo(time: Instant,now: Instant): String {
         m<48*60 ->uiText(R.string.events_ago_hours,m/60)
         else ->uiText(R.string.events_ago_days,m/(24*60))
     }
+}
+/** The magnitude type as seismologists write it: ML, mb, Ms, Mw, Mww, Md; others with a capital M. */
+internal fun magnitudeTypeLabel(t: String): String { val l=t.trim().lowercase(Locale.ROOT); return when {
+    l.startsWith("ml") ->"ML"+l.removePrefix("ml"); l.startsWith("mb") ->l; else ->l.replaceFirstChar { it.titlecase(Locale.ROOT) } } }
+/** Short name of the method: local (Richter), body-wave, surface-wave, moment magnitude, duration; null for others. */
+internal fun magnitudeTypeName(t: String): Int? { val l=t.trim().lowercase(Locale.ROOT); return when {
+    l.startsWith("ml") ->R.string.events_magtype_local; l.startsWith("mb") ->R.string.events_magtype_body; l.startsWith("ms") ->R.string.events_magtype_surface
+    l.startsWith("mw") ->R.string.events_magtype_moment; l.startsWith("md") ->R.string.events_magtype_duration; else ->null } }
+/** The Magnitude cell of the detail: "4,6 (mb, objemove vlny)", "4,6 (Mh)" for an unknown type, "4,6" without one. */
+internal fun magnitudeDetail(m: Double?,type: String?): String {
+    val t=type?.trim()?.takeIf { it.isNotEmpty() } ?: return magnitudeText(m)
+    return magnitudeText(m)+" ("+listOfNotNull(magnitudeTypeLabel(t),magnitudeTypeName(t)?.let { uiText(it) }).joinToString(", ")+")"
 }
 internal fun magnitudeText(m: Double?): String = if (m==null) "?" else String.format(appLocale(),"%.1f",m)
 /** "49,309° S, 14,835° V" with the compass letters of the app. */

@@ -70,6 +70,7 @@
     <string name="nt_channel_alerts">"Alerts"</string>
     <string name="nt_channel_rules">"Custom rules"</string>
     <string name="nt_channel_summary">"Daily summaries"</string>
+    <string name="nt_channel_nearby">"Nearby events"</string>
     <string name="nt_enable">"Notifications"</string>
     <string name="nt_permission_granted">"Notification permission is granted"</string>
     <string name="nt_permission_missing">"Notification permission is not granted – turn on the switch above"</string>
@@ -159,7 +160,7 @@
     <string name="nt_ev_freezing">"Freezing rain or drizzle"</string>
     <string name="nt_ev_heavy">"Heavy rain"</string>
     <string name="nt_event_detail">"According to the model forecast, not an observation"</string>
-    <string name="nt_events_note">"Phenomena are evaluated from the weather code in the model forecast for the chosen next hours. This is neither an observation nor an official alert – those have their own Alerts section. Lightning notification is not available yet, because the app has no open source of lightning detection."</string>
+    <string name="nt_events_note">"Phenomena are evaluated from the weather code in the model forecast for the chosen next hours. This is neither an observation nor an official alert – those have their own Alerts section. Lightning and earthquake notifications are in the group Nearby events."</string>
     <string name="wg_name_compact">"Perun – compact"</string>
     <string name="wg_name_now">"Perun – current conditions"</string>
     <string name="wg_name_meteo">"Perun – meteogram"</string>
@@ -214,5 +215,19 @@
     <string name="lang_en">"English"</string>
     <string name="lang_choose">"App language"</string>
     <string name="lang_note">"After changing the language, the app restarts by itself. You can also change the language in the app's system settings."</string>
-    <string name="settings_earthquakes">"Earthquakes"</string>
+    <string name="settings_nearby_events">"Nearby events"</string>
+    <string name="nt_group_nearby">"Nearby events"</string>
+    <string name="nt_nb_quake_title">"Earthquake"</string>
+    <string name="nt_nb_lightning_title">"Lightning"</string>
+    <string name="nt_nb_within_km">"within %1$d km"</string>
+    <string name="nt_nb_renotify_short">"again after %1$d min at the earliest"</string>
+    <string name="nt_nb_magnitude">"Magnitude at least"</string>
+    <string name="nt_nb_distance">"Within"</string>
+    <string name="nt_nb_renotify">"Notify again at the earliest after"</string>
+    <string name="nt_nb_minutes">"%1$d min"</string>
+    <string name="nt_nb_note">"Checked in the background refresh, at most every 15 minutes, and lightning data can be up to about 30 minutes behind. This is not an early warning. Each earthquake notifies once; a storm sounds once as a new event and further strikes silently update the same notification. In the system settings you can let the Nearby events channel override Do Not Disturb."</string>
+    <string name="nt_nb_lightning_notify">"Lightning"</string>
+    <string name="nt_nb_depth">"depth %1$s"</string>
+    <string name="nt_nb_last_strike">"Last strike %1$s"</string>
+    <string name="nt_nb_delay">"Data may be up to %1$d min behind"</string>
 </resources>
