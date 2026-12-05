@@ -14,14 +14,17 @@ import kotlin.math.roundToInt
  * minutes, no worker of their own). Earthquake: magnitude at least threshold within extra km, each earthquake once.
  * Lightning: a strike within threshold km, again with a sound at the earliest after extra minutes and only for a newer
  * strike; in between, newer strikes update the same notification silently. Fire: a detection within threshold km, one
- * notification per fire (see firesToNotify). Fire danger: class at least threshold (FireDangerClass ordinal) for today
- * (extra 0) or tomorrow (extra 1), once a day per place and rule.
+ * notification per fire (see firesToNotify). Fire danger (kept here with its helpers, but a rule of the forecast
+ * phenomena group since 1.6.0): class at least threshold (FireDangerClass ordinal) for today (extra 0) or tomorrow
+ * (extra 1), once a day per place and rule.
  */
 internal object NearbyRules {
     const val Quake="nb_quake"
     const val Lightning="nb_lightning"
     const val Fire="nb_fire"
-    const val Danger="nb_fire_danger"
+    const val Danger="ev_fire_danger"
+    /** The key of the fire danger rule while it was in the Nearby events group; read() maps it to [Danger]. */
+    const val LegacyDanger="nb_fire_danger"
     val FireKm=listOf(10,25,50,100)
     const val DefaultFireKm=25
     /** Classes a fire danger rule can start from: high, very high, extreme (extreme includes very extreme). */
@@ -59,7 +62,7 @@ internal object NearbyRules {
     /** Remembered announced earthquakes: a week, at most this many. */
     const val KeepNotifiedDays=7L
     const val KeepNotified=300
-    fun isNearby(metric: String)=metric==Quake || metric==Lightning || metric==Fire || metric==Danger
+    fun isNearby(metric: String)=metric==Quake || metric==Lightning || metric==Fire
 }
 
 /** Magnitude as shown (one decimal), so that "M 3,0" on the screen also fulfils "M at least 3,0". */
@@ -273,13 +276,15 @@ internal fun nearbyRuleLabel(r: NotifyRule): String = when (r.metric) {
 
 /** The tap of a nearby notification: the Alerts screen on Nearby events with this event open (the alert extra of the intent). */
 internal const val NearbyFocusPrefix="nearby:"
+/** Rule keys of earlier versions: the fire danger rule moved from the Nearby events group to the forecast phenomena. */
+internal fun migratedRuleMetric(metric: String): String = if (metric==NearbyRules.LegacyDanger) NearbyRules.Danger else metric
 internal fun nearbyFocus(alert: String?): String? = alert?.takeIf { it.startsWith(NearbyFocusPrefix) }?.removePrefix(NearbyFocusPrefix)?.ifBlank { null }
 
 /** One check of the nearby rules of a place; network errors leave everything for the next run. */
 internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,LightningFinding>>,
-    val fires: List<FireFinding> = emptyList(),val danger: List<DangerFinding> = emptyList())
+    val fires: List<FireFinding> = emptyList())
 internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant,
-    fireAnnounced: Map<String,Instant> = emptyMap(),dangerStates: Map<String,String?> = emptyMap(),hideLow: Boolean=true): NearbyFindings {
+    fireAnnounced: Map<String,Instant> = emptyMap(),hideLow: Boolean=true): NearbyFindings {
     val quakeRules=rules.filter { it.metric==NearbyRules.Quake }
     val lightRules=rules.filter { it.metric==NearbyRules.Lightning }
     val quakes=if (quakeRules.isEmpty()) emptyList() else runCatching {
@@ -299,13 +304,5 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
         parseFires(String(fetchBytes(fireUrl(l.latitude,l.longitude,km,fireQueryStartHours(now,NearbyRules.FireWindowHours),hideLow)),Charsets.UTF_8)).detections
             .filter { !(hideLow && isLowConfidence(it)) }
     }.getOrNull()?.let { firesToNotify(it,fireRules,l.latitude,l.longitude,fireAnnounced,now) }.orEmpty()
-    val dangerRules=rules.filter { it.metric==NearbyRules.Danger }
-    val danger=if (dangerRules.isEmpty()) emptyList() else {
-        val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
-        val local=now.atZone(zone); val today=local.toLocalDate()
-        val due=dangerRules.filter { local.hour>=NearbyRules.DangerFromHour && dangerStates[it.id]!=dangerDate(it,today).toString() }
-        val days=due.map { dangerDate(it,today) }.distinct().associateWith { loadDangerDay(l.latitude,l.longitude,it) }
-        due.mapNotNull { dangerCheck(it,days,today,local.hour,dangerStates[it.id]) }
-    }
-    return NearbyFindings(quakes,strikes,fires,danger)
+    return NearbyFindings(quakes,strikes,fires)
 }

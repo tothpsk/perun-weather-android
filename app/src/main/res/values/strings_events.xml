@@ -98,7 +98,6 @@
     <string name="events_empty_fires">V okruhu %1$s km nebol za zvolené obdobie (%2$s) zachytený žiadny požiar.</string>
     <string name="events_fire_capped">Detekcií je viac ako %1$d; zobrazené sú najnovšie, staršie chýbajú.</string>
     <string name="events_note_fires">Požiare sú aktívne ohniská zachytené satelitmi (VIIRS a MODIS z NASA FIRMS, Sentinel-3), ktoré zbiera Copernicus EFFIS/GWIS. Detekcie bližšie ako asi 3 km (pri MODIS 5 km) tvoria jeden požiar. Satelit vidí len pri prelete a cez oblačnosť nie, údaje meškajú asi 3 hodiny a detekcia môže byť aj pálenie, priemyselný zdroj tepla alebo omyl. Farby ukazujú vek detekcie: oranžová – posledných 6 h, jantárová – 6 až 24 h, sivá – staršie. Nie je to hlásenie požiaru ani včasné varovanie; pri požiari volaj 150 alebo 112.</string>
-    <string name="events_note_danger">Požiarne nebezpečenstvo je predpoveď indexu FWI (Fire Weather Index) z EFFIS podľa modelu ECMWF pre zvolenú lokalitu, triedy a farby podľa EFFIS. Hovorí, ako ľahko by sa oheň šíril, nie že niekde horí.</string>
     <string name="events_age_fire_fresh">do 6 h</string>
     <string name="events_age_fire_recent">6–24 h</string>
     <string name="events_age_fire_old">nad 24 h</string>
@@ -121,4 +120,19 @@
     <string name="fire_class_very_high_short">veľmi vys.</string>
     <string name="fire_class_extreme_short">extrémne</string>
     <string name="fire_class_very_extreme_short">mim. extr.</string>
+    <string name="fire_danger_section_title">Požiarne nebezpečenstvo (EFFIS) – predpoveď</string>
+    <string name="fire_danger_model_note">Modelová predpoveď, nie oficiálna výstraha.</string>
+    <string name="fire_danger_info_model">Predpoveď modelu ECMWF (rozlíšenie asi 8 km) zo služby EFFIS pre zvolenú lokalitu na dnes a ďalších 5 dní. Nie je to oficiálna výstraha: oficiálne výstrahy sa zobrazujú v zozname výstrah.</string>
+    <string name="fire_danger_info_scale">Vyššia hodnota znamená suchšie palivo a väčšie nebezpečenstvo. Triedy a farby podľa EFFIS, každý index má vlastné hranice tried.</string>
+    <string name="fire_danger_info_source">Zdroj: kanadský systém Fire Weather Index (FWI), ktorý používa EFFIS.</string>
+    <string name="fire_danger_grid_hint">Ťukni na deň pre podrobnosti.</string>
+    <string name="fwi_explain_ffmc">Vlhkosť jemného povrchového paliva (opad, ihličie, tenké halúzky) – ako ľahko oheň vznikne.</string>
+    <string name="fwi_explain_dmc">Vlhkosť stredne hlbokej vrstvy rozkladajúcej sa organickej hmoty.</string>
+    <string name="fwi_explain_dc">Vlhkosť hlbokých zhutnených vrstiev – dlhodobé sucho, tlenie.</string>
+    <string name="fwi_explain_isi">Očakávaná rýchlosť šírenia ohňa (FFMC a vietor).</string>
+    <string name="fwi_explain_bui">Množstvo paliva, ktoré môže horieť (DMC a DC).</string>
+    <string name="fwi_explain_fwi">Celkové požiarne nebezpečenstvo (ISI a BUI).</string>
+    <string name="tile_fire_danger">Požiarne nebezpečenstvo</string>
+    <string name="tile_fire_danger_help">Dnešná trieda požiarneho nebezpečenstva podľa indexu FWI z modelovej predpovede EFFIS (ECMWF) a pásmo na 6 dní. Nie je to oficiálna výstraha. Ťuknutie otvorí podrobnosti vo Výstrahách.</string>
+    <string name="tile_fire_danger_none">Bez údajov</string>
 </resources>

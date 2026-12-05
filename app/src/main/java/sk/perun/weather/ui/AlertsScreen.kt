@@ -164,7 +164,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={},
-    nearbyFocus: String?=null,onNearbyFocusUsed: ()->Unit={}) {
+    nearbyFocus: String?=null,onNearbyFocusUsed: ()->Unit={},dangerFocus: DangerFocus?=null,onDangerFocusUsed: ()->Unit={},targetTick: Long=0L) {
     val preferences=rememberForecastPreferences(); val source=preferences.alertSource; val model=preferences.model
     var data by remember(location) { mutableStateOf<AlertsData?>(null) }
     var loading by remember(location) { mutableStateOf(true) }
@@ -176,7 +176,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     }
     // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
     // The tab is kept by PerunApp (rememberAlertsTab), so a new location or a visit elsewhere does not reset it.
-    LaunchedEffect(focus) { if (focus!=null) onTab(0) }
+    // An entry point picks the tab itself (PerunApp, AlertsNavigation.kt); the screen only opens the item.
     // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
     val eventSettings=rememberNearbySettings()
     val lightSettings=rememberLightningSettings()
@@ -223,13 +223,26 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             }
         }
     }
-    // Fire danger of the place: six days, cached per place and day; again on a manual refresh and on a new day.
+    // Fire danger of the place (Alerts tab, whatever the Nearby types are): six days, cached per place and day; again
+    // on a manual refresh and on a new day.
     var danger by remember(location) { mutableStateOf<FireDangerBand?>(null) }
     var dangerFailed by remember(location) { mutableStateOf(false) }
-    val dangerDay=java.time.LocalDate.now()
-    LaunchedEffect(location,tab==1,firesOn,dangerDay,eventsReload) {
-        if (tab!=1 || !firesOn) return@LaunchedEffect
+    val dangerToday=java.time.LocalDate.now()
+    LaunchedEffect(location,tab==0,dangerToday,reload) {
+        if (tab!=0) return@LaunchedEffect
         try { danger=withContext(Dispatchers.IO) { loadDanger(location) }; dangerFailed=danger?.failed==true } catch (e: CancellationException) { throw e } catch (e: Exception) { dangerFailed=true }
+    }
+    // The opened day of the section, shared by the chips and the grid; a new target closes it or opens its day.
+    var dangerDay by remember(location) { mutableStateOf<java.time.LocalDate?>(null) }
+    val dangerView=remember { BringIntoViewRequester() }
+    LaunchedEffect(targetTick) { dangerDay=null }
+    LaunchedEffect(dangerFocus,danger,dangerFailed) {
+        val f=dangerFocus ?: return@LaunchedEffect
+        val band=danger
+        if (band==null && !dangerFailed) return@LaunchedEffect
+        dangerDay=band?.days?.firstOrNull { it.date==(f.day ?: band.today) && it.values!=null }?.date
+        delay(80); dangerView.bringIntoView()
+        onDangerFocusUsed()
     }
     // Pull-to-refresh and the refresh button of the map: earthquakes, lightning and fires again, past the cache.
     fun reloadEvents() { if (!eventsLoading && !lightLoading && !firesLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; if (firesOn) firesLoading=true; eventsReload++ } }
@@ -242,10 +255,12 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
             if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed) || (firesOn && firesFailed),
                 loading=eventsLoading || lightLoading || firesLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed,
-                fireData=fires,danger=danger,dangerFailed=dangerFailed)
+                fireData=fires,targetTick=targetTick)
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
-            if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }
+            if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed,targetTick) }
+            // The EFFIS model forecast, below the list and also without warnings: not an official warning.
+            FireDangerSection(danger,dangerFailed,dangerDay,{ dangerDay=it },Modifier.bringIntoViewRequester(dangerView))
             AttributionFooter(meteoAlarm="meteo" in alertSourceSet(source) && hasMeteoAlarm(location.countryCode))
             }
         }
@@ -266,7 +281,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun AlertsContent(d: AlertsData,focus: String?,onFocusUsed: ()->Unit) {
+@Composable private fun AlertsContent(d: AlertsData,focus: String?,onFocusUsed: ()->Unit,targetTick: Long=0L) {
     val ok=d.reports.all { it.error==null && !it.incomplete }
     val rows=remember(d) { alertRows(d.alerts,d.now) }
     var selected by remember(d) { mutableStateOf<UnifiedAlert?>(null) }
@@ -274,7 +289,9 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     val views=remember(d) { d.alerts.associateWith { BringIntoViewRequester() } }
     LaunchedEffect(selected) { selected?.let { delay(60); views[it]?.bringIntoView() } }
     // A notification names its warning: open its detail; a warning that is gone leaves the screen as it is.
-    LaunchedEffect(d,focus) { if (focus!=null) { d.alerts.firstOrNull { focus in alertRefs(it) }?.let { selected=it }; onFocusUsed() } }
+    // A new target first closes the opened warning; a warning that is gone then leaves nothing open.
+    LaunchedEffect(targetTick) { selected=null }
+    LaunchedEffect(d,focus,targetTick) { if (focus!=null) { selected=d.alerts.firstOrNull { focus in alertRefs(it) }; onFocusUsed() } }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         d.reports.forEach { r ->
             if (r.error!=null) Text(alertSourceTitle(r.name)+uiText(R.string.ui_nepodarilo_sa_nacitat_7b748049)+r.error+uiText(R.string.ui_to_neznamena_ze_ziadne_vystrahy_nie_su_ac01ebd6),color=WarnText,fontSize=13.sp)

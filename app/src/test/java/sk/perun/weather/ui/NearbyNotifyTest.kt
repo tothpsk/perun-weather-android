@@ -203,6 +203,20 @@ class NearbyNotifyTest : ResourceStringsTestBase() {
         assertEquals("FWI 41,2 · Ne 6. 12.\nPredpoveď EFFIS (Copernicus, ECMWF), nie výstraha",n.detail)
         assertEquals("Požiarne nebezpečenstvo · od triedy veľmi vysoké · zajtra",nearbyRuleLabel(tomorrowRule))
         assertEquals("Požiar · do 25 km",nearbyRuleLabel(fireRule))
-        assertTrue(NearbyRules.isNearby(fireRule.metric)); assertTrue(NearbyRules.isNearby(tomorrowRule.metric))
+        assertTrue(NearbyRules.isNearby(fireRule.metric))
+        // Since 1.6.0 a rule of the forecast phenomena group, not of Nearby events.
+        assertFalse(NearbyRules.isNearby(tomorrowRule.metric)); assertTrue(Notifier.isEvent(tomorrowRule.metric).not())
+        assertEquals(Notifier.spec("ev_storm").group,Notifier.spec(NearbyRules.Danger).group)
+    }
+
+    @Test fun legacyDangerRuleMigrates() {
+        assertEquals(NearbyRules.Danger,migratedRuleMetric("nb_fire_danger"))
+        assertEquals("nb_fire",migratedRuleMetric("nb_fire")); assertEquals("ev_storm",migratedRuleMetric("ev_storm"))
+        val p=FakePrefs()
+        p.map["rules"]="""[{"id":"d","metric":"nb_fire_danger","above":true,"threshold":3.0,"loc":"active","extra":1.0},{"id":"q","metric":"nb_quake","above":true,"threshold":4.0,"loc":"active","extra":100.0}]"""
+        val rules=Notifier.read(p).rules
+        assertEquals(listOf(NearbyRules.Danger,NearbyRules.Quake),rules.map { it.metric })
+        // Class, day and id (and with it the once-a-day state) stay.
+        assertEquals(NotifyRule("d",NearbyRules.Danger,true,3.0,"active",1.0),rules[0])
     }
 }

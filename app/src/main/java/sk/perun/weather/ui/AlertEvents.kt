@@ -148,7 +148,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->9; i
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,light: LightningData?,types: Set<NearbyType>,onTypes: (Set<NearbyType>)->Unit,failed: Boolean,
-    loading: Boolean=false,onRefresh: ()->Unit={},focusId: String?=null,onFocusUsed: ()->Unit={},fireData: FireData?=null,danger: FireDangerBand?=null,dangerFailed: Boolean=false) {
+    loading: Boolean=false,onRefresh: ()->Unit={},focusId: String?=null,onFocusUsed: ()->Unit={},fireData: FireData?=null,targetTick: Long=0L) {
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
@@ -184,7 +184,9 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->9; i
     fun zoomTo(item: NearbyItem) { open(item,item.detailZoom()); coroutines.launch { mapView.bringIntoView() } }
     // From a notification: the earthquake or the storm of the strike opens once the data are there (outside the radius
     // above the list); when it is no longer in the data, nothing opens.
-    LaunchedEffect(focusId,quakes,storms,fires) {
+    // A new target first closes the opened row, so nothing stale stays open while its data load or when it is gone.
+    LaunchedEffect(targetTick) { selected=null; outside=null }
+    LaunchedEffect(focusId,quakes,storms,fires,targetTick) {
         val id=focusId ?: return@LaunchedEffect
         val item=itemFor(id)
         if (item!=null) {
@@ -225,7 +227,6 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->9; i
                 } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
         TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,onTypes)
-        if (firesOn && (danger!=null || dangerFailed)) FireDangerBandView(danger,dangerFailed)
         ListTitle(uiText(R.string.events_list_title))
         // A point outside the radius has no card: its detail stays above the list until it is closed.
         outside?.let { item -> key("outside:"+item.id) {
@@ -251,7 +252,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->9; i
         } }
         // Fewer detections than there are: the server cap (newest first) was reached.
         fires?.takeIf { it.capped }?.let { Text(uiText(R.string.events_fire_capped,FireLimit),color=ForecastMuted,fontSize=12.sp) }
-        val fireSources=firesOn && (fires!=null || danger!=null)
+        val fireSources=firesOn && fires!=null
         val sources=quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null },EffisSource.takeIf { fireSources },FirmsSource.takeIf { fires!=null })
         if (sources.isNotEmpty()) SourceLine(sources) { note=true }
     }
@@ -259,8 +260,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->9; i
         title={ Text(uiText(R.string.events_info)) },
         text={ Text(listOfNotNull(uiText(R.string.events_note).takeIf { quakes!=null },uiText(R.string.events_note_lightning).takeIf { storms!=null },
             storms?.let { eumetsatCredit(it.all,it.fetched,it.zone) },uiText(R.string.events_note_fires).takeIf { fires!=null },
-            uiText(R.string.events_note_danger).takeIf { firesOn && danger!=null },
-            listOfNotNull(EffisCredit+" (CC BY 4.0)",fires?.let { sentinelCredit(it.all,it.fetched,it.zone) }).joinToString("\n").takeIf { firesOn && (fires!=null || danger!=null) },
+            listOfNotNull(EffisCredit+" (CC BY 4.0)",fires?.let { sentinelCredit(it.all,it.fetched,it.zone) }).joinToString("\n").takeIf { fires!=null },
             FirmsAcknowledgement.takeIf { fires!=null }).joinToString("\n\n"),Modifier.verticalScroll(rememberScrollState())) },
         confirmButton={ TextButton(onClick={ note=false }) { Text(uiText(R.string.events_close),color=EvAccent) } })
 }
@@ -450,46 +450,6 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
         fireCells(f,place,{ DetailTime.format(it.atZone(d.zone)) }),null,
         EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom,
         fireCredit(f,d.fetched,d.zone))
-}
-
-/**
- * The fire danger band under the pills: the label and six chips (today and five days) in the official EFFIS class
- * colours with the short class name; a tap opens the day under the band (class with FWI, then its components).
- */
-@Composable private fun FireDangerBandView(band: FireDangerBand?,failed: Boolean) {
-    var open by remember(band) { mutableStateOf<java.time.LocalDate?>(null) }
-    Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Text(uiText(R.string.fire_danger_title),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-        if (band==null || band.failed) { if (failed || band!=null) Text(uiText(R.string.fire_danger_failed),color=ForecastMuted,fontSize=13.sp); return@Column }
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            band.days.forEach { day ->
-                val cls=day.dangerClass
-                val bg=cls?.let { Color(it.argb) } ?: EvPanel
-                val fg=cls?.let { Color(if (glyphOn(it.argb)==GlyphDark) 0xFF10131A else 0xFFFFFFFF) } ?: ForecastMuted
-                val label=dangerDayLabel(day.date,band.today)
-                val value=cls?.let { uiText(it.short) } ?: "–"
-                val spoken=label+": "+(cls?.let { uiText(it.label) } ?: uiText(R.string.fire_danger_none))
-                val shape=RoundedCornerShape(10.dp)
-                val selected=open==day.date
-                Column(Modifier.weight(1f).clip(shape).background(bg).border(if (selected) 2.dp else 1.dp,if (selected) EvText else EvEdge.copy(alpha=if (cls==null) 1f else .4f),shape)
-                    .then(if (day.values!=null) Modifier.toggleable(value=selected,role=Role.Button,onValueChange={ open=if (selected) null else day.date }) else Modifier)
-                    .semantics(mergeDescendants=true) { contentDescription=spoken }.padding(vertical=6.dp,horizontal=2.dp),
-                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(1.dp)) {
-                    Text(label,Modifier.clearAndSetSemantics {},color=fg,fontSize=12.sp,fontWeight=FontWeight.Bold,maxLines=1)
-                    Text(value,Modifier.clearAndSetSemantics {},color=fg,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis,lineHeight=12.sp)
-                }
-            }
-        }
-        band.days.firstOrNull { it.date==open }?.let { day -> day.values?.let { v ->
-            val c=Color(fireDangerClass(v.fwi).argb)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(lerp(EvPanel,c,.10f)).border(1.dp,lerp(EvPanel,c,.5f),RoundedCornerShape(12.dp)).padding(10.dp),
-                verticalArrangement=Arrangement.spacedBy(2.dp)) {
-                Text(dangerDayTitle(day.date,band.today),color=ForecastMuted,fontSize=12.sp)
-                Text(dangerMainLine(v),color=EvText,fontSize=15.sp,fontWeight=FontWeight.Bold)
-                Text(dangerComponents(v),color=ForecastMuted,fontSize=12.sp)
-            }
-        } }
-    }
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.

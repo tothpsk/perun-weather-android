@@ -10,7 +10,7 @@ import java.util.Locale
 import java.util.concurrent.CompletableFuture
 
 /**
- * Fire danger of the Nearby events tab: the EFFIS forecast of the Canadian Fire Weather Index (ECMWF), read for the
+ * Fire danger of the Alerts tab (a model forecast, not a warning): the EFFIS forecast of the Canadian Fire Weather Index (ECMWF), read for the
  * selected place with WMS GetFeatureInfo of the layer ecmwf.query (one request per day, about 0.5 s each).
  */
 internal data class FwiValues(val fwi: Double,val isi: Double?,val bui: Double?,val ffmc: Double?,val dmc: Double?,val dc: Double?)
@@ -28,6 +28,24 @@ internal enum class FireDangerClass(val argb: Long,val from: Double,val label: I
     VeryExtreme(0xFF3A0015,70.0,R.string.fire_class_very_extreme,R.string.fire_class_very_extreme_short),
 }
 internal fun fireDangerClass(fwi: Double): FireDangerClass = FireDangerClass.entries.last { fwi>=it.from }
+
+/**
+ * The indices of the Canadian FWI system in the order of the grid, with the official EFFIS class thresholds of each
+ * (the lower bounds of moderate .. very extreme; a value on a boundary belongs to the higher class), the decimals shown
+ * and the one-line explanation.
+ */
+internal enum class FwiIndex(val code: String,val bounds: List<Double>,val decimals: Int,val explanation: Int) {
+    FWI("FWI",listOf(11.2,21.3,38.0,50.0,70.0),1,R.string.fwi_explain_fwi),
+    ISI("ISI",listOf(3.2,5.0,7.5,13.4,26.8),1,R.string.fwi_explain_isi),
+    BUI("BUI",listOf(24.2,40.7,73.3,133.1,193.1),0,R.string.fwi_explain_bui),
+    FFMC("FFMC",listOf(82.7,86.1,89.2,93.0,96.0),0,R.string.fwi_explain_ffmc),
+    DMC("DMC",listOf(15.7,27.9,53.1,83.6,160.7),0,R.string.fwi_explain_dmc),
+    DC("DC",listOf(256.1,334.1,450.6,600.0,749.4),0,R.string.fwi_explain_dc);
+    fun classOf(value: Double): FireDangerClass = FireDangerClass.entries[bounds.count { value>=it }]
+    fun of(v: FwiValues): Double? = when (this) { FWI ->v.fwi; ISI ->v.isi; BUI ->v.bui; FFMC ->v.ffmc; DMC ->v.dmc; DC ->v.dc }
+    /** The value as shown: FWI and ISI with one decimal below 100, the others whole. */
+    fun format(value: Double,locale: Locale=appLocale()): String = String.format(locale,if (decimals==1 && value<100) "%.1f" else "%.0f",value)
+}
 
 private const val GwisWms="https://maps.effis.emergency.copernicus.eu/gwis"
 /** Days of the band: today and the next five. */

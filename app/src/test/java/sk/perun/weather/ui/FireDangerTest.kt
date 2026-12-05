@@ -46,6 +46,30 @@ class FireDangerTest : ResourceStringsTestBase() {
         assertEquals(listOf("nízke","stredné","vysoké","veľmi vys.","extrémne","mim. extr."),FireDangerClass.values().map { uiText(it.short) })
     }
 
+    @Test fun indexThresholds() {
+        // The EFFIS table: the first value of each class (a boundary belongs to the higher class).
+        val table=mapOf(
+            FwiIndex.FFMC to listOf(82.7,86.1,89.2,93.0,96.0),FwiIndex.DMC to listOf(15.7,27.9,53.1,83.6,160.7),
+            FwiIndex.DC to listOf(256.1,334.1,450.6,600.0,749.4),FwiIndex.ISI to listOf(3.2,5.0,7.5,13.4,26.8),
+            FwiIndex.BUI to listOf(24.2,40.7,73.3,133.1,193.1),FwiIndex.FWI to listOf(11.2,21.3,38.0,50.0,70.0))
+        assertEquals(FwiIndex.entries.toSet(),table.keys)
+        for ((ix,bounds) in table) {
+            assertEquals(FireDangerClass.Low,ix.classOf(0.0))
+            bounds.forEachIndexed { i,b ->
+                assertEquals(ix.code+" "+b,FireDangerClass.entries[i],ix.classOf(b-0.01))
+                assertEquals(ix.code+" "+b,FireDangerClass.entries[i+1],ix.classOf(b))
+            }
+        }
+        // FWI by its own thresholds is the class of the band.
+        for (x in listOf(0.0,11.2,21.29,38.0,50.0,69.9,70.0,120.0)) assertEquals(fireDangerClass(x),FwiIndex.FWI.classOf(x))
+        assertEquals(listOf("FWI","ISI","BUI","FFMC","DMC","DC"),FwiIndex.entries.map { it.code })
+        val v=FwiValues(41.25,14.12,72.0,91.4,48.0,310.0)
+        assertEquals(listOf(41.25,14.12,72.0,91.4,48.0,310.0),FwiIndex.entries.map { it.of(v) })
+        assertEquals("41,3",FwiIndex.FWI.format(41.25,Locale.forLanguageTag("sk"))); assertEquals("91",FwiIndex.FFMC.format(91.4,Locale.forLanguageTag("sk")))
+        assertEquals("120",FwiIndex.FWI.format(120.4,Locale.ENGLISH))
+        assertTrue(fireDangerInfo().contains("FFMC – "))
+    }
+
     @Test fun requestUrl() {
         assertEquals("https://maps.effis.emergency.copernicus.eu/gwis?service=WMS&version=1.1.1&request=GetFeatureInfo&layers=ecmwf.query&query_layers=ecmwf.query&styles=&srs=EPSG:4326"+
             "&bbox=17.06,48.10,17.16,48.20&width=3&height=3&x=1&y=1&info_format=text/html&time=2026-12-07&feature_count=1",

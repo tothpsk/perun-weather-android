@@ -239,7 +239,7 @@
     <string name="nt_nb_day_tomorrow">"tomorrow"</string>
     <string name="nt_nb_from_class">"from %1$s"</string>
     <string name="nt_nb_fire_note">"Checked during the background refresh. Each fire notifies once; again only when satellites detect it at least 12 h after the last notification, meanwhile new detections silently update the same notification. In the group “Nearby events”. Satellite detections are about 3 h behind – this is not a fire report."</string>
-    <string name="nt_nb_danger_note">"Once a day per location and rule, not before 7:00, in the group “Nearby events”. EFFIS forecast (ECMWF), not an official warning."</string>
+    <string name="nt_nb_danger_note">"Once a day per location and rule, not before 7:00, grouped with the notifications of the location. A tap opens the fire danger in Alerts. EFFIS forecast (ECMWF), not an official warning."</string>
     <string name="nt_nb_fire_notify">"Fire"</string>
     <string name="nt_nb_fire_delay">"Satellite detection, about 3 h behind"</string>
     <string name="nt_nb_danger_notify_today">"Fire danger today: %1$s"</string>

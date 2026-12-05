@@ -92,7 +92,6 @@
     <string name="events_empty_fires">"No fire was detected within %1$s km in the chosen period (%2$s)."</string>
     <string name="events_fire_capped">"There are more than %1$d detections; the newest are shown, older ones are missing."</string>
     <string name="events_note_fires">"Fires are active hotspots detected by satellites (VIIRS and MODIS from NASA FIRMS, Sentinel-3), collected by Copernicus EFFIS/GWIS. Detections closer than about 3 km (5 km with MODIS) form one fire. A satellite only sees during its pass and not through clouds, data are about 3 hours behind and a detection can also be a burn-off, an industrial heat source or a false alarm. Colours show the age of a detection: orange – last 6 h, amber – 6 to 24 h, grey – older. This is not a fire report nor an early warning; call 112 for a fire."</string>
-    <string name="events_note_danger">"Fire danger is the EFFIS forecast of the Fire Weather Index (FWI) from the ECMWF model for the selected location, with the EFFIS classes and colours. It tells how easily a fire would spread, not that something is burning."</string>
     <string name="events_age_fire_fresh">"up to 6 h"</string>
     <string name="events_age_fire_recent">"6–24 h"</string>
     <string name="events_age_fire_old">"over 24 h"</string>
@@ -115,4 +114,19 @@
     <string name="fire_class_very_high_short">"very high"</string>
     <string name="fire_class_extreme_short">"extreme"</string>
     <string name="fire_class_very_extreme_short">"v. extreme"</string>
+    <string name="fire_danger_section_title">"Fire danger (EFFIS) – forecast"</string>
+    <string name="fire_danger_model_note">"Model forecast, not an official warning."</string>
+    <string name="fire_danger_info_model">"ECMWF model forecast (about 8 km resolution) from EFFIS for the selected location, today and the next 5 days. It is not an official warning: official warnings appear in the alert list."</string>
+    <string name="fire_danger_info_scale">"A higher value means drier fuel and greater danger. Classes and colours follow EFFIS; each index has its own class thresholds."</string>
+    <string name="fire_danger_info_source">"Source: the Canadian Fire Weather Index (FWI) system used by EFFIS."</string>
+    <string name="fire_danger_grid_hint">"Tap a day for details."</string>
+    <string name="fwi_explain_ffmc">"Moisture of fine surface fuels (litter, needles, thin twigs) – how easily a fire ignites."</string>
+    <string name="fwi_explain_dmc">"Moisture of the moderately deep layer of decaying organic matter."</string>
+    <string name="fwi_explain_dc">"Moisture of deep compact layers – long-term drought, smouldering."</string>
+    <string name="fwi_explain_isi">"Expected rate of fire spread (FFMC and wind)."</string>
+    <string name="fwi_explain_bui">"Fuel available to burn (DMC and DC)."</string>
+    <string name="fwi_explain_fwi">"Overall fire danger (ISI and BUI)."</string>
+    <string name="tile_fire_danger">"Fire danger"</string>
+    <string name="tile_fire_danger_help">"Today\'s fire danger class by the FWI of the EFFIS model forecast (ECMWF) and a 6-day band. It is not an official warning. A tap opens the details in Alerts."</string>
+    <string name="tile_fire_danger_none">"No data"</string>
 </resources>

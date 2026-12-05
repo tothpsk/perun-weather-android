@@ -113,6 +113,10 @@ private fun bftRange(i:Int):String {
             HelpRow(PollenLevelColors[2],uiText(R.string.ui_vysoka_35517062),uiText(R.string.ui_od_prahu_vysokej_urovne_4bfe789b))
             HelpText(uiText(R.string.ui_prahy_zvysena_vysoka_jelsa_50_200_breza_50_400_trava_20_50_b9196393))
         }
+        OverviewTileId.FireDanger -> {
+            HelpText(uiText(R.string.tile_fire_danger_help))
+            for(c in FireDangerClass.entries) HelpRow(Color(c.argb),uiText(c.label).replaceFirstChar { it.titlecase(appLocale()) },"FWI "+(FwiIndex.FWI.bounds.getOrNull(c.ordinal-1)?.let { "≥ "+FwiIndex.FWI.format(it) } ?: "< "+FwiIndex.FWI.format(FwiIndex.FWI.bounds.first())))
+        }
         OverviewTileId.Alerts -> {
             HelpText(uiText(R.string.ui_oficialne_vystrahy_a_lokalne_odhady_z_predpovede_farba_zod_2d393e9d))
             HelpRow(Color(0xFFFDD835),uiText(R.string.ui_zlta_64273c3a),uiText(R.string.ui_bud_pozorny_fe1c266c))
