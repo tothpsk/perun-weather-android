@@ -109,16 +109,12 @@ internal fun fireDangerInfo(): String = listOf(
             Row(Modifier.fillMaxWidth().height(28.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.width(FdGutter),contentAlignment=Alignment.CenterStart) { GlyphIcon(Glyph.Fire,top?.let { Color(it.textArgb()) } ?: ForecastMuted,20.dp) }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // As a row of the alerts chart: the track, the midnight lines, a capsule per day, touching its
-                    // neighbours (the others faded while one is open) and the open one outlined around its capsule.
+                    // As a row of the alerts chart: the track, a capsule per day, touching its
+                    // neighbours (the others faded while one is open), the midnight lines and the open one outlined around its capsule.
                     Canvas(Modifier.fillMaxSize()) {
                         val barH=14.dp.toPx(); val y=(size.height-barH)/2; val r=CornerRadius(barH/2); val w=size.width; val gap=0f // the day capsules touch
                         drawRoundRect(FdTrack,Offset(0f,y),Size(w,barH),r)
                         val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
-                        marks.forEach { t ->
-                            val dx=(Duration.between(from,t).toMillis()/total).toFloat()*w
-                            drawLine(FdEdge.copy(alpha=.6f),Offset(dx,y),Offset(dx,y+barH),1.dp.toPx())
-                        }
                         segments.forEach { s ->
                             val c=s.dangerClass ?: return@forEach
                             val alpha=if (day!=null && day!=s.date) .35f else 1f
@@ -128,6 +124,13 @@ internal fun fireDangerInfo(): String = listOf(
                                 val sw=1.dp.toPx()
                                 drawRoundRect(Color(o).copy(alpha=alpha),Offset(x0+sw/2,y+sw/2),Size(x1-x0-sw,barH-sw),CornerRadius((barH-sw)/2),style=Stroke(sw))
                             }
+                        }
+                        // The midnight line of the alerts chart (EdgeColor at .6, 1 dp, the bar height). There it lies
+                        // under the bars and shows only through faded ones; the day capsules are opaque and touch, so
+                        // here it goes over them to mark each join of two days.
+                        marks.forEach { t ->
+                            val dx=(Duration.between(from,t).toMillis()/total).toFloat()*w
+                            drawLine(FdEdge.copy(alpha=.6f),Offset(dx,y),Offset(dx,y+barH),1.dp.toPx())
                         }
                         // The capsules touch, so the outline goes on top of all of them, else the next day hides it.
                         segments.firstOrNull { it.date==day && it.dangerClass!=null }?.let { s ->
