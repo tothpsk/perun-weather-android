@@ -21,12 +21,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,13 +68,11 @@ private const val DangerIssuer="Copernicus EMS – EFFIS"
                 Text("\u24D8",color=ForecastMuted,fontSize=18.sp)
             }
         }
-        Text(uiText(R.string.fire_danger_model_note),color=ForecastMuted,fontSize=12.sp)
         if (band==null || band.failed) {
             if (failed || band!=null) Text(uiText(R.string.fire_danger_failed),color=ForecastMuted,fontSize=13.sp)
         } else {
             FireDangerRow(band,zone,day) { d -> onDay(if (day==d) null else d) }
             band.days.firstOrNull { it.date==day }?.let { d -> d.values?.let { v -> FireDangerDetail(band,d.date,v,zone) { onDay(null) } } }
-            Text("$EffisCredit (CC BY 4.0)",color=ForecastMuted,fontSize=11.sp)
         }
     }
     if (info) AlertDialog(onDismissRequest={ info=false },containerColor=FdPanel,titleContentColor=FdText,textContentColor=ForecastMuted,
@@ -115,29 +110,29 @@ internal fun fireDangerInfo(): String = listOf(
             Row(Modifier.fillMaxWidth().height(28.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.width(FdGutter),contentAlignment=Alignment.CenterStart) { GlyphIcon(Glyph.Fire,top?.let { Color(it.textArgb()) } ?: ForecastMuted,20.dp) }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
+                    // As a row of the alerts chart: the track, the midnight lines, a capsule per day (the others
+                    // faded while one is open) and the open one outlined around its capsule.
                     Canvas(Modifier.fillMaxSize()) {
-                        val barH=14.dp.toPx(); val y=(size.height-barH)/2; val r=CornerRadius(barH/2); val w=size.width
+                        val barH=14.dp.toPx(); val y=(size.height-barH)/2; val r=CornerRadius(barH/2); val w=size.width; val gap=4.dp.toPx()
                         drawRoundRect(FdTrack,Offset(0f,y),Size(w,barH),r)
-                        clipPath(Path().apply { addRoundRect(RoundRect(0f,y,w,y+barH,r)) }) {
-                            segments.forEach { s ->
-                                val c=s.dangerClass ?: return@forEach
-                                val alpha=if (day!=null && day!=s.date) .35f else 1f
-                                val x0=s.start*w; val x1=s.end*w
-                                drawRect(Color(c.argb).copy(alpha=alpha),Offset(x0,y),Size(x1-x0,barH))
-                                c.outlineArgb(FireTrackArgb)?.let { o ->
-                                    val sw=1.5.dp.toPx()
-                                    drawRect(Color(o).copy(alpha=alpha),Offset(x0+sw/2,y+sw/2),Size(x1-x0-sw,barH-sw),style=Stroke(sw))
-                                }
-                            }
-                        }
                         val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
                         marks.forEach { t ->
                             val dx=(Duration.between(from,t).toMillis()/total).toFloat()*w
                             drawLine(FdEdge.copy(alpha=.6f),Offset(dx,y),Offset(dx,y+barH),1.dp.toPx())
                         }
-                        segments.firstOrNull { it.date==day }?.let { s ->
-                            val x0=s.start*w; val x1=s.end*w; val e=1.5.dp.toPx()
-                            drawRoundRect(FdAccent,Offset(x0-e,y-e),Size(x1-x0+2*e,barH+2*e),CornerRadius(4.dp.toPx()),style=Stroke(2.dp.toPx()))
+                        segments.forEach { s ->
+                            val c=s.dangerClass ?: return@forEach
+                            val alpha=if (day!=null && day!=s.date) .35f else 1f
+                            val (x0,x1)=dangerCapsule(s,w,gap)
+                            drawRoundRect(Color(c.argb).copy(alpha=alpha),Offset(x0,y),Size(x1-x0,barH),r)
+                            c.outlineArgb(FireTrackArgb)?.let { o ->
+                                val sw=1.dp.toPx()
+                                drawRoundRect(Color(o).copy(alpha=alpha),Offset(x0+sw/2,y+sw/2),Size(x1-x0-sw,barH-sw),CornerRadius((barH-sw)/2),style=Stroke(sw))
+                            }
+                            if (day==s.date) {
+                                val e=1.5.dp.toPx()
+                                drawRoundRect(FdAccent,Offset(x0-e,y-e),Size(x1-x0+2*e,barH+2*e),CornerRadius(barH/2+e),style=Stroke(2.dp.toPx()))
+                            }
                         }
                     }
                     Row(Modifier.fillMaxSize()) {
@@ -160,6 +155,13 @@ internal fun fireDangerInfo(): String = listOf(
 private fun centred(size: TextUnit)=TextStyle(fontSize=size,lineHeight=size,textAlign=TextAlign.Center,
     lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.Both))
 
+/** The class in the style of the level pill of a warning ("YELLOW"): the colour faded inside, its border and text. */
+@Composable private fun DangerLevelPill(c: FireDangerClass) {
+    val ink=Color(c.textArgb()); val shape=RoundedCornerShape(50)
+    Text(uiText(c.short).replaceFirstChar { it.titlecase(appLocale()) },Modifier.clip(shape).background(Color(c.argb).copy(alpha=.18f)).border(1.dp,ink,shape)
+        .padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1)
+}
+
 /** A pill with its text in the middle; [minWidth] keeps the values of one column equally wide. */
 @Composable private fun CentredPill(text: String,fill: Color,edge: Color,ink: Color,modifier: Modifier=Modifier,minWidth: Dp=0.dp,size: TextUnit=12.sp,bold: Boolean=true) {
     val shape=RoundedCornerShape(50)
@@ -170,7 +172,7 @@ private fun centred(size: TextUnit)=TextStyle(fontSize=size,lineHeight=size,text
 }
 
 /**
- * The opened day, in the structure of an opened warning: the flame badge of the class and the level pill; validity of
+ * The opened day, in the structure of an opened warning: the flame, the name and the level pill; validity of
  * the day; the FWI and its indices with their classes and explanations; issuer, sources and the time of the data.
  */
 @Composable private fun FireDangerDetail(band: FireDangerBand,date: LocalDate,v: FwiValues,zone: ZoneId,onClose: ()->Unit) {
@@ -178,18 +180,12 @@ private fun centred(size: TextUnit)=TextStyle(fontSize=size,lineHeight=size,text
     val shape=RoundedCornerShape(15.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(lerp(FdPanel,fill,.12f)).border(1.dp,lerp(FdEdge,text,.6f),shape).padding(12.dp),
         verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        // A tap on the header closes the detail.
+        // The header of an opened warning: the flame, the name, the level pill at the right edge; a tap closes it.
         Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            val ink=Color(c.inkArgb())
-            val badge=RoundedCornerShape(50)
-            Row(Modifier.weight(1f,fill=false).clip(badge).background(fill).border(1.dp,c.outlineArgb()?.let { Color(it) } ?: fill,badge).heightIn(min=30.dp)
-                .padding(start=8.dp,end=12.dp,top=4.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                GlyphIcon(Glyph.Fire,ink,20.dp)
-                Text(uiText(c.label).replaceFirstChar { it.titlecase(appLocale()) },style=centred(15.sp),color=ink,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.weight(1f))
-            CentredPill(uiText(c.short).replaceFirstChar { it.titlecase(appLocale()) },fill.copy(alpha=.18f),text,text)
+            GlyphIcon(Glyph.Fire,text,22.dp)
+            Text(uiText(R.string.tile_fire_danger),Modifier.weight(1f),color=FdText,fontSize=17.sp,fontWeight=FontWeight.Bold)
+            DangerLevelPill(c)
         }
         Section(uiText(R.string.alert_detail_validity)) {
             val start=date.atStartOfDay(zone).toInstant(); val end=date.plusDays(1).atStartOfDay(zone).toInstant(); val now=Instant.now()

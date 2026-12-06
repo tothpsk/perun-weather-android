@@ -159,7 +159,7 @@ private fun moonPhase(date:Instant):String {
                     Tiles(w,extra,units,selected,marineCells,fireBand) { help=it }
                 }
                 if(data==null && !loading) TileRows(marineCells)
-                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode))
+                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
             }
         }
     }
@@ -502,8 +502,8 @@ private fun tileCell(s:TkSpec,navigation:OverviewNavigation,onHelp:(HelpSpec)->U
 }
 
 /**
- * Fire danger (EFFIS model forecast): today's FWI as the main value, the class name in its colour (lightened where too
- * dark to read, fireTileLook) and the flame in the class colour. The tile opens today in the fire danger section of Alerts.
+ * Fire danger (EFFIS model forecast): today's FWI as the value with "FWI" as its unit, the class name in its colour
+ * (lightened where too dark to read, fireTileLook) and the flame outline filled with the class colour, as the humidity drop. The tile opens today in the fire danger section of Alerts.
  */
 private fun fireTile(band:FireDangerBand?,navigation:OverviewNavigation):TkSpec {
     val look=fireTileLook(band)
@@ -512,8 +512,11 @@ private fun fireTile(band:FireDangerBand?,navigation:OverviewNavigation):TkSpec 
     return TkSpec(OverviewTileId.FireDanger,title,look?.let { Color(it.text) } ?: Grey,name ?: uiText(R.string.tile_fire_danger_none),null,
         open={ navigation.openAlerts(DangerFocusPrefix+(band?.today?.toString() ?: "")) }) {
         if(look==null || name==null) Text(uiText(R.string.tile_fire_danger_none),color=ForecastMuted,fontSize=13.sp)
-        else TileBody(graphic={ TkFlameGraphic(Color(look.fill),Color(look.outline ?: look.fill)) }) {
-            Text(look.value,fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=OverviewText,maxLines=1,softWrap=false)
+        else TileBody(graphic={ TkFillGraphic(Glyph.Fire,1.0,Color(look.fill)) }) {
+            Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(look.number,fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=OverviewText,maxLines=1,softWrap=false)
+                Text(look.unit,fontSize=13.sp,color=ForecastMuted,maxLines=1,softWrap=false)
+            }
             Sub(name,Color(look.text))
         }
     }

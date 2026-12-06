@@ -78,20 +78,7 @@ private inline fun DrawScope.fitted(b:Rect,line:Float,content:DrawScope.(k:Float
     }
 }
 
-/** The flame of the fire danger tile: filled with [fill] and drawn with the [line] colour (lighter for a dark class). */
-@Composable internal fun TkFlameGraphic(fill:Color,line:Color,long:Dp=TileLong) {
-    val b=tileBounds(Glyph.Fire)
-    val shape=Glyph.Fire.layers.first().path
-    Canvas(Modifier.size(fitSize(b,long,TileLine))) {
-        val l=TileLine.toPx()
-        fitted(b,l) { k->
-            drawPath(shape,fill)
-            drawPath(shape,line,style=Stroke(l/k,join=StrokeJoin.Round))
-        }
-    }
-}
-
-/** The outline of a glyph (Cloud, Rain) filled from below to fraction, the empty part dark; label in its round part. */
+/** The outline of a glyph (Cloud, Rain, Fire) filled from below to fraction, the empty part dark; label in its round part. */
 @Composable internal fun TkFillGraphic(g:Glyph,fraction:Double,color:Color,long:Dp=TileLong,label:String?=null) {
     val b=tileBounds(g)
     val shape=g.layers.first().path

@@ -19,16 +19,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-// meteoAlarm: the screen shows MeteoAlarm alerts for this place, so their source is named next to Open-Meteo.
-@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false) {
+/** A source named in the footer line: label and the page it opens. */
+internal data class FooterSource(val label:String,val url:String)
+internal const val EffisLicence="https://forest-fire.emergency.copernicus.eu/about-effis/data-license"
+/**
+ * The sources of the footer line of a screen, in this order: Open-Meteo when the screen shows its data, MeteoAlarm
+ * when it shows MeteoAlarm alerts, EFFIS when it shows the EFFIS fire danger (CC BY 4.0, so with its licence page).
+ */
+internal fun footerSources(openMeteo:Boolean,meteoAlarm:Boolean,effis:Boolean):List<FooterSource> = listOfNotNull(
+    FooterSource("Open-Meteo (CC BY 4.0)","https://open-meteo.com/").takeIf { openMeteo },
+    FooterSource("EUMETNET – MeteoAlarm","https://meteoalarm.org/en/live/").takeIf { meteoAlarm },
+    FooterSource("EFFIS (CC BY 4.0)",EffisLicence).takeIf { effis },
+)
+
+// meteoAlarm: the screen shows MeteoAlarm alerts for this place; openMeteo: it shows Open-Meteo data (on the Alerts
+// screen only with the local estimates); effis: it shows the EFFIS fire danger (Alerts, the Now tile).
+@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false,openMeteo:Boolean=true,effis:Boolean=false) {
     val uri=LocalUriHandler.current
     var open by remember { mutableStateOf(false) }
     if(note!=null) Text(note,Modifier.fillMaxWidth().padding(top=8.dp),color=ForecastMuted,fontSize=12.sp,textAlign=TextAlign.Center)
     FooterLine(Modifier.fillMaxWidth().padding(vertical=8.dp)) {
-        Text("Open-Meteo (CC BY 4.0)",Modifier.clickable { uri.openUri("https://open-meteo.com/") }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-        Text(" · ",color=ForecastMuted,fontSize=12.sp)
-        if(meteoAlarm) {
-            Text("EUMETNET – MeteoAlarm",Modifier.clickable { uri.openUri("https://meteoalarm.org/en/live/") }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+        footerSources(openMeteo,meteoAlarm,effis).forEach { f ->
+            Text(f.label,Modifier.clickable { uri.openUri(f.url) }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
             Text(" · ",color=ForecastMuted,fontSize=12.sp)
         }
         Text(uiText(R.string.ui_viac_66c91b9a),Modifier.clickable { open=true }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
@@ -52,6 +64,7 @@ import java.time.LocalDate
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_foss_predvoleny_96081ceb),"KDE FOSS Public Alert Server","https://alerts.kde.org/")
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_volitelny_9b32d6b9),"LibreWXR","https://librewxr.net/")
             Text(uiText(R.string.ui_vystrahy_doplnaju_aj_lokalne_odhady_z_predpovede_lokalny_o_cfa8a6ab),fontSize=12.sp)
+            SourceEntry(uiText(R.string.sources_effis),"$EffisCredit (CC BY 4.0)",EffisLicence)
             Text(uiText(R.string.ui_contains_modified_copernicus_atmosphere_monitoring_service_d82a97ef, LocalDate.now().year),fontSize=12.sp)
             Text(uiText(R.string.ui_europska_komisia_ani_ecmwf_nezodpovedaju_za_pouzitie_infor_85a94267),fontSize=12.sp)
             SourceEntry(uiText(R.string.ui_licencia_udajov_open_meteo_5b91d58f),"Creative Commons Attribution 4.0","https://creativecommons.org/licenses/by/4.0/")

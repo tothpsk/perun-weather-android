@@ -120,8 +120,7 @@
     <string name="fire_class_very_high_short">veľmi vys.</string>
     <string name="fire_class_extreme_short">extrémne</string>
     <string name="fire_class_very_extreme_short">mim. extr.</string>
-    <string name="fire_danger_section_title">Požiarne nebezpečenstvo – predpoveď</string>
-    <string name="fire_danger_model_note">Modelová predpoveď, nie oficiálna výstraha.</string>
+    <string name="fire_danger_section_title">Požiarne nebezpečenstvo – modelová predpoveď</string>
     <string name="fire_danger_info_model">Predpoveď modelu ECMWF (rozlíšenie asi 8 km) zo služby EFFIS pre zvolenú lokalitu na dnes a ďalších 5 dní. Nie je to oficiálna výstraha: oficiálne výstrahy sa zobrazujú v zozname výstrah.</string>
     <string name="fire_danger_info_scale">Vyššia hodnota znamená suchšie palivo a väčšie nebezpečenstvo. Triedy a farby podľa EFFIS, každý index má vlastné hranice tried.</string>
     <string name="fire_danger_info_source">Zdroj: kanadský systém Fire Weather Index (FWI), ktorý používa EFFIS.</string>
@@ -136,4 +135,7 @@
     <string name="tile_fire_danger">Požiarne nebezpečenstvo</string>
     <string name="tile_fire_danger_help">Dnešný index FWI a trieda požiarneho nebezpečenstva z modelovej predpovede EFFIS (ECMWF). Nie je to oficiálna výstraha. Ťuknutie otvorí predpoveď na 6 dní vo Výstrahách.</string>
     <string name="tile_fire_danger_none">Bez údajov</string>
+    <string name="events_legend_world_quakes">Svet: zemetrasenia od M 4,5 z celého sveta.</string>
+    <string name="events_legend_world_near">Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).</string>
+    <string name="sources_effis">Požiarne nebezpečenstvo a satelitné požiare</string>
 </resources>

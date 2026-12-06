@@ -262,7 +262,8 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed,targetTick) }
             // The EFFIS model forecast, below the list and also without warnings: not an official warning.
             FireDangerSection(danger,dangerFailed,dangerDay,{ dangerDay=it },dangerZone,Modifier.bringIntoViewRequester(dangerView))
-            AttributionFooter(meteoAlarm="meteo" in alertSourceSet(source) && hasMeteoAlarm(location.countryCode))
+            // Open-Meteo only with the local estimates (they are computed from its hourly forecast); EFFIS for the fire danger.
+            AttributionFooter(meteoAlarm="meteo" in alertSourceSet(source) && hasMeteoAlarm(location.countryCode),openMeteo="local" in alertSourceSet(source),effis=true)
             }
         }
     }

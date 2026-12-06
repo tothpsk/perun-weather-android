@@ -138,13 +138,38 @@ class FireDangerTest : ResourceStringsTestBase() {
     @Test fun tileShowsTodaysFwiAndClass() {
         val sk=Locale.forLanguageTag("sk-SK")
         val today=LocalDate.of(2026,12,6)
+        // As the other tiles ("2,4 km" + "Slabá"): the number is the value, FWI its unit, the class under it.
         val low=fireTileLook(band(today,listOf(0.39,30.0)),sk)!!
-        assertEquals("FWI 0,4",low.value); assertEquals(FireDangerClass.Low,low.dangerClass)
-        assertEquals(0xFF9CFFC0,low.text); assertEquals(0xFF9CFFC0,low.fill); assertNull(low.outline)
+        assertEquals("0,4",low.number); assertEquals("FWI",low.unit); assertEquals(FireDangerClass.Low,low.dangerClass)
+        assertEquals(0xFF9CFFC0,low.text); assertEquals(0xFF9CFFC0,low.fill)
         val top=fireTileLook(band(today,listOf(75.0)),Locale.ENGLISH)!!
-        assertEquals("FWI 75.0",top.value); assertEquals(FireDangerClass.VeryExtreme,top.dangerClass)
-        assertEquals(FireDangerClass.VeryExtreme.argb,top.fill); assertEquals(top.text,top.outline)
+        assertEquals("75.0",top.number); assertEquals(FireDangerClass.VeryExtreme,top.dangerClass)
+        // The dark class keeps its colour as the fill of the flame, its name is in the lighter readable shade.
+        assertEquals(FireDangerClass.VeryExtreme.argb,top.fill); assertEquals(FireDangerClass.VeryExtreme.textArgb(),top.text)
+        assertTrue(contrastOf(top.text,FirePanelArgb)>=4.5)
+        assertEquals("120",fireTileLook(band(today,listOf(120.4)),sk)!!.number)
         assertNull(fireTileLook(band(today,listOf(null,5.0)),sk))
         assertNull(fireTileLook(null,sk))
+    }
+
+    @Test fun dayCapsulesAreSeparateAndTapsFindTheirDay() {
+        val z=java.time.ZoneId.of("Europe/Bratislava")
+        val s=dangerSegments(band(LocalDate.of(2026,7,1),List(6) { 5.0 }),z)
+        val w=600f; val gap=8f
+        val caps=s.map { dangerCapsule(it,w,gap) }
+        assertEquals(4f,caps.first().first,1e-3f); assertEquals(96f,caps.first().second,1e-3f)
+        assertEquals(596f,caps.last().second,1e-3f)
+        // A gap of the full width between neighbours, centred on the midnight.
+        caps.zipWithNext().forEachIndexed { i,(a,b) ->
+            assertEquals(gap,b.first-a.second,1e-3f)
+            assertEquals(s[i].end*w,(a.second+b.first)/2,1e-3f)
+        }
+        // A tap in the gap belongs to one of the two days around it; inside a capsule to its own day.
+        assertEquals(LocalDate.of(2026,7,1),dangerDayAt(s,98f/w)?.date)
+        assertEquals(LocalDate.of(2026,7,2),dangerDayAt(s,101f/w)?.date)
+        assertEquals(LocalDate.of(2026,7,4),dangerDayAt(s,350f/w)?.date)
+        assertNull(dangerDayAt(emptyList(),.5f))
+        // Never narrower than a pixel.
+        assertEquals(1f,dangerCapsule(DangerSegment(LocalDate.of(2026,7,1),.5f,.5f,null),w,gap).let { it.second-it.first },1e-3f)
     }
 }

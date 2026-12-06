@@ -145,6 +145,15 @@ internal fun dangerSegments(band: FireDangerBand,zone: ZoneId): List<DangerSegme
 internal fun dangerDayAt(segments: List<DangerSegment>,fraction: Float): DangerSegment? =
     segments.firstOrNull { fraction>=it.start && fraction<it.end } ?: segments.lastOrNull()?.takeIf { fraction>=it.end && fraction<=1f }
 
+/**
+ * The capsule of a day on a row [width] px wide, as a bar of the alerts chart: its segment less half of [gap] at each
+ * side, so neighbouring days are separate rounded bars on the track (at least 1 px wide).
+ */
+internal fun dangerCapsule(s: DangerSegment,width: Float,gap: Float): Pair<Float,Float> {
+    val x0=s.start*width+gap/2
+    return x0 to maxOf(x0+1f,s.end*width-gap/2)
+}
+
 // Colours of the fire danger classes as text and lines on the dark panels (the Now tiles and the Alerts panels are
 // 0xFF202833, the empty track of a timeline 0xFF2A3446). Contrast as WCAG 2: relative luminance of sRGB.
 internal const val FirePanelArgb=0xFF202833L
@@ -189,10 +198,13 @@ internal fun FireDangerClass.outlineArgb(background: Long=FirePanelArgb): Long? 
 /** Text on a fill of the class colour: white or near black, whichever has more contrast. */
 internal fun FireDangerClass.inkArgb(): Long = if (contrastOf(argb,InkLight)>=contrastOf(argb,InkDark)) InkLight else InkDark
 
-/** What the Now tile shows: "FWI 0,4", the class name and its colours (text, fill of the flame, outline if needed). */
-internal data class FireTileLook(val value: String,val dangerClass: FireDangerClass,val text: Long,val fill: Long,val outline: Long?)
+/**
+ * What the Now tile shows, in the layout of the other tiles: the number ("0,4") as the value, "FWI" as its unit, the
+ * class name under it in the readable class colour, and the class colour for the fill of the flame.
+ */
+internal data class FireTileLook(val number: String,val unit: String,val dangerClass: FireDangerClass,val text: Long,val fill: Long)
 internal fun fireTileLook(band: FireDangerBand?,locale: Locale=appLocale()): FireTileLook? {
     val v=band?.days?.firstOrNull { it.date==band.today }?.values ?: return null
     val c=fireDangerClass(v.fwi)
-    return FireTileLook("FWI "+FwiIndex.FWI.format(v.fwi,locale),c,c.textArgb(),c.argb,c.outlineArgb())
+    return FireTileLook(FwiIndex.FWI.format(v.fwi,locale),"FWI",c,c.textArgb(),c.argb)
 }

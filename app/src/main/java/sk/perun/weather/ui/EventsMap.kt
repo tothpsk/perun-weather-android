@@ -92,8 +92,14 @@ internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int,fires: Boo
         JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
     if (fires) o.put("fire",JSONObject().put("label",uiText(R.string.events_legend_fire)).put("bands",JSONArray(fireAgeLegend().map { (a,label) ->
         JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
+    worldNote(quakes,lightning,fires)?.let { o.put("world",it) }
     return o
 }
+
+/** What the World button shows: earthquakes from the whole world (USGS M 4.5+), lightning and fires only around the place. */
+internal fun worldNote(quakes: Boolean,lightning: Boolean,fires: Boolean): String? =
+    listOfNotNull(uiText(R.string.events_legend_world_quakes).takeIf { quakes },uiText(R.string.events_legend_world_near).takeIf { lightning || fires })
+        .joinToString(" ").ifEmpty { null }
 
 /**
  * What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data and the legend.

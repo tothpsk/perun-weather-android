@@ -114,8 +114,7 @@
     <string name="fire_class_very_high_short">"very high"</string>
     <string name="fire_class_extreme_short">"extreme"</string>
     <string name="fire_class_very_extreme_short">"v. extreme"</string>
-    <string name="fire_danger_section_title">"Fire danger – forecast"</string>
-    <string name="fire_danger_model_note">"Model forecast, not an official warning."</string>
+    <string name="fire_danger_section_title">"Fire danger – model forecast"</string>
     <string name="fire_danger_info_model">"ECMWF model forecast (about 8 km resolution) from EFFIS for the selected location, today and the next 5 days. It is not an official warning: official warnings appear in the alert list."</string>
     <string name="fire_danger_info_scale">"A higher value means drier fuel and greater danger. Classes and colours follow EFFIS; each index has its own class thresholds."</string>
     <string name="fire_danger_info_source">"Source: the Canadian Fire Weather Index (FWI) system used by EFFIS."</string>
@@ -130,4 +129,7 @@
     <string name="tile_fire_danger">"Fire danger"</string>
     <string name="tile_fire_danger_help">"Today\'s FWI and fire danger class from the EFFIS model forecast (ECMWF). It is not an official warning. A tap opens the 6-day forecast in Alerts."</string>
     <string name="tile_fire_danger_none">"No data"</string>
+    <string name="events_legend_world_quakes">"World: earthquakes from M 4.5 worldwide."</string>
+    <string name="events_legend_world_near">"Lightning and fires are loaded only around the place (up to 2000 km)."</string>
+    <string name="sources_effis">"Fire danger and satellite fires"</string>
 </resources>

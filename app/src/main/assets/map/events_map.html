@@ -30,7 +30,7 @@ html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 s
 .qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:#BBC4D2;font-weight:400}.ql{margin-top:2px}
 @keyframes spin{to{transform:rotate(360deg)}}.bubble.busy svg{animation:spin 1s linear infinite}
 #legend{position:absolute;z-index:1001;top:8px;left:8px;right:56px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(32,40,51,.96);border:1px solid #4B586C;box-shadow:0 2px 6px rgba(0,0,0,.45);font-size:12px}
-#legend h3{margin:0 0 4px;font-size:13px}.lg{display:flex;align-items:center;gap:6px;margin:3px 0}.lg svg{flex:none}.lb{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px 24px;color:#BBC4D2}.lb span{display:inline-flex;align-items:center;gap:3px}
+#legend h3{margin:0 0 4px;font-size:13px}.lg{display:flex;align-items:center;gap:6px;margin:3px 0}.lg svg{flex:none}.lb{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px 24px;color:#BBC4D2}.lb span{display:inline-flex;align-items:center;gap:3px}.lw{margin:6px 0 0;color:#BBC4D2}
 </style></head><body>
 <div id="map" role="application"></div>
 <div id="tools">
@@ -161,6 +161,7 @@ function showLegend(){
   if(L0.fire){h+=row(flameSvg(L0.fire.bands[0].c,18),L0.fire.label);h+=bands(L0.fire.bands.map(b=>({sym:flameSvg(b.c,12),t:b.t})))}
   h+=row(ringSvg,L0.area||'');h+=row(pinSvg,L0.location||'');
   h+=row((L0.quake?quakeSvg(L0.outside.c,'#10131A',16,.7):'')+(L0.fire?flameSvg(L0.outside.c,16,.6):'')+(L0.bolt?boltSvg(L0.outside.c,16,.6):''),L0.outside.t||'');
+  if(L0.world)h+='<div class="lw">'+esc(L0.world)+'</div>';
   el.innerHTML=h;el.setAttribute('aria-label',L0.title||'');el.hidden=false;
 }
 function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}

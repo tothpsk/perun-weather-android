@@ -49,4 +49,12 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
         val quakesOnly=mapLegend(true,false,300)
         assertTrue(quakesOnly.has("quake")); assertFalse(quakesOnly.has("bolt"))
     }
+
+    @Test fun worldViewSaysWhatIsWorldwide() {
+        assertEquals("Svet: zemetrasenia od M 4,5 z celého sveta. Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).",worldNote(true,true,false))
+        assertEquals("Svet: zemetrasenia od M 4,5 z celého sveta.",worldNote(true,false,false))
+        assertEquals("Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).",worldNote(false,false,true))
+        assertEquals(null,worldNote(false,false,false))
+        assertEquals(worldNote(true,true,true),mapLegend(true,true,1000,true).getString("world"))
+    }
 }
