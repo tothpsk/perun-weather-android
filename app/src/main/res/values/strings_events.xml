@@ -43,6 +43,16 @@
         <item quantity="other">%1$s hlásení</item>
     </plurals>
     <string name="events_list_title">Prehľad udalostí</string>
+    <string name="events_sort_title">Zoradiť</string>
+    <string name="events_sort_newest">Najnovšie</string>
+    <string name="events_sort_nearest">Najbližšie</string>
+    <string name="events_sort_strength">Sila</string>
+    <string name="events_sort_az">Abecedne</string>
+    <string name="events_sort_by_type">podľa typu</string>
+    <string name="events_sort_group">Zoskupiť podľa typu</string>
+    <string name="events_sort_group_strength">Sila sa porovnáva len v rámci typu</string>
+    <string name="events_sort_description">Zoradenie zoznamu: %1$s</string>
+    <string name="events_group_storms">Búrky</string>
     <string name="events_detail_position">Poloha</string>
     <string name="events_detail_distance">Vzdialenosť</string>
     <string name="events_detail_region">Región</string>

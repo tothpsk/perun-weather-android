@@ -4,6 +4,10 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Alerts, Nearby events: the Events overview can be sorted. At the right end of its title a short grey summary of the order (for example "Nearest · by type") and a sort icon open a small menu: Newest (as before, the default), Nearest (a storm and a fire by their nearest strike or detection), Strength (magnitude, number of strikes, number of detections, largest first) and A–Z (by place name in the language of the app; storms and fires whose place is not known yet go last). Group by type shows earthquakes, storms and fires one after another, each under a small heading with its icon and count, only the selected types and none that are empty. Strength compares only within a type, so it groups by itself and the switch stays on until another order is chosen. The choice is remembered and included in the settings backup; an event opened from a notification or the map outside the area stays at the top.
+
 ### Fixed
 
 - Alerts, Nearby events: the opened fire no longer repeats "© European Union, Copernicus EMS – EFFIS/GWIS" under its sources. The EFFIS credit stays in the (i) under the list, in the footer and in the More sheet; the Copernicus Sentinel and NASA FIRMS credits of the fire stay in the detail.
