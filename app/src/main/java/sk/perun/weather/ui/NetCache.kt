@@ -22,8 +22,9 @@ internal object NetCache {
     fun install(cacheDir:File) { dir=File(cacheDir,"net").apply { mkdirs() };runCatching { val limit=System.currentTimeMillis()-2*86400_000L;dir?.listFiles()?.forEach { if(it.lastModified()<limit) it.delete() } } }
     /** Alert feeds are cached only for the fresh period; a stale alert list is never shown when the network fails. */
     fun alertUrl(url:String):Boolean = url.contains("feeds.meteoalarm.org/") || url.contains("alerts.kde.org/") || url.contains("api.librewxr.net/v2/alerts")
-    /** Earthquake catalogues: cached for the fresh period only, like alerts, so an old list is not shown as current. */
-    fun eventUrl(url:String):Boolean = url.contains("seismicportal.eu/fdsnws/") || url.contains("earthquake.usgs.gov/fdsnws/") || url.contains("earthquake.usgs.gov/earthquakes/feed/")
+    /** Earthquake catalogues, fire detections and fire danger (GWIS): cached for the fresh period only, like alerts, so an old list is not shown as current. */
+    fun eventUrl(url:String):Boolean = url.contains("seismicportal.eu/fdsnws/") || url.contains("earthquake.usgs.gov/fdsnws/") || url.contains("earthquake.usgs.gov/earthquakes/feed/") ||
+        url.contains("maps.effis.emergency.copernicus.eu/gwis")
     fun cacheable(url:String):Boolean = url.contains("open-meteo.com/") || alertUrl(url) || eventUrl(url)
     private fun file(url:String):File? {
         val d=dir ?: return null

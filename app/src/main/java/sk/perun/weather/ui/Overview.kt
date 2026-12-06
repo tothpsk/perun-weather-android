@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -119,6 +121,13 @@ private fun moonPhase(date:Instant):String {
         } catch(e:CancellationException) { throw e } catch(e:Exception) { failed=true }
         finally { loading=false }
     }
+    // Fire danger of the tile: the same cached days as the Alerts tab (EFFIS, per place and day).
+    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(null) }
+    val fireShown=OverviewTileId.FireDanger in selected
+    LaunchedEffect(location,refresh,fireShown) {
+        if(!fireShown) return@LaunchedEffect
+        try { fireBand=withContext(Dispatchers.IO) { loadDanger(location) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+    }
     val nowcastSource=rememberLocationSourcePreferences(location).nowcastSource
     LaunchedEffect(location,refresh,nowcastSource) {
         while(isActive) {
@@ -147,10 +156,10 @@ private fun moonPhase(date:Instant):String {
                     val n=nowcast
                     if(n!=null && n.wet) NowcastTile(n,w.zone) { help=it }
                     if(n!=null && n.storm.active) StormTile(n.storm) { help=it }
-                    Tiles(w,extra,units,selected,marineCells) { help=it }
+                    Tiles(w,extra,units,selected,marineCells,fireBand) { help=it }
                 }
                 if(data==null && !loading) TileRows(marineCells)
-                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode))
+                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
             }
         }
     }
@@ -214,7 +223,7 @@ private fun fallbackNote(w:OverviewData?,ex:OverviewExtra?):String? {
                 FeelsRow(w.apparent,w.temperature,u,{ navigation.openForecast("temperature") },onHelp)
             }
         }
-        if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts() },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
+        if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts(groups.first().items.firstOrNull()?.let { alertRef(it) } ?: WarningsTabFocus) },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
     }
 }
 
@@ -334,9 +343,9 @@ private fun pressureDelta(u:PressureUnit,change:Double):String {
     return sign+weatherUnitNumber(v,if(u==PressureUnit.InchesMercury) 2 else 1)+uiText(R.string.ui_3_h_195c553b)
 }
 
-private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val tooltip:String,val chart:String?,val ring:Boolean=false,val content:@Composable ColumnScope.()->Unit)
+private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val tooltip:String,val chart:String?,val ring:Boolean=false,val open:(()->Unit)?=null,val content:@Composable ColumnScope.()->Unit)
 
-@Composable private fun Tiles(w:OverviewData,ex:OverviewExtra?,u:WeatherUnits,selected:Set<OverviewTileId>,marineCells:List<OverviewCell>,onHelp:(HelpSpec)->Unit) {
+@Composable private fun Tiles(w:OverviewData,ex:OverviewExtra?,u:WeatherUnits,selected:Set<OverviewTileId>,marineCells:List<OverviewCell>,fireBand:FireDangerBand?,onHelp:(HelpSpec)->Unit) {
     val navigation=LocalOverviewNavigation.current
     val today=w.days.firstOrNull()
     val now=w.time.atZone(w.zone).toInstant();val day=dayState(w);val night=day==false
@@ -476,11 +485,12 @@ private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val to
                 }
             }
         },
+        fireTile(fireBand,navigation),
     )
     TileRows(specs.filter { it.id in selected }.map { s->OverviewCell("overview:${s.id.name}",tileCell(s,navigation,onHelp)) }+marineCells)
 }
 private fun tileCell(s:TkSpec,navigation:OverviewNavigation,onHelp:(HelpSpec)->Unit):@Composable (Modifier)->Unit={ modifier->
-    val open:(()->Unit)? = when(s.id) {
+    val open:(()->Unit)? = s.open ?: when(s.id) {
         OverviewTileId.Sun,OverviewTileId.Moon -> { { navigation.openSunMoon() } }
         OverviewTileId.Air -> { { navigation.openAir("index") } }
         OverviewTileId.Pollen -> { { navigation.openAir("pollen") } }
@@ -489,6 +499,27 @@ private fun tileCell(s:TkSpec,navigation:OverviewNavigation,onHelp:(HelpSpec)->U
         else -> s.chart?.let { c -> { navigation.openForecast(c) } }
     }
     TkTile(s.title,s.dot,s.ring,s.tooltip,modifier,{ onHelp(HelpSpec(s.title) { TileHelp(s.id) }) },open) { s.content(this) }
+}
+
+/**
+ * Fire danger (EFFIS model forecast): today's FWI as the value with "FWI" as its unit, the class name in its colour
+ * (lightened where too dark to read, fireTileLook) and the flame outline filled with the class colour, as the humidity drop. The tile opens today in the fire danger section of Alerts.
+ */
+private fun fireTile(band:FireDangerBand?,navigation:OverviewNavigation):TkSpec {
+    val look=fireTileLook(band)
+    val title=uiText(R.string.tile_fire_danger)
+    val name=look?.let { uiText(it.dangerClass.label).replaceFirstChar { c-> c.titlecase(appLocale()) } }
+    return TkSpec(OverviewTileId.FireDanger,title,look?.let { Color(it.text) } ?: Grey,name ?: uiText(R.string.tile_fire_danger_none),null,
+        open={ navigation.openAlerts(DangerFocusPrefix+(band?.today?.toString() ?: "")) }) {
+        if(look==null || name==null) Text(uiText(R.string.tile_fire_danger_none),color=ForecastMuted,fontSize=13.sp)
+        else TileBody(graphic={ TkFillGraphic(Glyph.Fire,1.0,Color(look.fill)) }) {
+            Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(look.number,fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=OverviewText,maxLines=1,softWrap=false)
+                Text(look.unit,fontSize=13.sp,color=ForecastMuted,maxLines=1,softWrap=false)
+            }
+            Sub(name,Color(look.text))
+        }
+    }
 }
 
 // Rain and snow of the precipitation tile on one line, separated by a comma.

@@ -54,6 +54,7 @@ private fun tileBounds(g:Glyph):Rect=when(g) {
     Glyph.SeaLevel,Glyph.SeaLevelDown->Rect(3.88f,5.18f,20.12f,18.8f)
     Glyph.Wave->Rect(2.88f,5.88f,21.12f,18.14f)
     Glyph.SeaPeriod->Rect(2.87f,2.87f,21.13f,21.13f)
+    Glyph.Fire->Rect(5.8f,5.2f,18.2f,21.5f)
     else->Rect(0f,0f,24f,24f)
 }
 
@@ -77,7 +78,7 @@ private inline fun DrawScope.fitted(b:Rect,line:Float,content:DrawScope.(k:Float
     }
 }
 
-/** The outline of a glyph (Cloud, Rain) filled from below to fraction, the empty part dark; label in its round part. */
+/** The outline of a glyph (Cloud, Rain, Fire) filled from below to fraction, the empty part dark; label in its round part. */
 @Composable internal fun TkFillGraphic(g:Glyph,fraction:Double,color:Color,long:Dp=TileLong,label:String?=null) {
     val b=tileBounds(g)
     val shape=g.layers.first().path

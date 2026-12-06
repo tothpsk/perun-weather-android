@@ -19,19 +19,47 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-// meteoAlarm: the screen shows MeteoAlarm alerts for this place, so their source is named next to Open-Meteo.
-@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false) {
+/** A source named in the footer line: label and the page it opens. */
+internal data class FooterSource(val label:String,val url:String)
+internal const val EffisLicence="https://forest-fire.emergency.copernicus.eu/about-effis/data-license"
+/**
+ * The sources of the footer line of a screen, in this order: Open-Meteo when the screen shows its data, MeteoAlarm
+ * when it shows MeteoAlarm alerts, EFFIS when it shows the EFFIS fire danger. Short names only, so the line stays
+ * short; the licences and full credits (CC BY 4.0, EUMETNET, the EFFIS credit) are in the More sheet.
+ */
+internal fun footerSources(openMeteo:Boolean,meteoAlarm:Boolean,effis:Boolean):List<FooterSource> = listOfNotNull(
+    FooterSource("Open-Meteo","https://open-meteo.com/").takeIf { openMeteo },
+    FooterSource("MeteoAlarm","https://meteoalarm.org/en/live/").takeIf { meteoAlarm },
+    FooterSource("EFFIS",EffisLicence).takeIf { effis },
+)
+
+/**
+ * Packs items of the given widths into centred lines no wider than [max]: a separator of [sep] goes between items on
+ * one line, an item that does not fit starts a new line (no separator at the line ends). Returns the indices per line.
+ */
+internal fun footerLines(widths:List<Int>,sep:Int,max:Int):List<List<Int>> {
+    val lines=mutableListOf<MutableList<Int>>();var used=0
+    widths.forEachIndexed { i,w ->
+        val line=lines.lastOrNull()
+        if(line!=null && used+sep+w<=max) { line+=i;used+=sep+w } else { lines+=mutableListOf(i);used=w }
+    }
+    return lines
+}
+
+// meteoAlarm: the screen shows MeteoAlarm alerts for this place; openMeteo: it shows Open-Meteo data (on the Alerts
+// screen only with the local estimates); effis: it shows the EFFIS fire danger (Alerts, the Now tile).
+@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false,openMeteo:Boolean=true,effis:Boolean=false) {
     val uri=LocalUriHandler.current
     var open by remember { mutableStateOf(false) }
     if(note!=null) Text(note,Modifier.fillMaxWidth().padding(top=8.dp),color=ForecastMuted,fontSize=12.sp,textAlign=TextAlign.Center)
-    FooterLine(Modifier.fillMaxWidth().padding(vertical=8.dp)) {
-        Text("Open-Meteo (CC BY 4.0)",Modifier.clickable { uri.openUri("https://open-meteo.com/") }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-        Text(" · ",color=ForecastMuted,fontSize=12.sp)
-        if(meteoAlarm) {
-            Text("EUMETNET – MeteoAlarm",Modifier.clickable { uri.openUri("https://meteoalarm.org/en/live/") }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
-            Text(" · ",color=ForecastMuted,fontSize=12.sp)
+    val sources=footerSources(openMeteo,meteoAlarm,effis)
+    // The sources and More flow as one centred line and wrap at the separators onto as many lines as needed.
+    FooterLine(sources.size+1,Modifier.fillMaxWidth().padding(vertical=8.dp)) {
+        sources.forEach { f ->
+            Text(f.label,Modifier.clickable { uri.openUri(f.url) }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
         }
-        Text(uiText(R.string.ui_viac_66c91b9a),Modifier.clickable { open=true }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold)
+        Text(uiText(R.string.ui_viac_66c91b9a),Modifier.clickable { open=true }.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center)
+        repeat(sources.size) { Text(" · ",Modifier.padding(vertical=8.dp),color=ForecastMuted,fontSize=12.sp) }
     }
     if(open) AlertDialog(
         onDismissRequest={open=false},
@@ -52,6 +80,7 @@ import java.time.LocalDate
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_foss_predvoleny_96081ceb),"KDE FOSS Public Alert Server","https://alerts.kde.org/")
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_volitelny_9b32d6b9),"LibreWXR","https://librewxr.net/")
             Text(uiText(R.string.ui_vystrahy_doplnaju_aj_lokalne_odhady_z_predpovede_lokalny_o_cfa8a6ab),fontSize=12.sp)
+            SourceEntry(uiText(R.string.sources_effis),"$EffisCredit (CC BY 4.0)",EffisLicence)
             Text(uiText(R.string.ui_contains_modified_copernicus_atmosphere_monitoring_service_d82a97ef, LocalDate.now().year),fontSize=12.sp)
             Text(uiText(R.string.ui_europska_komisia_ani_ecmwf_nezodpovedaju_za_pouzitie_infor_85a94267),fontSize=12.sp)
             SourceEntry(uiText(R.string.ui_licencia_udajov_open_meteo_5b91d58f),"Creative Commons Attribution 4.0","https://creativecommons.org/licenses/by/4.0/")
@@ -60,21 +89,30 @@ import java.time.LocalDate
     )
 }
 
-// One centred line. When it does not fit, the last item moves to a second line and the separator before it is left out.
-@Composable private fun FooterLine(modifier:Modifier,content:@Composable ()->Unit) {
+// The first [count] children are the items, the rest the separators (one fewer). Items are packed by footerLines and
+// every line is centred; an item wider than the screen wraps inside itself, so nothing is ever clipped.
+@Composable private fun FooterLine(count:Int,modifier:Modifier,content:@Composable ()->Unit) {
     Layout(content=content,modifier=modifier) { measurables,constraints->
-        val items=measurables.map { it.measure(constraints.copy(minWidth=0,minHeight=0)) }
-        val total=items.sumOf { it.width }
-        val width=if(constraints.hasBoundedWidth) constraints.maxWidth else total
-        if(items.size<3 || total<=width) {
-            val height=items.maxOfOrNull { it.height } ?: 0
-            layout(width,height) { var x=(width-total)/2;items.forEach { it.placeRelative(x,(height-it.height)/2);x+=it.width } }
-        } else {
-            val head=items.dropLast(2);val last=items.last()
-            val headWidth=head.sumOf { it.width };val headHeight=head.maxOf { it.height }
-            layout(width,headHeight+last.height) {
-                var x=((width-headWidth)/2).coerceAtLeast(0);head.forEach { it.placeRelative(x,(headHeight-it.height)/2);x+=it.width }
-                last.placeRelative((width-last.width)/2,headHeight)
+        val width=if(constraints.hasBoundedWidth) constraints.maxWidth else Int.MAX_VALUE
+        val loose=constraints.copy(minWidth=0,minHeight=0)
+        val items=measurables.take(count).map { it.measure(loose) }
+        val seps=measurables.drop(count).map { it.measure(loose) }
+        val sepWidth=seps.firstOrNull()?.width ?: 0
+        val lines=footerLines(items.map { it.width },sepWidth,width)
+        var sepIndex=0
+        val rows=lines.map { line -> line to line.drop(1).map { seps[sepIndex++] } }
+        val rowWidth={ line:List<Int> -> line.sumOf { items[it].width }+sepWidth*(line.size-1) }
+        val heights=rows.map { (line,s) -> maxOf(line.maxOf { items[it].height },s.maxOfOrNull { it.height } ?: 0) }
+        val w=if(constraints.hasBoundedWidth) width else lines.maxOfOrNull(rowWidth) ?: 0
+        layout(w,heights.sum()) {
+            var y=0
+            rows.forEachIndexed { r,(line,s) ->
+                val h=heights[r];var x=((w-rowWidth(line))/2).coerceAtLeast(0)
+                line.forEachIndexed { k,i ->
+                    if(k>0) { val sp=s[k-1];sp.placeRelative(x,y+(h-sp.height)/2);x+=sp.width }
+                    val it=items[i];it.placeRelative(x,y+(h-it.height)/2);x+=it.width
+                }
+                y+=h
             }
         }
     }

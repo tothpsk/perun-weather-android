@@ -36,7 +36,8 @@ import kotlin.math.roundToInt
 internal enum class OverviewTileId(val key:String,val label:String) {
     Precipitation("precipitation",uiText(R.string.ui_zrazky_66d17319)), Wind("wind",uiText(R.string.ui_vietor_8a3ebf26)), Cloud("cloud",uiText(R.string.ui_oblacnost_b5a6e70c)), Uv("uv",uiText(R.string.ui_uv_027fcbbc)),
     Humidity("humidity",uiText(R.string.ui_vlhkost_e06c751e)), Pressure("pressure",uiText(R.string.ui_tlak_vzduchu_cc4c1846)), Visibility("visibility",uiText(R.string.ui_viditelnost_7f90db41)),
-    Sun("sun",uiText(R.string.ui_slnko_dnes_4d65cb81)), Moon("moon",uiText(R.string.ui_mesiac_dnes_0e15b5c9)), Air("air",uiText(R.string.ui_kvalita_ovzdusia_08946dda)), Pollen("pollen",uiText(R.string.ui_pel_aktualne_0fd4a0ea)), Alerts("alerts",uiText(R.string.ui_vystrahy_d88f15ec))
+    Sun("sun",uiText(R.string.ui_slnko_dnes_4d65cb81)), Moon("moon",uiText(R.string.ui_mesiac_dnes_0e15b5c9)), Air("air",uiText(R.string.ui_kvalita_ovzdusia_08946dda)), Pollen("pollen",uiText(R.string.ui_pel_aktualne_0fd4a0ea)),
+    FireDanger("fire_danger",uiText(R.string.tile_fire_danger)), Alerts("alerts",uiText(R.string.ui_vystrahy_d88f15ec))
 }
 // Marine tiles share one ordered list with the weather tiles; their order keys carry the "marine:" prefix.
 internal enum class MarineOverviewTileId(val key:String,val label:String) {
@@ -48,6 +49,12 @@ internal enum class MarineOverviewTileId(val key:String,val label:String) {
 }
 internal fun overviewTileSelection(stored:Set<String>?):Set<OverviewTileId> =
     if(stored==null) OverviewTileId.entries.toSet() else OverviewTileId.entries.filter { it.key in stored }.toSet()
+/**
+ * Tiles added in a later version than the stored selection: users who customised the tiles get them once, shown, and
+ * can hide them as any other tile ([migrated] is set after the first read so a hidden tile stays hidden).
+ */
+internal val TilesAddedLater=setOf(OverviewTileId.FireDanger.key)
+internal fun migrateTileSelection(stored:Set<String>?,migrated:Boolean):Set<String>? = if(stored==null || migrated) stored else stored+TilesAddedLater
 // The alerts are not a tile of the grid: they sit in the header of Now, so they are neither ordered nor switched off.
 internal fun defaultOverviewTileOrder():List<String> = OverviewTileId.entries.filter { it!=OverviewTileId.Alerts }.map { it.key }+MarineOverviewTileId.entries.map { it.orderKey }
 // Stored order is a JSON array of keys: unknown keys are dropped, missing keys are appended in default order.
@@ -68,7 +75,18 @@ private const val TileKey="visibleOverviewTiles2"
 private const val OutlookKey="showOverviewOutlook"
 private const val OrderKey="overviewTileOrder"
 private const val MarineTilesKey="marineOverviewTiles"
-private fun readTiles(p:SharedPreferences)=overviewTileSelection(p.getStringSet(TileKey,null)?.toSet())
+private const val TilesMigratedKey="overviewTilesFireDanger"
+private fun readTiles(p:SharedPreferences):Set<OverviewTileId> {
+    val stored=p.getStringSet(TileKey,null)?.toSet()
+    val migrated=p.getBoolean(TilesMigratedKey,false)
+    val next=migrateTileSelection(stored,migrated)
+    if(!migrated) {
+        val edit=p.edit().putBoolean(TilesMigratedKey,true)
+        if(next!=null) edit.putStringSet(TileKey,next)
+        edit.apply()
+    }
+    return overviewTileSelection(next)
+}
 private fun readOutlook(p:SharedPreferences)=p.getBoolean(OutlookKey,true)
 private fun readOrder(p:SharedPreferences)=overviewTileOrder(p.getString(OrderKey,null))
 private fun readMarine(p:SharedPreferences)=p.getStringSet(MarineTilesKey,null)?.toSet() ?: MarineOverviewTileId.entries.map { it.key }.toSet()

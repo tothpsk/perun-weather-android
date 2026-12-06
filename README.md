@@ -2,7 +2,7 @@
 
 *Weather, made visible.*
 
-Perun Weather is a weather app for Android built around charts. Instead of an icon and a handful of numbers, it shows how the forecast develops over time, so you can read the data yourself and judge what it means. It covers forecasts, weather alerts, air quality and pollen, sea data and weather maps, and it has no ads and no account.
+Perun Weather is a weather app for Android built around charts. Instead of an icon and a handful of numbers, it shows how the forecast develops over time, so you can read the data yourself and judge what it means. It covers forecasts, weather alerts, nearby earthquakes, lightning and fires, air quality and pollen, sea data and weather maps, and it has no ads and no account.
 
 It is the Android version of [Perun Weather for Linux and Windows](https://github.com/tothpsk/perun-weather), written in Kotlin with Jetpack Compose.
 
@@ -12,7 +12,7 @@ It is the Android version of [Perun Weather for Linux and Windows](https://githu
 
 ### Now
 
-The current conditions for the selected location: temperature and what it feels like, the most serious active alert, a summary of the day and a grid of tiles for precipitation, wind, cloud cover, UV, humidity, air pressure and more. You choose which tiles are shown and in what order. When rain is expected within the next hour, a precipitation nowcast appears, and when there are storm cells or lightning nearby, a storms card shows their distance and direction.
+The current conditions for the selected location: temperature and what it feels like, the most serious active alert, a summary of the day and a grid of tiles for precipitation, wind, cloud cover, UV, humidity, air pressure, fire danger and more. You choose which tiles are shown and in what order. When rain is expected within the next hour, a precipitation nowcast appears, and when there are storm cells or lightning nearby, a storms card shows their distance and direction.
 
 Swipe left or right to move between your saved locations. Every location can have its own weather model and alert sources. The list of saved locations marks every place that has an official alert.
 
@@ -55,8 +55,18 @@ Four sources can be combined freely:
 
 The same official warning from more sources is shown once, with all its sources: warnings are joined by the identifier of their CAP message. An updated or cancelled warning replaces its older version. A new installation turns on all four sources.
 
+Under the alerts, a fire danger panel shows the EFFIS forecast of the Fire Weather Index for today and the next five days, as one row of the same timeline, each day in the colour of its danger class. A tap on a day opens its details: the class, the Fire Weather Index and its five sub-indices, each with a short explanation. It is a model forecast, not an official warning. The Fire danger tile on Now shows today's value and opens this panel.
+
 <p align="center">
-  <img src="docs/screenshots/alerts.png" alt="Alert timeline and the alerts overview" width="260">
+  <img src="docs/screenshots/alerts.png" alt="Alert timeline, the alerts overview and the fire danger forecast" width="260">
+</p>
+
+### Nearby events
+
+The second tab of Alerts shows what has happened around the location: recorded earthquakes, lightning detected by satellite and active fires detected by satellite. A map with OpenStreetMap shows the chosen area as a dashed circle, earthquakes coloured by magnitude, lightning bolts and fire flames coloured by age; a legend explains the colours, and the World view shows strong earthquakes from the whole world. Three pills under the map choose which events the map and the list show. Strikes close to each other are grouped into storms and detections close to each other into fires. Each card shows the distance and direction from the location, and a tap opens the details, such as the magnitude, depth and region of an earthquake or the number of detections of a fire. The area, periods and minimum magnitude are set in Settings.
+
+<p align="center">
+  <img src="docs/screenshots/events.png" alt="Nearby events with the map of earthquakes and the list" width="260">
 </p>
 
 ### Air quality and pollen
@@ -104,6 +114,8 @@ Sunrise and sunset, the length of the day and its change, moonrise and moonset, 
 - Optionally, a persistent alert notification for each place while it has warnings, with one line for each warning.
 - Your own rules for a parameter and a threshold, for one or several locations. A rule notification stands in the group of its place below the warnings, and it goes away when the forecast no longer fulfils the rule.
 - Summaries of today and tomorrow at a chosen hour.
+- Nearby events: an earthquake from a chosen magnitude within a chosen distance, lightning within a chosen distance, and a fire detected within a chosen distance, each new event announced once.
+- Fire danger: when the forecast for today or tomorrow reaches high, very high or extreme, at most once a day per place.
 
 ### Widgets
 
@@ -173,6 +185,10 @@ Perun Weather does not produce meteorological data. It fetches and visualises da
 - [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) for current weather, forecast, air quality and pollen (CAMS/Copernicus) and sea data.
 - [LibreWXR](https://librewxr.net/) for the precipitation nowcast, storm cells, lightning, map layers and alerts.
 - [MeteoAlarm](https://meteoalarm.org/) and the KDE [FOSS Public Alert Server](https://alerts.kde.org/) for alerts.
+- [EMSC](https://www.emsc-csem.org/) and [USGS](https://earthquake.usgs.gov/) for earthquakes.
+- [LibreWXR](https://librewxr.net/) for lightning detected by satellite (EUMETSAT MTG Lightning Imager over Europe and Africa, NOAA GOES GLM over the Americas).
+- [Copernicus EMS – EFFIS/GWIS](https://forest-fire.emergency.copernicus.eu/) (CC BY 4.0) for the fire danger forecast and active fires, detected by [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) (VIIRS, MODIS) and Copernicus Sentinel-3.
+- [Nominatim](https://nominatim.openstreetmap.org/) (OpenStreetMap) for the names of places near earthquakes, storms and fires.
 
 The full list with links is in the app under About, Data sources. Forecasts are model output and may contain errors; do not rely on the app as the only source for safety-critical decisions, and consult official warnings. To get the data, the app sends the coordinates of your saved locations to these services.
 

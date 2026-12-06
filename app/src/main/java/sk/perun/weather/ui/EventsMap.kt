@@ -63,13 +63,26 @@ internal fun strikeMapItems(strikes: List<Strike>,inside: Set<String>,now: Insta
             .put("c",cssColor(strikeAge(s.time,now).argb)).put("in",s.id in inside)
     }
 }
-/** Earthquakes first, strikes after them: the page draws in this order, so the bolts are above the dots. */
-internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>): String = JSONArray(quakes+strikes).toString()
+/** Half the height of the flame on the map in CSS pixels, the same size as the bolt, also its hit radius. */
+internal const val FlamePx=6.5
+/**
+ * The fire detections for the page, at most [MaxFlames]: those in the radius first, then the newest of the rest. Drawn
+ * outside before inside and oldest before newest; colour by the age of the detection.
+ */
+internal fun fireMapItems(detections: List<FireDetection>,inside: Set<String>,now: Instant): List<JSONObject> {
+    val picked=detections.sortedWith(compareBy<FireDetection>({ it.id !in inside }).thenByDescending { it.time }.thenBy { it.id }).take(MaxFlames)
+    return picked.sortedWith(compareBy<FireDetection>({ it.id in inside },{ it.time },{ it.id })).map { d ->
+        JSONObject().put("id",d.id).put("k","f").put("lat",d.latitude).put("lon",d.longitude).put("r",FlamePx)
+            .put("c",cssColor(fireAge(d.time,now).argb)).put("in",d.id in inside)
+    }
+}
+/** Earthquakes first, fires, then strikes: the page draws in this order, so the bolts are above the flames and the dots. */
+internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>,fires: List<JSONObject> = emptyList()): String = JSONArray(quakes+fires+strikes).toString()
 
 /** Magnitude bands of the map legend: label and a magnitude inside the band (colour from [magnitudeArgb]). */
 internal val MagnitudeBands=listOf("< 2" to 1.0,"2–3" to 2.0,"3–4" to 3.0,"4–5" to 4.0,"5–6" to 5.0,"≥ 6" to 6.0)
 /** The legend behind the (i) on the map: symbols of the selected types with the colours really used, area, location, outside. */
-internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int): JSONObject {
+internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int,fires: Boolean=false): JSONObject {
     val o=JSONObject().put("title",uiText(R.string.events_map_legend))
         .put("area",uiText(R.string.events_legend_area,areaKm)).put("location",uiText(R.string.events_legend_location))
         .put("outside",JSONObject().put("c",cssColor(QuakeOutsideArgb)).put("t",uiText(R.string.events_legend_outside)))
@@ -77,8 +90,16 @@ internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int): JSONObje
         JSONObject().put("t",t).put("c",cssColor(magnitudeArgb(m))).put("g",glyphOn(magnitudeArgb(m))) })))
     if (lightning) o.put("bolt",JSONObject().put("label",uiText(R.string.events_legend_lightning)).put("bands",JSONArray(ageLegend().map { (a,label) ->
         JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
+    if (fires) o.put("fire",JSONObject().put("label",uiText(R.string.events_legend_fire)).put("bands",JSONArray(fireAgeLegend().map { (a,label) ->
+        JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
+    worldNote(quakes,lightning,fires)?.let { o.put("world",it) }
     return o
 }
+
+/** What the World button shows: earthquakes from the whole world (USGS M 4.5+), lightning and fires only around the place. */
+internal fun worldNote(quakes: Boolean,lightning: Boolean,fires: Boolean): String? =
+    listOfNotNull(uiText(R.string.events_legend_world_quakes).takeIf { quakes },uiText(R.string.events_legend_world_near).takeIf { lightning || fires })
+        .joinToString(" ").ifEmpty { null }
 
 /**
  * What the page shows: the dashed radius circles of the selected types, the radius it fits to, the data and the legend.
@@ -105,16 +126,25 @@ internal fun mapCall(name: String,json: String): String {
     return "(function(){var m=window.PerunEventsMap;if(!m){var e=document.getElementById('msg');if(e){e.textContent='PerunEventsMap missing';e.hidden=false}return}m.$name($arg)})()"
 }
 
-/** The popup of a dot: place with the muted country (or the source region), then "M 4,6 · time" with the magnitude in its colour; formatted by the app. */
+/**
+ * The popups: place with the muted country (or the source region), then the icon of the event (the path of its glyph in
+ * the pills and cards, drawn by the page as a 14 px outline) and "M 4,6 · time" with the magnitude in its colour.
+ */
 internal fun quakePopupJson(e: NearbyEvent,place: QuakePlace?,time: String,tick: Int): String =
     JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude))
         .put("title",quakeTitle(e,place)).put("country",popupCountry(quakeTitle(e,place),quakeCountry(e,place))).put("mag",magnitudePill(e)).put("sep"," · ").put("time",time)
-        .put("c",cssColor(magnitudeArgb(e.magnitude))).toString()
-/** The popup of a bolt: "place · country" of its storm on one line, "⚡ blesk" in the colour of the strike's age and the time of that strike. */
+        .put("c",cssColor(magnitudeArgb(e.magnitude))).put("icon",QuakeGlyphD).toString()
+/** The popup of a bolt: "place · country" of its storm on one line, the bolt and "blesk" in the colour of the strike's age and the time of that strike. */
 internal fun strikePopupJson(s: Strike,place: QuakePlace?,label: String,time: String,now: Instant,tick: Int): String =
     JSONObject().put("id",s.id).put("tick",tick).put("lat",s.latitude).put("lon",s.longitude).put("r",BoltPx)
         .put("title",stormTitle(place)).put("country",popupCountry(stormTitle(place),stormCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
-        .put("c",cssColor(strikeAge(s.time,now).argb)).toString()
+        .put("c",cssColor(strikeAge(s.time,now).argb)).put("icon",BoltGlyphD).toString()
+
+/** The popup of a flame: "place · country" of its fire, the flame and "požiar" in the colour of the detection's age and its time. */
+internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,time: String,now: Instant,tick: Int): String =
+    JSONObject().put("id",d.id).put("tick",tick).put("lat",d.latitude).put("lon",d.longitude).put("r",FlamePx)
+        .put("title",fireTitle(place)).put("country",popupCountry(fireTitle(place),fireCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
+        .put("c",cssColor(fireAge(d.time,now).argb)).put("icon",FireGlyphD).toString()
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
 internal data class MapTarget(val id: String,val latitude: Double,val longitude: Double,val r: Double)

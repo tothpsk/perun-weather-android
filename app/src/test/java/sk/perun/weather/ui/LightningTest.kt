@@ -215,13 +215,13 @@ class LightningTest : ResourceStringsTestBase() {
         val many=(0 until MaxBolts+50).map { at(500.0+it*0.1,0.0,1) }
         val capped=strikeMapItems(many+inside,setOf(inside.id),now)
         assertEquals(MaxBolts,capped.size); assertEquals(inside.id,capped.last().getString("id"))
-        val pop=JSONObject(strikePopupJson(inside,QuakePlace("Trnava","Trnavský kraj","Slovensko"),"⚡ blesk","5. 12. 16:02",now,4))
+        val pop=JSONObject(strikePopupJson(inside,QuakePlace("Trnava","Trnavský kraj","Slovensko"),uiText(R.string.events_popup_lightning),"5. 12. 16:02",now,4))
         // Place in bold, the country muted on the same line (the page adds " · ").
         assertEquals("Trnava",pop.getString("title")); assertEquals("Slovensko",pop.getString("country"))
         assertEquals(BoltPx,pop.getDouble("r"),0.0)
         // Without a locality the region, then the country once.
         JSONObject(strikePopupJson(inside,QuakePlace("","","Slovensko"),"x","t",now,1)).let { assertEquals("Slovensko",it.getString("title")); assertEquals("",it.getString("country")) }
-        assertEquals("⚡ blesk",pop.getString("mag")); assertEquals(" · ",pop.getString("sep")); assertEquals("5. 12. 16:02",pop.getString("time"))
+        assertEquals("blesk",pop.getString("mag")); assertEquals(BoltGlyphD,pop.getString("icon")); assertEquals(" · ",pop.getString("sep")); assertEquals("5. 12. 16:02",pop.getString("time"))
         assertEquals("#FF5252",pop.getString("c")); assertEquals(4,pop.getInt("tick")); assertEquals(inside.id,pop.getString("id"))
     }
 
@@ -239,17 +239,22 @@ class LightningTest : ResourceStringsTestBase() {
 
     @Test fun togglesKeepOneTypeOn() {
         val both=setOf(NearbyType.Earthquake,NearbyType.Lightning)
+        val all=both+NearbyType.Fire
         assertEquals(setOf(NearbyType.Lightning),toggleType(both,NearbyType.Earthquake))
         assertEquals(setOf(NearbyType.Lightning),toggleType(setOf(NearbyType.Lightning),NearbyType.Lightning))
         assertEquals(both,toggleType(setOf(NearbyType.Lightning),NearbyType.Earthquake))
-        // Fires are disabled until their step.
-        assertEquals(both,toggleType(both,NearbyType.Fire))
+        // Fires are a type like the others now.
+        assertEquals(all,toggleType(both,NearbyType.Fire))
+        assertEquals(setOf(NearbyType.Fire),toggleType(setOf(NearbyType.Fire,NearbyType.Lightning),NearbyType.Lightning))
+        assertEquals(setOf(NearbyType.Fire),toggleType(setOf(NearbyType.Fire),NearbyType.Fire))
         val p=FakePrefs()
-        assertEquals(both,readTypes(p))
+        assertEquals(all,readTypes(p))
         writeTypes(p,setOf(NearbyType.Lightning))
         assertEquals(setOf(NearbyType.Lightning),readTypes(p))
         p.edit().putBoolean("showLightning",false).apply()
         assertEquals(setOf(NearbyType.Earthquake),readTypes(p))
+        writeTypes(p,setOf(NearbyType.Fire))
+        assertEquals(setOf(NearbyType.Fire),readTypes(p))
     }
 
     @Test fun combinedListNewestFirst() {
@@ -290,7 +295,7 @@ class LightningTest : ResourceStringsTestBase() {
 }
 
 /** SharedPreferences in memory for the JVM tests. */
-private class FakePrefs : SharedPreferences {
+internal class FakePrefs : SharedPreferences {
     val map=HashMap<String,Any?>()
     override fun getAll(): MutableMap<String,*> = map
     override fun getString(key: String,defValue: String?) = map[key] as? String ?: defValue

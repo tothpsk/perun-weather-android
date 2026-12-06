@@ -27,10 +27,10 @@ html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 s
 .qpop .leaflet-popup-content-wrapper{background:rgba(32,40,51,.96);color:#E8EAF0;border:1px solid #4B586C;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .qpop .leaflet-popup-tip{background:#202833;border:1px solid #4B586C;box-shadow:none}
 .qpop .leaflet-popup-content{margin:8px 12px;font:13px/1.35 system-ui,sans-serif;min-width:120px}
-.qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:#BBC4D2;font-weight:400}.ql{margin-top:2px}
+.qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:#BBC4D2;font-weight:400}.ql{margin-top:2px;display:flex;align-items:center}.ql svg{flex:none;margin-right:4px}
 @keyframes spin{to{transform:rotate(360deg)}}.bubble.busy svg{animation:spin 1s linear infinite}
 #legend{position:absolute;z-index:1001;top:8px;left:8px;right:56px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(32,40,51,.96);border:1px solid #4B586C;box-shadow:0 2px 6px rgba(0,0,0,.45);font-size:12px}
-#legend h3{margin:0 0 4px;font-size:13px}.lg{display:flex;align-items:center;gap:6px;margin:3px 0}.lg svg{flex:none}.lb{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px 24px;color:#BBC4D2}.lb span{display:inline-flex;align-items:center;gap:3px}
+#legend h3{margin:0 0 4px;font-size:13px}.lg{display:flex;align-items:center;gap:6px;margin:3px 0}.lg svg{flex:none}.lb{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px 24px;color:#BBC4D2}.lb span{display:inline-flex;align-items:center;gap:3px}.lw{margin:6px 0 0;color:#BBC4D2}
 </style></head><body>
 <div id="map" role="application"></div>
 <div id="tools">
@@ -65,10 +65,10 @@ function create(labels){
   if(S.map)return true;
   if(!window.L||window.__leafletFailed){show((labels&&labels.failed)||'Leaflet could not be loaded (unpkg.com).');return false}
   // A view from the start, so layers and fitBounds always have one.
-  const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
+  const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:12,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
   S.map=map;map.attributionControl.setPrefix('Leaflet');
   // Only the required credit "Leaflet | (c) OpenStreetMap contributors"; the event sources are in the source line under the list.
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,maxNativeZoom:12,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   // Scale bar as on the Maps screen.
   L.control.scale({position:'bottomleft',metric:true,imperial:false}).addTo(map);
   S.dots=L.layerGroup().addTo(map);
@@ -119,6 +119,17 @@ const Bolt=window.L&&BoltPath?L.CircleMarker.extend({_updatePath(){
   ctx.lineWidth=1.6/k;ctx.strokeStyle='rgba(16,19,26,.85)';ctx.stroke(BoltPath);
   ctx.fillStyle=o.color;ctx.fill(BoltPath);ctx.restore();
 }}):null;
+// A fire detection: the flame of the app (Glyph.Fire, 24-unit box, 16.3 units high around y 13.35), drawn like the
+// bolt: filled in the colour of its age, thin dark outline, 2*r high.
+const FlameD='M 12,21.5 C 8.4,21.5 5.8,18.9 5.8,15.4 C 5.8,11.6 8.7,9.6 9.6,5.2 C 11.6,6.8 12.6,8.5 12.8,10.6 C 13.9,9.7 14.5,8.4 14.6,7 C 17,8.9 18.2,12 18.2,15.4 C 18.2,18.9 15.6,21.5 12,21.5 Z';
+const FlamePath=window.Path2D?new Path2D(FlameD):null;
+const Flame=window.L&&FlamePath?L.CircleMarker.extend({_updatePath(){
+  const r=this._renderer;if(!r||!r._drawing||this._empty())return;
+  const p=this._point,ctx=r._ctx,k=this._radius*2/16.3,o=this.options;
+  clean(ctx,o.opacity);ctx.translate(p.x,p.y);ctx.scale(k,k);ctx.translate(-12,-13.35);
+  ctx.lineWidth=1.6/k;ctx.strokeStyle='rgba(16,19,26,.85)';ctx.stroke(FlamePath);
+  ctx.fillStyle=o.color;ctx.fill(FlamePath);ctx.restore();
+}}):null;
 // An earthquake: a disc in the magnitude colour (grey and faded outside the area) with the seismogram of the app's card
 // icon inside, in white or dark, whichever reads better on the colour (g from the app).
 // The markers are small (13 to 16 px), so the seismogram is simplified to one swing up and down.
@@ -137,6 +148,7 @@ function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function svg(w,h,inner){return '<svg width="'+w+'" height="'+h+'" viewBox="0 0 24 24" aria-hidden="true">'+inner+'</svg>'}
 function quakeSvg(c,g,size,alpha){return svg(size,size,'<g opacity="'+(alpha||1)+'"><circle cx="12" cy="12" r="11" fill="'+c+'" stroke="rgba(16,19,26,.6)" stroke-width="1"/><path d="'+seisD(12,12,8.6)+'" fill="none" stroke="'+g+'" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></g>')}
 function boltSvg(c,size,alpha){return svg(size,size,'<path d="'+BoltD+'" fill="'+c+'" stroke="rgba(16,19,26,.85)" stroke-width="1.6" stroke-linejoin="round" opacity="'+(alpha||1)+'"/>')}
+function flameSvg(c,size,alpha){return svg(size,size,'<path d="'+FlameD+'" fill="'+c+'" stroke="rgba(16,19,26,.85)" stroke-width="1.6" stroke-linejoin="round" opacity="'+(alpha||1)+'"/>')}
 const pinSvg=svg(14,18,'<path d="M12 23C10 20 3 13 3 8.5a9 9 0 0 1 18 0C21 13 14 20 12 23Z" fill="#e53935" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="8.5" r="3.2" fill="#fff"/>');
 const ringSvg=svg(18,18,'<circle cx="12" cy="12" r="9" fill="none" stroke="#9575CD" stroke-width="2.2" stroke-dasharray="4 3"/>');
 function showLegend(){
@@ -146,8 +158,10 @@ function showLegend(){
   const bands=list=>'<div class="lb">'+list.map(b=>'<span>'+b.sym+esc(b.t)+'</span>').join('')+'</div>';
   if(L0.quake){h+=row(quakeSvg(L0.quake.bands[2].c,L0.quake.bands[2].g,18),L0.quake.label);h+=bands(L0.quake.bands.map(b=>({sym:quakeSvg(b.c,b.g,12),t:b.t})))}
   if(L0.bolt){h+=row(boltSvg(L0.bolt.bands[0].c,18),L0.bolt.label);h+=bands(L0.bolt.bands.map(b=>({sym:boltSvg(b.c,12),t:b.t})))}
+  if(L0.fire){h+=row(flameSvg(L0.fire.bands[0].c,18),L0.fire.label);h+=bands(L0.fire.bands.map(b=>({sym:flameSvg(b.c,12),t:b.t})))}
   h+=row(ringSvg,L0.area||'');h+=row(pinSvg,L0.location||'');
-  h+=row((L0.quake?quakeSvg(L0.outside.c,'#10131A',16,.7):'')+(L0.bolt?boltSvg(L0.outside.c,16,.6):''),L0.outside.t||'');
+  h+=row((L0.quake?quakeSvg(L0.outside.c,'#10131A',16,.7):'')+(L0.fire?flameSvg(L0.outside.c,16,.6):'')+(L0.bolt?boltSvg(L0.outside.c,16,.6):''),L0.outside.t||'');
+  if(L0.world)h+='<div class="lw">'+esc(L0.world)+'</div>';
   el.innerHTML=h;el.setAttribute('aria-label',L0.title||'');el.hidden=false;
 }
 function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}
@@ -155,10 +169,11 @@ function setDots(list){
   if(!S.map)return;
   S.data=Array.isArray(list)?list:[];
   S.dots.clearLayers();
-  // The app sends earthquakes first and strikes after them, so the bolts are drawn above the dots.
+  // The app sends earthquakes first, then fires and strikes, so the bolts are drawn above the flames and the dots.
   S.data.forEach(q=>{
     const m=q.k==='l'&&Bolt?new Bolt([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
-      :q.k!=='l'&&Quake?new Quake([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',weight:0,opacity:q.in?1:.7})
+      :q.k==='f'&&Flame?new Flame([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
+      :q.k==='q'&&Quake?new Quake([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',weight:0,opacity:q.in?1:.7})
       :L.circleMarker([q.lat,q.lon],{radius:q.r,color:q.in?'rgba(0,0,0,.55)':'rgba(0,0,0,.35)',weight:1,fillColor:q.c,fillOpacity:q.in?.9:.7});
     m.on('click',()=>{if(Date.now()-pressed>800)call('tap',q.id)});
     S.dots.addLayer(m);
@@ -185,13 +200,15 @@ $('legend').addEventListener('click',()=>{$('legend').hidden=true});
 // Popup of a tapped dot: the app sends the texts (place, country, magnitude, time), again with the same tick when the place arrives.
 let pop=null,popId=null,popTick=null;
 function div(cls,text){const d=document.createElement('div');d.className=cls;if(text!=null)d.textContent=text;return d}
+function iconSvg(d,c){return '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="'+esc(d)+'" fill="none" stroke="'+esc(c)+'" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
 function popupContent(q){
   const el=div('qp');el.setAttribute('role','button');
   // Place and country on one line, the country muted as in the second line of the card.
   const t=div('qt',q.title);if(q.country){const c=document.createElement('span');c.className='qc';c.textContent=' \u00b7 '+q.country;t.appendChild(c)}
   el.appendChild(t);
-  // Earthquake: "2,8 ML" and the time after a gap; lightning: "(bolt) blesk - 5. 12. 16:02" (sep from the app).
-  const l=div('ql');const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode((q.sep||' \u00b7 ')+q.time));el.appendChild(l);
+  // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
+  // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
+  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode((q.sep||' \u00b7 ')+q.time));el.appendChild(l);
   // A tap on the bubble opens the detail in the list.
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
   return el;

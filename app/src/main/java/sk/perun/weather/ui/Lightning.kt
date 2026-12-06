@@ -90,27 +90,26 @@ internal fun eumetsatCredit(strikes: Collection<Strike>,now: Instant,zone: ZoneI
 /** Strikes within this distance of each other belong to one storm (single linkage). */
 internal const val StormLinkKm=15.0
 private const val EarthKm=6371.0
-private fun xyz(lat: Double,lon: Double): DoubleArray {
+internal fun xyz(lat: Double,lon: Double): DoubleArray {
     val p=Math.toRadians(lat); val l=Math.toRadians(lon)
     return doubleArrayOf(EarthKm*cos(p)*cos(l),EarthKm*cos(p)*sin(l),EarthKm*sin(p))
 }
 
 /**
- * Single-linkage clusters: two strikes closer than [linkKm] join one group, and so do their groups. Positions are points
- * on the sphere in km, bucketed in cubes of linkKm, so each strike is compared only with the 27 neighbouring cubes
- * (a straight line is never longer than the arc). Input order does not matter: strikes are sorted first, each group
- * is sorted by time and the groups by their oldest strike.
+ * Single-linkage groups of points (indices into [lat]/[lon]): two points closer than their link distance join one group,
+ * and so do their groups. Positions are points on the sphere in km, bucketed in cubes of [maxLinkKm], so each point is
+ * compared only with the 27 neighbouring cubes (a straight line is never longer than the arc). [linkKm] gives the
+ * distance of a pair (at most maxLinkKm); groups keep the input order and come in the order of their first point.
+ * Shared by storms (strikes) and fires (satellite detections).
  */
-internal fun clusterStrikes(strikes: List<Strike>,linkKm: Double=StormLinkKm): List<List<Strike>> {
-    val pts=strikes.distinctBy { it.id }.sortedWith(compareBy<Strike>({ it.time },{ it.latitude },{ it.longitude },{ it.satellite }))
-    val n=pts.size
+internal fun singleLinkage(lat: DoubleArray,lon: DoubleArray,maxLinkKm: Double,linkKm: (Int,Int)->Double={ _,_ -> maxLinkKm }): List<List<Int>> {
+    val n=lat.size
     if (n==0) return emptyList()
-    val v=Array(n) { xyz(pts[it].latitude,pts[it].longitude) }
+    val v=Array(n) { xyz(lat[it],lon[it]) }
     val parent=IntArray(n) { it }
     fun find(i: Int): Int { var r=i; while (parent[r]!=r) r=parent[r]; var j=i; while (parent[j]!=r) { val next=parent[j]; parent[j]=r; j=next }; return r }
-    val limit=linkKm*linkKm
     val grid=HashMap<Long,MutableList<Int>>()
-    fun cell(x: Double)=floor(x/linkKm).toLong()
+    fun cell(x: Double)=floor(x/maxLinkKm).toLong()
     fun key(x: Long,y: Long,z: Long)=((x+4096L) shl 26) or ((y+4096L) shl 13) or (z+4096L)
     for (i in 0 until n) {
         val cx=cell(v[i][0]); val cy=cell(v[i][1]); val cz=cell(v[i][2])
@@ -119,14 +118,24 @@ internal fun clusterStrikes(strikes: List<Strike>,linkKm: Double=StormLinkKm): L
             if (ri!=rj) {
                 val a=v[i]; val b=v[j]
                 val d=(a[0]-b[0])*(a[0]-b[0])+(a[1]-b[1])*(a[1]-b[1])+(a[2]-b[2])*(a[2]-b[2])
-                if (d<=limit) { if (ri<rj) parent[rj]=ri else parent[ri]=rj }
+                val limit=linkKm(i,j).coerceAtMost(maxLinkKm)
+                if (d<=limit*limit) { if (ri<rj) parent[rj]=ri else parent[ri]=rj }
             }
         }
         grid.getOrPut(key(cx,cy,cz)) { ArrayList() }.add(i)
     }
-    val groups=LinkedHashMap<Int,MutableList<Strike>>()
-    for (i in 0 until n) groups.getOrPut(find(i)) { ArrayList() }.add(pts[i])
+    val groups=LinkedHashMap<Int,MutableList<Int>>()
+    for (i in 0 until n) groups.getOrPut(find(i)) { ArrayList() }.add(i)
     return groups.values.toList()
+}
+
+/**
+ * Storm clusters of strikes (single linkage within [linkKm]). Input order does not matter: strikes are sorted first,
+ * each group is sorted by time and the groups by their oldest strike.
+ */
+internal fun clusterStrikes(strikes: List<Strike>,linkKm: Double=StormLinkKm): List<List<Strike>> {
+    val pts=strikes.distinctBy { it.id }.sortedWith(compareBy<Strike>({ it.time },{ it.latitude },{ it.longitude },{ it.satellite }))
+    return singleLinkage(DoubleArray(pts.size) { pts[it].latitude },DoubleArray(pts.size) { pts[it].longitude },linkKm).map { g -> g.map { pts[it] } }
 }
 
 /** One storm: a cluster of strikes. Distances from the location: centroid and the nearest strike. */
@@ -226,16 +235,22 @@ internal fun stormCells(s: Storm,place: QuakePlace?,time: (Instant)->String,minu
     return left to right
 }
 
-/** The types of the Nearby events tab; fires come in a later step and stay disabled until then. */
+/** The types of the Nearby events tab, all on by default. */
 internal enum class NearbyType { Earthquake, Lightning, Fire }
-internal val EnabledTypes=setOf(NearbyType.Earthquake,NearbyType.Lightning)
+internal val EnabledTypes=setOf(NearbyType.Earthquake,NearbyType.Lightning,NearbyType.Fire)
 private const val QuakesKey="showEarthquakes"
 private const val LightningKey="showLightning"
+private const val FiresKey="showFires"
 internal fun readTypes(p: SharedPreferences): Set<NearbyType> {
-    val t=buildSet { if (p.getBoolean(QuakesKey,true)) add(NearbyType.Earthquake); if (p.getBoolean(LightningKey,true)) add(NearbyType.Lightning) }
+    val t=buildSet {
+        if (p.getBoolean(QuakesKey,true)) add(NearbyType.Earthquake); if (p.getBoolean(LightningKey,true)) add(NearbyType.Lightning)
+        if (p.getBoolean(FiresKey,true)) add(NearbyType.Fire)
+    }
     return t.ifEmpty { setOf(NearbyType.Earthquake) }
 }
-internal fun writeTypes(p: SharedPreferences,t: Set<NearbyType>) { p.edit().putBoolean(QuakesKey,NearbyType.Earthquake in t).putBoolean(LightningKey,NearbyType.Lightning in t).apply() }
+internal fun writeTypes(p: SharedPreferences,t: Set<NearbyType>) {
+    p.edit().putBoolean(QuakesKey,NearbyType.Earthquake in t).putBoolean(LightningKey,NearbyType.Lightning in t).putBoolean(FiresKey,NearbyType.Fire in t).apply()
+}
 /** Spoken name of a type pill: "Zemetrasenia: 6", only the name before the count is known. */
 internal fun typeDescription(name: String,count: Int?): String = if (count==null) name else uiText(R.string.events_type_count,name,count)
 /** A tap on a type pill: on or off, but one of the enabled types always stays on; a disabled type changes nothing. */
@@ -252,14 +267,16 @@ internal fun writeAlertsTab(p: SharedPreferences,tab: Int) { p.edit().putInt(Ale
 /** A tap on Alerts in the bottom bar: on the Alerts screen it switches the tab, from elsewhere it opens the remembered one. */
 internal fun alertsTabAfterNavTap(tab: Int,alertsShown: Boolean): Int = if (alertsShown) 1-tab.coerceIn(0,1) else tab.coerceIn(0,1)
 
-/** One row of the combined list: an earthquake or a storm, by time (a storm by its last strike). */
+/** One row of the combined list: an earthquake, a storm or a fire, by time (a storm by its last strike, a fire by its last detection). */
 internal sealed class NearbyItem {
     abstract val id: String; abstract val time: Instant
     data class Quake(val event: NearbyEvent) : NearbyItem() { override val id get()=event.id; override val time get()=event.time }
     data class Lightning(val storm: Storm) : NearbyItem() { override val id get()=storm.id; override val time get()=storm.last }
+    data class Fire(val fire: sk.perun.weather.ui.Fire) : NearbyItem() { override val id get()=fire.id; override val time get()=fire.last }
 }
 /** The list of the selected types, newest first. Also the number on the tab. */
-internal fun nearbyItems(quakes: List<NearbyEvent>?,storms: List<Storm>?,types: Set<NearbyType>): List<NearbyItem> =
+internal fun nearbyItems(quakes: List<NearbyEvent>?,storms: List<Storm>?,types: Set<NearbyType>,fires: List<Fire>?=null): List<NearbyItem> =
     ((if (NearbyType.Earthquake in types) quakes.orEmpty().map { NearbyItem.Quake(it) } else emptyList())+
-        (if (NearbyType.Lightning in types) storms.orEmpty().map { NearbyItem.Lightning(it) } else emptyList()))
+        (if (NearbyType.Lightning in types) storms.orEmpty().map { NearbyItem.Lightning(it) } else emptyList())+
+        (if (NearbyType.Fire in types) fires.orEmpty().map { NearbyItem.Fire(it) } else emptyList()))
         .sortedWith(compareByDescending<NearbyItem> { it.time }.thenBy { it.id })

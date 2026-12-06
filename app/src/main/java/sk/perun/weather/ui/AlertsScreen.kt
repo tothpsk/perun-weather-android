@@ -88,7 +88,7 @@ private fun inkOf(a: UnifiedAlert)=if (levelOf(a)=="neutral") MainText else colo
 private fun textOf(a: UnifiedAlert)=alertText(a)
 private fun nameOf(a: UnifiedAlert)=alertName(a)
 private fun timeRange(a: UnifiedAlert,z: ZoneId,f: DateTimeFormatter=ClockFormat)=f.format(a.start.atZone(z))+" – "+f.format(a.end.atZone(z))
-private fun span(d: Duration): String {
+internal fun alertSpan(d: Duration): String {
     val m=d.toMinutes().coerceAtLeast(1)
     return when {
         m<60 ->uiText(R.string.alert_duration_min,m)
@@ -97,8 +97,8 @@ private fun span(d: Duration): String {
     }
 }
 private fun stateOf(a: UnifiedAlert,now: Instant)=when {
-    now.isBefore(a.start) ->uiText(R.string.alert_starts_in,span(Duration.between(now,a.start)))
-    now.isBefore(a.end) ->uiText(R.string.alert_ends_in,span(Duration.between(now,a.end)))
+    now.isBefore(a.start) ->uiText(R.string.alert_starts_in,alertSpan(Duration.between(now,a.start)))
+    now.isBefore(a.end) ->uiText(R.string.alert_ends_in,alertSpan(Duration.between(now,a.end)))
     else ->uiText(R.string.alert_ended)
 }
 private class AlertHourly(val zone: ZoneId,val times: List<Instant>,val code: DoubleArray,val gust: DoubleArray,val precip: DoubleArray,val temp: DoubleArray)
@@ -135,7 +135,7 @@ private suspend fun loadAlerts(l: Location,source: String,model: String): Alerts
     val z=h?.zone ?: runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
     AlertsData(official.sortedWith(order)+local.sortedWith(order),reports,h!=null || "local" !in chosen,z,now)
 } }
-private fun dayMarks(from: Instant,to: Instant,z: ZoneId): List<Instant> {
+internal fun dayMarks(from: Instant,to: Instant,z: ZoneId): List<Instant> {
     val out=mutableListOf<Instant>(); var date=from.atZone(z).toLocalDate(); var t=date.atStartOfDay(z).toInstant()
     if (!t.isAfter(from)) { date=date.plusDays(1); t=date.atStartOfDay(z).toInstant() }
     while (t.isBefore(to) && out.size<20) { out+=t; date=date.plusDays(1); t=date.atStartOfDay(z).toInstant() }
@@ -162,9 +162,9 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         withStyle(SpanStyle(color=ForecastMuted)) { append(" · "+date.format(DayDate)) }
     } else withStyle(SpanStyle(color=ForecastMuted)) { append(date.format(DayDate)) }
 }
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
 @Composable internal fun AlertsScreen(location: Location,focus: String?=null,onFocusUsed: ()->Unit={},tab: Int=0,onTab: (Int)->Unit={},
-    nearbyFocus: String?=null,onNearbyFocusUsed: ()->Unit={}) {
+    nearbyFocus: String?=null,onNearbyFocusUsed: ()->Unit={},dangerFocus: DangerFocus?=null,onDangerFocusUsed: ()->Unit={},targetTick: Long=0L) {
     val preferences=rememberForecastPreferences(); val source=preferences.alertSource; val model=preferences.model
     var data by remember(location) { mutableStateOf<AlertsData?>(null) }
     var loading by remember(location) { mutableStateOf(true) }
@@ -176,12 +176,13 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     }
     // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
     // The tab is kept by PerunApp (rememberAlertsTab), so a new location or a visit elsewhere does not reset it.
-    LaunchedEffect(focus) { if (focus!=null) onTab(0) }
+    // An entry point picks the tab itself (PerunApp, AlertsNavigation.kt); the screen only opens the item.
     // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
     val eventSettings=rememberNearbySettings()
     val lightSettings=rememberLightningSettings()
+    val fireSettings=rememberFireSettings()
     val (types,setTypes)=rememberNearbyTypes()
-    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types
+    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types
     var events by remember(location) { mutableStateOf<NearbyData?>(null) }
     var eventsLoading by remember(location) { mutableStateOf(false) }
     var eventsFailed by remember(location) { mutableStateOf(false) }
@@ -207,26 +208,67 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             }
         }
     }
-    // Pull-to-refresh and the refresh button of the map: earthquakes and lightning again, past the cache.
-    fun reloadEvents() { if (!eventsLoading && !lightLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; eventsReload++ } }
-    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading || lightLoading else loading,onRefresh={
+    // Fires: loaded when the tab opens and every 30 minutes while it is on the screen (cached as long; the URL changes hourly).
+    var fires by remember(location) { mutableStateOf<FireData?>(null) }
+    var firesLoading by remember(location) { mutableStateOf(false) }
+    var firesFailed by remember(location) { mutableStateOf(false) }
+    LaunchedEffect(location,tab==1,firesOn,fireSettings,eventsReload) {
+        if (tab!=1 || !firesOn) return@LaunchedEffect
+        var first=true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (first) firesLoading=true
+                try { fires=withContext(Dispatchers.IO) { loadFires(location,fireSettings) }; firesFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { firesFailed=true } finally { firesLoading=false; first=false }
+                delay(FireRefreshMs)
+            }
+        }
+    }
+    // Fire danger of the place (Alerts tab, whatever the Nearby types are): six days, cached per place and day; again
+    // on a manual refresh and on a new day.
+    var danger by remember(location) { mutableStateOf<FireDangerBand?>(null) }
+    var dangerFailed by remember(location) { mutableStateOf(false) }
+    val dangerZone=remember(location) { runCatching { ZoneId.of(location.timezone) }.getOrNull() ?: ZoneId.systemDefault() }
+    val dangerToday=java.time.LocalDate.now(dangerZone)
+    LaunchedEffect(location,tab==0,dangerToday,reload) {
+        if (tab!=0) return@LaunchedEffect
+        try { danger=withContext(Dispatchers.IO) { loadDanger(location) }; dangerFailed=danger?.failed==true } catch (e: CancellationException) { throw e } catch (e: Exception) { dangerFailed=true }
+    }
+    // The opened day of the section (its detail under the timeline); a new target closes it or opens its day.
+    var dangerDay by remember(location) { mutableStateOf<java.time.LocalDate?>(null) }
+    val dangerView=remember { BringIntoViewRequester() }
+    LaunchedEffect(targetTick) { dangerDay=null }
+    LaunchedEffect(dangerFocus,danger,dangerFailed) {
+        val f=dangerFocus ?: return@LaunchedEffect
+        val band=danger
+        if (band==null && !dangerFailed) return@LaunchedEffect
+        dangerDay=band?.days?.firstOrNull { it.date==(f.day ?: band.today) && it.values!=null }?.date
+        delay(80); dangerView.bringIntoView()
+        onDangerFocusUsed()
+    }
+    // Pull-to-refresh and the refresh button of the map: earthquakes, lightning and fires again, past the cache.
+    fun reloadEvents() { if (!eventsLoading && !lightLoading && !firesLoading) { NetCache.invalidate(); if (quakesOn) eventsLoading=true; if (lightOn) lightLoading=true; if (firesOn) firesLoading=true; eventsReload++ } }
+    PullToRefreshBox(isRefreshing=if (tab==1) eventsLoading || lightLoading || firesLoading else loading,onRefresh={
         if (tab==1) reloadEvents()
         else if (!loading) { NetCache.invalidate(); loading=true; reload++ }
     },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            val count=nearbyItems(events?.events,light?.storms,types).size
+            val count=nearbyItems(events?.events,light?.storms,types,fires?.fires).size
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
-            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed),
-                loading=eventsLoading || lightLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed)
+            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed) || (firesOn && firesFailed),
+                loading=eventsLoading || lightLoading || firesLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed,
+                fireData=fires,targetTick=targetTick)
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
-            if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed) }
-            AttributionFooter(meteoAlarm="meteo" in alertSourceSet(source) && hasMeteoAlarm(location.countryCode))
+            if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed,targetTick) }
+            // The EFFIS model forecast, below the list and also without warnings: not an official warning.
+            FireDangerSection(danger,dangerFailed,dangerDay,{ dangerDay=it },dangerZone,Modifier.bringIntoViewRequester(dangerView))
+            // Open-Meteo only with the local estimates (they are computed from its hourly forecast); EFFIS for the fire danger.
+            AttributionFooter(meteoAlarm="meteo" in alertSourceSet(source) && hasMeteoAlarm(location.countryCode),openMeteo="local" in alertSourceSet(source),effis=true)
             }
         }
     }
 }
-@Composable private fun AlertPanel(container: Color=PanelBg,border: Color=EdgeColor,modifier: Modifier=Modifier,content: @Composable ColumnScope.()->Unit) {
+@Composable internal fun AlertPanel(container: Color=PanelBg,border: Color=EdgeColor,modifier: Modifier=Modifier,content: @Composable ColumnScope.()->Unit) {
     OutlinedCard(modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.outlinedCardColors(containerColor=container,contentColor=MainText),border=BorderStroke(1.dp,border)) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content) }
 }
 @Composable private fun AlertCounts(alerts: List<UnifiedAlert>) {
@@ -241,7 +283,7 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     }
 }
 @OptIn(ExperimentalFoundationApi::class)
-@Composable private fun AlertsContent(d: AlertsData,focus: String?,onFocusUsed: ()->Unit) {
+@Composable private fun AlertsContent(d: AlertsData,focus: String?,onFocusUsed: ()->Unit,targetTick: Long=0L) {
     val ok=d.reports.all { it.error==null && !it.incomplete }
     val rows=remember(d) { alertRows(d.alerts,d.now) }
     var selected by remember(d) { mutableStateOf<UnifiedAlert?>(null) }
@@ -249,7 +291,9 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     val views=remember(d) { d.alerts.associateWith { BringIntoViewRequester() } }
     LaunchedEffect(selected) { selected?.let { delay(60); views[it]?.bringIntoView() } }
     // A notification names its warning: open its detail; a warning that is gone leaves the screen as it is.
-    LaunchedEffect(d,focus) { if (focus!=null) { d.alerts.firstOrNull { focus in alertRefs(it) }?.let { selected=it }; onFocusUsed() } }
+    // A new target first closes the opened warning; a warning that is gone then leaves nothing open.
+    LaunchedEffect(targetTick) { selected=null }
+    LaunchedEffect(d,focus,targetTick) { if (focus!=null) { selected=d.alerts.firstOrNull { focus in alertRefs(it) }; onFocusUsed() } }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         d.reports.forEach { r ->
             if (r.error!=null) Text(alertSourceTitle(r.name)+uiText(R.string.ui_nepodarilo_sa_nacitat_7b748049)+r.error+uiText(R.string.ui_to_neznamena_ze_ziadne_vystrahy_nie_su_ac01ebd6),color=WarnText,fontSize=13.sp)
@@ -312,52 +356,17 @@ private fun gutterOf(rows: List<AlertRow>): Dp {
     val clock=remember(now,z) { DateTimeFormatter.ofPattern("HH:mm").format(now.atZone(z)) }
     val gutterDp=remember(rows) { gutterOf(rows) }
     fun frac(t: Instant)=(Duration.between(from,t).toMillis()/total).coerceIn(0.0,1.0).toFloat()
-    val axisHeight=26.dp
+    val axisHeight=TimelineAxisHeight
     var cursor by remember(rows) { mutableStateOf<Instant?>(null) }
     // Same markers as the other charts: white "now" line, blue cursor while the finger is down, badges on top.
-    Box(Modifier.fillMaxWidth().pointerInput(from,to,gutterDp) {
-        awaitEachGesture {
-            val down=awaitFirstDown(requireUnconsumed=false)
-            val gutter=gutterDp.toPx()
-            // The icons have their own tap; the cursor belongs to the bars.
-            if (down.position.x<gutter) return@awaitEachGesture
-            fun pick(px: Float) { cursor=from.plusMillis((((px-gutter)/(size.width-gutter).coerceAtLeast(1f)).coerceIn(0f,1f)*total).toLong()) }
-            pick(down.position.x)
-            try {
-                do {
-                    val event=awaitPointerEvent(); val c=event.changes.firstOrNull { it.id==down.id } ?: break
-                    if (!c.pressed) break
-                    if (c.positionChanged()) { c.consume(); pick(c.position.x) }
-                } while (true)
-            } finally { cursor=null }
-        }
-    }.drawWithContent {
+    Box(Modifier.fillMaxWidth().timelineCursorInput(from,to,gutterDp) { cursor=it }.drawWithContent {
         drawContent()
-        val axisPx=axisHeight.toPx(); val pad=3.dp.toPx(); val gutter=gutterDp.toPx()
-        fun marker(t: Instant,color: Color,label: String,badgeY: Float) {
-            if (t.isBefore(from) || !t.isBefore(to)) return
-            val x=gutter+frac(t)*(size.width-gutter)
-            val m=measurer.measure(label,TextStyle(color=color,fontSize=9.sp)); val badgeH=m.size.height+2*pad
-            val bx=(x-m.size.width/2).coerceIn(pad,(size.width-m.size.width-pad).coerceAtLeast(pad))
-            drawLine(color,Offset(x,badgeY+badgeH),Offset(x,size.height-axisPx),1.dp.toPx())
-            drawRoundRect(BadgeBg,Offset(bx-pad,badgeY),Size(m.size.width+2*pad,badgeH),CornerRadius(3.dp.toPx()))
-            drawText(m,topLeft=Offset(bx,badgeY+pad))
-        }
-        marker(now,MainText,uiText(R.string.ui_teraz_e6989b57)+clock,0f)
+        val axisPx=axisHeight.toPx(); val gutter=gutterDp.toPx()
+        timelineMarker(measurer,now,MainText,uiText(R.string.ui_teraz_e6989b57)+clock,0f,from,to,gutter,axisPx)
         cursor?.let { t ->
-            marker(t,SelectedEdge,ClockFormat.format(t.atZone(z)),20.dp.toPx())
             val active=rows.mapNotNull { it.at(t) }
             val lines=if (active.isEmpty()) listOf(uiText(R.string.alert_cursor_none) to ForecastMuted) else active.take(4).map { nameOf(it) to inkOf(it) }+(if (active.size>4) listOf("+"+(active.size-4) to MainText) else emptyList())
-            val limit=Constraints(maxWidth=(size.width*.6f).toInt().coerceAtLeast(1))
-            val measured=lines.map { (s,c) ->measurer.measure(s,TextStyle(color=c,fontSize=10.sp),overflow=TextOverflow.Ellipsis,maxLines=1,constraints=limit) }
-            val boxW=measured.maxOf { it.size.width }+2*pad; val boxH=measured.sumOf { it.size.height }+2*pad
-            val cx=gutter+frac(t)*(size.width-gutter); val gap=6.dp.toPx()
-            val bx=if (cx+gap+boxW<=size.width) cx+gap else (cx-gap-boxW).coerceAtLeast(0f)
-            var ty=44.dp.toPx()
-            drawRoundRect(BadgeBg,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()))
-            drawRoundRect(SelectedEdge,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()),style=Stroke(1.dp.toPx()))
-            ty+=pad
-            measured.forEach { m ->drawText(m,topLeft=Offset(bx+pad,ty)); ty+=m.size.height }
+            timelineCursor(measurer,t,z,lines,from,to,gutter,axisPx)
         }
     }) {
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -399,9 +408,76 @@ private fun gutterOf(rows: List<AlertRow>): Dp {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().height(axisHeight)) {
+            TimelineAxis(from,to,days,z,today,gutterDp,uiText(R.string.alert_detail_hint))
+        }
+    }
+}
+/**
+ * The scrub cursor of a timeline with the icon column [gutterDp] in front: while the finger is down on the bars (not on
+ * the icons) [onCursor] gets the time under it, dragging moves it, lifting the finger clears it (null). The down is
+ * not consumed, so a tap still reaches the bars and opens what is under it.
+ */
+internal fun Modifier.timelineCursorInput(from: Instant,to: Instant,gutterDp: Dp,onCursor: (Instant?)->Unit): Modifier=pointerInput(from,to,gutterDp) {
+    val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    awaitEachGesture {
+        val down=awaitFirstDown(requireUnconsumed=false)
+        val gutter=gutterDp.toPx()
+        // The icons have their own tap; the cursor belongs to the bars.
+        if (down.position.x<gutter) return@awaitEachGesture
+        fun pick(px: Float) { onCursor(from.plusMillis((((px-gutter)/(size.width-gutter).coerceAtLeast(1f)).coerceIn(0f,1f)*total).toLong())) }
+        pick(down.position.x)
+        try {
+            do {
+                val event=awaitPointerEvent(); val c=event.changes.firstOrNull { it.id==down.id } ?: break
+                if (!c.pressed) break
+                if (c.positionChanged()) { c.consume(); pick(c.position.x) }
+            } while (true)
+        } finally { onCursor(null) }
+    }
+}
+/** The blue cursor at [t]: the line with its time badge and, beside it, the outlined label with [lines] (text, colour). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.timelineCursor(measurer: androidx.compose.ui.text.TextMeasurer,t: Instant,z: ZoneId,
+    lines: List<Pair<String,Color>>,from: Instant,to: Instant,gutter: Float,axisPx: Float) {
+    timelineMarker(measurer,t,SelectedEdge,ClockFormat.format(t.atZone(z)),20.dp.toPx(),from,to,gutter,axisPx)
+    if (lines.isEmpty()) return
+    val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    val pad=3.dp.toPx()
+    val limit=Constraints(maxWidth=(size.width*.6f).toInt().coerceAtLeast(1))
+    val measured=lines.map { (s,c) ->measurer.measure(s,TextStyle(color=c,fontSize=10.sp),overflow=TextOverflow.Ellipsis,maxLines=1,constraints=limit) }
+    val boxW=measured.maxOf { it.size.width }+2*pad; val boxH=measured.sumOf { it.size.height }+2*pad
+    val cx=gutter+(Duration.between(from,t).toMillis()/total).coerceIn(0.0,1.0).toFloat()*(size.width-gutter); val gap=6.dp.toPx()
+    val bx=if (cx+gap+boxW<=size.width) cx+gap else (cx-gap-boxW).coerceAtLeast(0f)
+    var ty=44.dp.toPx()
+    drawRoundRect(BadgeBg,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()))
+    drawRoundRect(SelectedEdge,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()),style=Stroke(1.dp.toPx()))
+    ty+=pad
+    measured.forEach { m ->drawText(m,topLeft=Offset(bx+pad,ty)); ty+=m.size.height }
+}
+/**
+ * The marker of a time over a timeline with the icon column [gutter] in front: a line down to the axis and a badge on
+ * top (the white "now" and the blue cursor of the alerts chart and of the fire danger row).
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.timelineMarker(measurer: androidx.compose.ui.text.TextMeasurer,t: Instant,color: Color,label: String,badgeY: Float,
+    from: Instant,to: Instant,gutter: Float,axisPx: Float) {
+    if (t.isBefore(from) || !t.isBefore(to)) return
+    val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    val x=gutter+(Duration.between(from,t).toMillis()/total).coerceIn(0.0,1.0).toFloat()*(size.width-gutter)
+    val pad=3.dp.toPx()
+    val m=measurer.measure(label,TextStyle(color=color,fontSize=9.sp)); val badgeH=m.size.height+2*pad
+    val bx=(x-m.size.width/2).coerceIn(pad,(size.width-m.size.width-pad).coerceAtLeast(pad))
+    drawLine(color,Offset(x,badgeY+badgeH),Offset(x,size.height-axisPx),1.dp.toPx())
+    drawRoundRect(BadgeBg,Offset(bx-pad,badgeY),Size(m.size.width+2*pad,badgeH),CornerRadius(3.dp.toPx()))
+    drawText(m,topLeft=Offset(bx,badgeY+pad))
+}
+internal val TimelineAxisHeight=26.dp
+/** The day axis under a timeline: ticks at midnight and the day names, with the (i) [hint] in the icon column. */
+@Composable internal fun TimelineAxis(from: Instant,to: Instant,days: List<Instant>,z: ZoneId,today: LocalDate,gutterDp: Dp,hint: String) {
+    val measurer=rememberTextMeasurer(); val axisHeight=TimelineAxisHeight
+    val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    fun frac(t: Instant)=(Duration.between(from,t).toMillis()/total).coerceIn(0.0,1.0).toFloat()
+    Row(Modifier.fillMaxWidth().height(axisHeight)) {
             // The hint of the chart in the corner under the icons, as the (i) of the Forecast charts.
-            Box(Modifier.width(gutterDp).fillMaxHeight(),contentAlignment=Alignment.CenterStart) { ChartHint(uiText(R.string.alert_detail_hint)) }
+            Box(Modifier.width(gutterDp).fillMaxHeight(),contentAlignment=Alignment.CenterStart) { ChartHint(hint) }
             Canvas(Modifier.weight(1f).height(axisHeight)) {
                 val labelTop=7.dp.toPx(); val ts=TextStyle(fontSize=10.sp)
                 val bounds=listOf(from)+days+listOf(to)
@@ -417,8 +493,6 @@ private fun gutterOf(rows: List<AlertRow>): Dp {
                     drawText(label,topLeft=Offset(x0+((x1-x0)-label.size.width)/2f,labelTop))
                 }
             }
-            }
-        }
     }
 }
 // The (i) of the charts: a short tap shows the hint in a bubble.

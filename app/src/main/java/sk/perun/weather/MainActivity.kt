@@ -24,7 +24,10 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        notificationIntent=intent
+        // Only a fresh launch carries a target: after a rotation or process restart (saved state) or a launch from the
+        // recent apps (the old extras of the last notification) the screen stays where it was.
+        val fromHistory=intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY!=0
+        notificationIntent=intent.takeIf { savedInstanceState==null && !fromHistory }
         publishAppShortcuts(this)
         enableEdgeToEdge()
         setContent {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -304,4 +305,14 @@ private fun restartApp(context:Context) {
     HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
     Text(stringResource(R.string.events_type_lightning),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
     SettingsChoices(stringResource(R.string.events_period),LightningSettings.Minutes.map {stringResource(R.string.events_minutes,it)},LightningSettings.Minutes.indexOf(l.minutes)) {LightningSettings.write(prefs,l.copy(minutes=LightningSettings.Minutes[it]))}
+    HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+    // Fires: period of the detections and the low confidence filter (on by default: fewer false alarms).
+    val f=rememberFireSettings()
+    Text(stringResource(R.string.events_type_fires),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+    SettingsChoices(stringResource(R.string.events_period),FireSettings.Days.map {periodName(it)},FireSettings.Days.indexOf(f.days)) {FireSettings.write(prefs,f.copy(days=FireSettings.Days[it]))}
+    val hideLow=stringResource(R.string.events_fire_hide_low)
+    Row(Modifier.fillMaxWidth().toggleable(value=f.hideLow,role=Role.Switch,onValueChange={FireSettings.write(prefs,f.copy(hideLow=it))}),verticalAlignment=Alignment.CenterVertically) {
+        Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+        Switch(checked=f.hideLow,onCheckedChange=null)
+    }
 }
