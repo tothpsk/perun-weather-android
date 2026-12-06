@@ -1,5 +1,6 @@
 package sk.perun.weather.ui
 
+import sk.perun.weather.R
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -181,9 +182,9 @@ class FiresTest : ResourceStringsTestBase() {
         assertEquals("Požiar (satelitná detekcia), farba podľa veku",legend.getJSONObject("fire").getString("label"))
         assertEquals(3,legend.getJSONObject("fire").getJSONArray("bands").length())
         assertFalse(mapLegend(true,true,500).has("fire"))
-        val popup=JSONObject(firePopupJson(v,QuakePlace("Senec","Bratislavský kraj","Slovensko"),"🔥 požiar","5. 12. 15:40",now,3))
+        val popup=JSONObject(firePopupJson(v,QuakePlace("Senec","Bratislavský kraj","Slovensko"),uiText(R.string.events_popup_fire),"5. 12. 15:40",now,3))
         assertEquals("Senec",popup.getString("title")); assertEquals("Slovensko",popup.getString("country"))
-        assertEquals("🔥 požiar",popup.getString("mag")); assertEquals("#FF6D00",popup.getString("c"))
+        assertEquals("požiar",popup.getString("mag")); assertEquals(FireGlyphD,popup.getString("icon")); assertEquals("#FF6D00",popup.getString("c"))
         assertNotEquals(FlamePx,0.0)
     }
 }

@@ -113,7 +113,7 @@ class NearbyEventsTest : ResourceStringsTestBase() {
         // Place and the muted country on one line of the bubble, then "M 2,9 · time".
         assertEquals("Tábor",pop.getString("title")); assertEquals("Česko",pop.getString("country")); assertEquals(" · ",pop.getString("sep")); assertEquals("4. 12. 23:34",pop.getString("time"))
         assertEquals(magnitudePill(e),pop.getString("mag")); assertEquals(3,pop.getInt("tick")); assertEquals(e.id,pop.getString("id"))
-        assertEquals(cssColor(magnitudeArgb(e.magnitude)),pop.getString("c"))
+        assertEquals(cssColor(magnitudeArgb(e.magnitude)),pop.getString("c")); assertEquals(QuakeGlyphD,pop.getString("icon"))
         val bare=org.json.JSONObject(quakePopupJson(e,null,"",0))
         assertEquals(e.title,bare.getString("title")); assertEquals("",bare.getString("country"))
         // Open sea or no locality: the source region stays the title, Nominatim adds region and country.

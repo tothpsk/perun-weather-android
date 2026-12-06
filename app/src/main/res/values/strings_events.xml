@@ -62,7 +62,7 @@
     <string name="events_detail_first">Prvý</string>
     <string name="events_detail_strikes">Blesky</string>
     <string name="events_strikes_in">%1$s za %2$s min</string>
-    <string name="events_popup_lightning">⚡ blesk</string>
+    <string name="events_popup_lightning">blesk</string>
     <string name="events_empty_lightning">V okruhu %1$s km nebol za posledných %2$s min zaznamenaný žiadny blesk.</string>
     <string name="events_note_lightning">Blesky zaznamenávajú satelity (EUMETSAT MTG LI nad Európou a Afrikou, NOAA GOES GLM nad Amerikou) vrátane bleskov v oblakoch. Poloha je približná (niekoľko km) a údaje môžu meškať niekoľko minút až asi pol hodiny (Meteosat posiela blesky v dávkach); farby ukazujú vek každého blesku od jeho času: červená – posledných 15 min, žltá – 15 až 30 min, sivá – staršie ako 30 min. Nie je to včasné varovanie.</string>
     <string name="events_type_count">%1$s: %2$d</string>
@@ -83,7 +83,7 @@
     <string name="events_legend_location">Zvolená lokalita</string>
     <string name="events_legend_outside">Sivé a tlmené: mimo zvolenej oblasti</string>
     <string name="events_fire">Požiar</string>
-    <string name="events_popup_fire">🔥 požiar</string>
+    <string name="events_popup_fire">požiar</string>
     <plurals name="events_detections">
         <item quantity="one">%1$s detekcia</item>
         <item quantity="few">%1$s detekcie</item>
@@ -120,7 +120,7 @@
     <string name="fire_class_very_high_short">veľmi vys.</string>
     <string name="fire_class_extreme_short">extrémne</string>
     <string name="fire_class_very_extreme_short">mim. extr.</string>
-    <string name="fire_danger_section_title">Požiarne nebezpečenstvo – modelová predpoveď</string>
+    <string name="fire_danger_section_title">Požiarne nebezpečenstvo – model</string>
     <string name="fire_danger_info_model">Predpoveď modelu ECMWF (rozlíšenie asi 8 km) zo služby EFFIS pre zvolenú lokalitu na dnes a ďalších 5 dní. Nie je to oficiálna výstraha: oficiálne výstrahy sa zobrazujú v zozname výstrah.</string>
     <string name="fire_danger_info_scale">Vyššia hodnota znamená suchšie palivo a väčšie nebezpečenstvo. Triedy a farby podľa EFFIS, každý index má vlastné hranice tried.</string>
     <string name="fire_danger_info_source">Zdroj: kanadský systém Fire Weather Index (FWI), ktorý používa EFFIS.</string>
@@ -132,7 +132,8 @@
     <string name="fwi_explain_isi">Očakávaná rýchlosť šírenia ohňa (FFMC a vietor).</string>
     <string name="fwi_explain_bui">Množstvo paliva, ktoré môže horieť (DMC a DC).</string>
     <string name="fwi_explain_fwi">Celkové požiarne nebezpečenstvo (ISI a BUI).</string>
-    <string name="tile_fire_danger">Požiarne nebezpečenstvo</string>
+    <string name="tile_fire_danger">Riziko požiaru</string>
+    <string name="fire_danger_detail_title">Požiarne nebezpečenstvo</string>
     <string name="tile_fire_danger_help">Dnešný index FWI a trieda požiarneho nebezpečenstva z modelovej predpovede EFFIS (ECMWF). Nie je to oficiálna výstraha. Ťuknutie otvorí predpoveď na 6 dní vo Výstrahách.</string>
     <string name="tile_fire_danger_none">Bez údajov</string>
     <string name="events_legend_world_quakes">Svet: zemetrasenia od M 4,5 z celého sveta.</string>

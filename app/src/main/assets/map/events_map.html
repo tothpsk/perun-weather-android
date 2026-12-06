@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;background:#323E4F;color:#E8EAF0;font:13px/1.35 s
 .qpop .leaflet-popup-content-wrapper{background:rgba(32,40,51,.96);color:#E8EAF0;border:1px solid #4B586C;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.45)}
 .qpop .leaflet-popup-tip{background:#202833;border:1px solid #4B586C;box-shadow:none}
 .qpop .leaflet-popup-content{margin:8px 12px;font:13px/1.35 system-ui,sans-serif;min-width:120px}
-.qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:#BBC4D2;font-weight:400}.ql{margin-top:2px}
+.qp{cursor:pointer}.qt{font-weight:700;font-size:14px}.qc{color:#BBC4D2;font-weight:400}.ql{margin-top:2px;display:flex;align-items:center}.ql svg{flex:none;margin-right:4px}
 @keyframes spin{to{transform:rotate(360deg)}}.bubble.busy svg{animation:spin 1s linear infinite}
 #legend{position:absolute;z-index:1001;top:8px;left:8px;right:56px;max-height:calc(100% - 16px);overflow:auto;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:rgba(32,40,51,.96);border:1px solid #4B586C;box-shadow:0 2px 6px rgba(0,0,0,.45);font-size:12px}
 #legend h3{margin:0 0 4px;font-size:13px}.lg{display:flex;align-items:center;gap:6px;margin:3px 0}.lg svg{flex:none}.lb{display:flex;flex-wrap:wrap;gap:2px 8px;margin:0 0 4px 24px;color:#BBC4D2}.lb span{display:inline-flex;align-items:center;gap:3px}.lw{margin:6px 0 0;color:#BBC4D2}
@@ -200,13 +200,15 @@ $('legend').addEventListener('click',()=>{$('legend').hidden=true});
 // Popup of a tapped dot: the app sends the texts (place, country, magnitude, time), again with the same tick when the place arrives.
 let pop=null,popId=null,popTick=null;
 function div(cls,text){const d=document.createElement('div');d.className=cls;if(text!=null)d.textContent=text;return d}
+function iconSvg(d,c){return '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="'+esc(d)+'" fill="none" stroke="'+esc(c)+'" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
 function popupContent(q){
   const el=div('qp');el.setAttribute('role','button');
   // Place and country on one line, the country muted as in the second line of the card.
   const t=div('qt',q.title);if(q.country){const c=document.createElement('span');c.className='qc';c.textContent=' \u00b7 '+q.country;t.appendChild(c)}
   el.appendChild(t);
-  // Earthquake: "2,8 ML" and the time after a gap; lightning: "(bolt) blesk - 5. 12. 16:02" (sep from the app).
-  const l=div('ql');const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode((q.sep||' \u00b7 ')+q.time));el.appendChild(l);
+  // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
+  // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
+  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode((q.sep||' \u00b7 ')+q.time));el.appendChild(l);
   // A tap on the bubble opens the detail in the list.
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
   return el;

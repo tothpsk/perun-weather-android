@@ -215,13 +215,13 @@ class LightningTest : ResourceStringsTestBase() {
         val many=(0 until MaxBolts+50).map { at(500.0+it*0.1,0.0,1) }
         val capped=strikeMapItems(many+inside,setOf(inside.id),now)
         assertEquals(MaxBolts,capped.size); assertEquals(inside.id,capped.last().getString("id"))
-        val pop=JSONObject(strikePopupJson(inside,QuakePlace("Trnava","Trnavský kraj","Slovensko"),"⚡ blesk","5. 12. 16:02",now,4))
+        val pop=JSONObject(strikePopupJson(inside,QuakePlace("Trnava","Trnavský kraj","Slovensko"),uiText(R.string.events_popup_lightning),"5. 12. 16:02",now,4))
         // Place in bold, the country muted on the same line (the page adds " · ").
         assertEquals("Trnava",pop.getString("title")); assertEquals("Slovensko",pop.getString("country"))
         assertEquals(BoltPx,pop.getDouble("r"),0.0)
         // Without a locality the region, then the country once.
         JSONObject(strikePopupJson(inside,QuakePlace("","","Slovensko"),"x","t",now,1)).let { assertEquals("Slovensko",it.getString("title")); assertEquals("",it.getString("country")) }
-        assertEquals("⚡ blesk",pop.getString("mag")); assertEquals(" · ",pop.getString("sep")); assertEquals("5. 12. 16:02",pop.getString("time"))
+        assertEquals("blesk",pop.getString("mag")); assertEquals(BoltGlyphD,pop.getString("icon")); assertEquals(" · ",pop.getString("sep")); assertEquals("5. 12. 16:02",pop.getString("time"))
         assertEquals("#FF5252",pop.getString("c")); assertEquals(4,pop.getInt("tick")); assertEquals(inside.id,pop.getString("id"))
     }
 

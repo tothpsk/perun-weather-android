@@ -1,5 +1,6 @@
 package sk.perun.weather.ui
 
+import sk.perun.weather.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,5 +57,15 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
         assertEquals("Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).",worldNote(false,false,true))
         assertEquals(null,worldNote(false,false,false))
         assertEquals(worldNote(true,true,true),mapLegend(true,true,1000,true).getString("world"))
+    }
+
+    @Test fun mapDrawsTheGlyphsOfTheApp() {
+        val html=sequenceOf(java.io.File("src/main/assets/map/events_map.html"),java.io.File("app/src/main/assets/map/events_map.html")).first { it.exists() }.readText()
+        // The bolt and the flame on the map are the same path strings as the app's glyphs; the popups get them from the app.
+        assertTrue(html.contains("const BoltD='$BoltGlyphD';"))
+        assertTrue(html.contains("const FlameD='$FireGlyphD';"))
+        assertTrue(html.contains("iconSvg(q.icon,q.c)"))
+        // No emoji in the bubbles any more.
+        listOf(R.string.events_popup_lightning,R.string.events_popup_fire).forEach { id -> assertTrue(uiText(id).all { it.code<0x2000 }) }
     }
 }

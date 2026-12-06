@@ -126,22 +126,25 @@ internal fun mapCall(name: String,json: String): String {
     return "(function(){var m=window.PerunEventsMap;if(!m){var e=document.getElementById('msg');if(e){e.textContent='PerunEventsMap missing';e.hidden=false}return}m.$name($arg)})()"
 }
 
-/** The popup of a dot: place with the muted country (or the source region), then "M 4,6 · time" with the magnitude in its colour; formatted by the app. */
+/**
+ * The popups: place with the muted country (or the source region), then the icon of the event (the path of its glyph in
+ * the pills and cards, drawn by the page as a 14 px outline) and "M 4,6 · time" with the magnitude in its colour.
+ */
 internal fun quakePopupJson(e: NearbyEvent,place: QuakePlace?,time: String,tick: Int): String =
     JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",quakeDotPx(e.magnitude))
         .put("title",quakeTitle(e,place)).put("country",popupCountry(quakeTitle(e,place),quakeCountry(e,place))).put("mag",magnitudePill(e)).put("sep"," · ").put("time",time)
-        .put("c",cssColor(magnitudeArgb(e.magnitude))).toString()
-/** The popup of a bolt: "place · country" of its storm on one line, "⚡ blesk" in the colour of the strike's age and the time of that strike. */
+        .put("c",cssColor(magnitudeArgb(e.magnitude))).put("icon",QuakeGlyphD).toString()
+/** The popup of a bolt: "place · country" of its storm on one line, the bolt and "blesk" in the colour of the strike's age and the time of that strike. */
 internal fun strikePopupJson(s: Strike,place: QuakePlace?,label: String,time: String,now: Instant,tick: Int): String =
     JSONObject().put("id",s.id).put("tick",tick).put("lat",s.latitude).put("lon",s.longitude).put("r",BoltPx)
         .put("title",stormTitle(place)).put("country",popupCountry(stormTitle(place),stormCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
-        .put("c",cssColor(strikeAge(s.time,now).argb)).toString()
+        .put("c",cssColor(strikeAge(s.time,now).argb)).put("icon",BoltGlyphD).toString()
 
-/** The popup of a flame: "place · country" of its fire, "🔥 požiar" in the colour of the detection's age and its time. */
+/** The popup of a flame: "place · country" of its fire, the flame and "požiar" in the colour of the detection's age and its time. */
 internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,time: String,now: Instant,tick: Int): String =
     JSONObject().put("id",d.id).put("tick",tick).put("lat",d.latitude).put("lon",d.longitude).put("r",FlamePx)
         .put("title",fireTitle(place)).put("country",popupCountry(fireTitle(place),fireCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
-        .put("c",cssColor(fireAge(d.time,now).argb)).toString()
+        .put("c",cssColor(fireAge(d.time,now).argb)).put("icon",FireGlyphD).toString()
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
 internal data class MapTarget(val id: String,val latitude: Double,val longitude: Double,val r: Double)

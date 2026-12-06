@@ -195,7 +195,7 @@ private fun dangerClassName(c: FireDangerClass)=uiText(c.short).replaceFirstChar
         Row(Modifier.fillMaxWidth().clickable(onClickLabel=uiText(R.string.alert_detail_close),onClick=onClose),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             GlyphIcon(Glyph.Fire,text,22.dp)
-            Text(uiText(R.string.tile_fire_danger),Modifier.weight(1f),color=FdText,fontSize=17.sp,fontWeight=FontWeight.Bold)
+            Text(uiText(R.string.fire_danger_detail_title),Modifier.weight(1f),color=FdText,fontSize=17.sp,fontWeight=FontWeight.Bold)
             DangerLevelPill(c)
         }
         Section(uiText(R.string.alert_detail_validity)) {
