@@ -68,6 +68,9 @@ class EventSortTest {
         // Up is ascending: the defaults are newest down, nearest up, strongest down, A-Z up.
         assertEquals(listOf(false,true,false,true),EventSort.entries.map { EventOrder(it).ascending })
         assertEquals(listOf(true,false,true,false),EventSort.entries.map { EventOrder(it,reversed=true).ascending })
+        // The direction icon: each tap turns the current sort around, two taps back to its default.
+        val n=EventOrder(EventSort.Strength,true)
+        assertTrue(n.direction(!n.reversed).ascending); assertEquals(n,n.direction(!n.reversed).let { it.direction(!it.reversed) })
         // Another sort starts in its default direction; the same one keeps it.
         val r=EventOrder(EventSort.Nearest).direction(true)
         assertTrue(r.choose(EventSort.Nearest).reversed); assertFalse(r.choose(EventSort.Alphabetical).reversed)

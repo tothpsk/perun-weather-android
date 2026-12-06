@@ -48,7 +48,7 @@
     <string name="events_sort_az">A–Z</string>
     <string name="events_sort_by_type">by type</string>
     <string name="events_sort_group">Group by type</string>
-    <string name="events_sort_direction">Direction</string>
+    <string name="events_sort_reverse">Reverse order</string>
     <string name="events_sort_newest_first">Newest first</string>
     <string name="events_sort_oldest_first">Oldest first</string>
     <string name="events_sort_nearest_first">Nearest first</string>

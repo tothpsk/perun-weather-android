@@ -50,7 +50,7 @@
     <string name="events_sort_az">Abecedne</string>
     <string name="events_sort_by_type">podľa typu</string>
     <string name="events_sort_group">Zoskupiť podľa typu</string>
-    <string name="events_sort_direction">Smer</string>
+    <string name="events_sort_reverse">Obrátiť poradie</string>
     <string name="events_sort_newest_first">Najnovšie prvé</string>
     <string name="events_sort_oldest_first">Najstaršie prvé</string>
     <string name="events_sort_nearest_first">Najbližšie prvé</string>

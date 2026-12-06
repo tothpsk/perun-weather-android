@@ -314,7 +314,6 @@ private fun EventSort.label()=when (this) {
     EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
     EventSort.Strength ->R.string.events_sort_strength; EventSort.Alphabetical ->R.string.events_sort_az
 }
-private fun sortArrow(ascending: Boolean)=if (ascending) "\u2191" else "\u2193"
 private fun EventSort.directionLabel(reversed: Boolean)=when (this) {
     EventSort.Newest ->if (reversed) R.string.events_sort_oldest_first else R.string.events_sort_newest_first
     EventSort.Nearest ->if (reversed) R.string.events_sort_farthest_first else R.string.events_sort_nearest_first
@@ -325,18 +324,22 @@ private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQu
 // A group heading names the storms, not the lightning of the type pill.
 private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
 
-/** "Najblizsie - podla typu" and the sort icon at the end of the list title; a tap on either opens the menu. */
+/**
+ * "Najblizsie - podla typu" (a tap opens the menu of sorts and grouping) and the direction icon at the end of the list
+ * title: each tap on the icon turns the current sort around, its arrow shows the direction (up ascending, down descending).
+ */
 @Composable private fun SortButton(order: EventOrder,onOrder: (EventOrder)->Unit) {
     var open by remember { mutableStateOf(false) }
     val byType=uiText(R.string.events_sort_by_type).takeIf { order.groups }
-    val summary=listOfNotNull(uiText(order.sort.label())+" "+sortArrow(order.ascending),byType).joinToString(" \u00B7 ")
-    // Spoken without the arrow: "Sila, najslabsie prve, podla typu".
-    val description=uiText(R.string.events_sort_description,listOfNotNull(uiText(order.sort.label()),uiText(order.sort.directionLabel(order.reversed)),byType).joinToString(", "))
+    val summary=listOfNotNull(uiText(order.sort.label()),byType).joinToString(" \u00B7 ")
+    val description=uiText(R.string.events_sort_description,summary)
+    val direction=uiText(order.sort.directionLabel(order.reversed))
+    val reverse=uiText(R.string.events_sort_reverse)
+    Row(verticalAlignment=Alignment.CenterVertically) {
     Box {
-        Row(Modifier.heightIn(min=40.dp).clip(RoundedCornerShape(50)).clickable(role=Role.Button) { open=true }.semantics { contentDescription=description }.padding(start=8.dp,end=4.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(50)).clickable(role=Role.Button) { open=true }.semantics { contentDescription=description }.padding(horizontal=8.dp),
+            contentAlignment=Alignment.Center) {
             Text(summary,color=ForecastMuted,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.clearAndSetSemantics { })
-            GlyphIcon(Glyph.Sort,ForecastMuted,20.dp)
         }
         DropdownMenu(expanded=open,onDismissRequest={ open=false },containerColor=EvPanel,border=BorderStroke(1.dp,EvEdge),shape=RoundedCornerShape(12.dp)) {
             Text(uiText(R.string.events_sort_title),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp))
@@ -344,17 +347,7 @@ private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.strin
                 val on=s==order.sort
                 DropdownMenuItem(text={ Text(uiText(s.label()),color=EvText,fontWeight=if (on) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon={ RadioButton(selected=on,onClick=null,colors=RadioButtonDefaults.colors(selectedColor=EvAccent,unselectedColor=ForecastMuted)) },
-                    onClick={ onOrder(order.choose(s)) },modifier=Modifier.semantics { selected=on })
-            }
-            HorizontalDivider(Modifier.padding(vertical=4.dp),color=EvEdge)
-            // The direction in the words of the chosen sort, its arrow on the right (up ascending, down descending).
-            Text(uiText(R.string.events_sort_direction),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp))
-            listOf(false,true).forEach { r ->
-                val on=r==order.reversed
-                DropdownMenuItem(text={ Text(uiText(order.sort.directionLabel(r)),color=EvText,fontWeight=if (on) FontWeight.SemiBold else FontWeight.Normal) },
-                    leadingIcon={ RadioButton(selected=on,onClick=null,colors=RadioButtonDefaults.colors(selectedColor=EvAccent,unselectedColor=ForecastMuted)) },
-                    trailingIcon={ Text(sortArrow(order.sort.ascending!=r),color=ForecastMuted,fontSize=16.sp,modifier=Modifier.clearAndSetSemantics { }) },
-                    onClick={ onOrder(order.direction(r)) },modifier=Modifier.semantics { selected=on })
+                    onClick={ onOrder(order.choose(s)); open=false },modifier=Modifier.semantics { selected=on })
             }
             HorizontalDivider(Modifier.padding(vertical=4.dp),color=EvEdge)
             val locked=order.sort==EventSort.Strength
@@ -363,8 +356,14 @@ private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.strin
                     if (locked) Text(uiText(R.string.events_sort_group_strength),color=ForecastMuted,fontSize=12.sp)
                 } },
                 leadingIcon={ Checkbox(checked=order.groups,onCheckedChange=null,enabled=!locked,colors=CheckboxDefaults.colors(checkedColor=EvAccent,uncheckedColor=ForecastMuted,checkmarkColor=EvPanel,disabledCheckedColor=EvAccent.copy(alpha=.45f))) },
-                enabled=!locked,onClick={ onOrder(order.toggleGroup()) })
+                enabled=!locked,onClick={ onOrder(order.toggleGroup()); open=false })
         }
+    }
+    // Own 48 dp target; spoken as the direction in words, the action as "Obratit poradie".
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role=Role.Button,onClickLabel=reverse) { onOrder(order.direction(!order.reversed)) }
+        .semantics { contentDescription=direction },contentAlignment=Alignment.Center) {
+        GlyphIcon(if (order.ascending) Glyph.SortUp else Glyph.Sort,ForecastMuted,20.dp)
+    }
     }
 }
 
