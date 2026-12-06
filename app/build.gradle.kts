@@ -13,7 +13,7 @@ android {
         minSdk = 35
         targetSdk = 35
         versionCode = ((System.currentTimeMillis() / 1000 - 1767225600) / 60).toInt()
-        versionName = "1.5.2"
+        versionName = "1.6.0"
         manifestPlaceholders["appLabel"] = "Perun Weather"
     }
 
