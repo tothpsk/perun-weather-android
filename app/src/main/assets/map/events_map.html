@@ -65,10 +65,10 @@ function create(labels){
   if(S.map)return true;
   if(!window.L||window.__leafletFailed){show((labels&&labels.failed)||'Leaflet could not be loaded (unpkg.com).');return false}
   // A view from the start, so layers and fitBounds always have one.
-  const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:10,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
+  const map=L.map('map',{center:[48.7,19.1],zoom:5,minZoom:1,maxZoom:12,zoomSnap:.5,worldCopyJump:true,renderer:L.canvas({tolerance:8})});
   S.map=map;map.attributionControl.setPrefix('Leaflet');
   // Only the required credit "Leaflet | (c) OpenStreetMap contributors"; the event sources are in the source line under the list.
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,maxNativeZoom:12,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   // Scale bar as on the Maps screen.
   L.control.scale({position:'bottomleft',metric:true,imperial:false}).addTo(map);
   S.dots=L.layerGroup().addTo(map);

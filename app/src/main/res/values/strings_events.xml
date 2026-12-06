@@ -120,12 +120,13 @@
     <string name="fire_class_very_high_short">veľmi vys.</string>
     <string name="fire_class_extreme_short">extrémne</string>
     <string name="fire_class_very_extreme_short">mim. extr.</string>
-    <string name="fire_danger_section_title">Požiarne nebezpečenstvo (EFFIS) – predpoveď</string>
+    <string name="fire_danger_section_title">Požiarne nebezpečenstvo – predpoveď</string>
     <string name="fire_danger_model_note">Modelová predpoveď, nie oficiálna výstraha.</string>
     <string name="fire_danger_info_model">Predpoveď modelu ECMWF (rozlíšenie asi 8 km) zo služby EFFIS pre zvolenú lokalitu na dnes a ďalších 5 dní. Nie je to oficiálna výstraha: oficiálne výstrahy sa zobrazujú v zozname výstrah.</string>
     <string name="fire_danger_info_scale">Vyššia hodnota znamená suchšie palivo a väčšie nebezpečenstvo. Triedy a farby podľa EFFIS, každý index má vlastné hranice tried.</string>
     <string name="fire_danger_info_source">Zdroj: kanadský systém Fire Weather Index (FWI), ktorý používa EFFIS.</string>
-    <string name="fire_danger_grid_hint">Ťukni na deň pre podrobnosti.</string>
+    <string name="fire_danger_timeline_hint">Ťukni na deň na časovej osi: podrobnosti sa otvoria pod ňou.</string>
+    <string name="fire_danger_details">Podrobnosti</string>
     <string name="fwi_explain_ffmc">Vlhkosť jemného povrchového paliva (opad, ihličie, tenké halúzky) – ako ľahko oheň vznikne.</string>
     <string name="fwi_explain_dmc">Vlhkosť stredne hlbokej vrstvy rozkladajúcej sa organickej hmoty.</string>
     <string name="fwi_explain_dc">Vlhkosť hlbokých zhutnených vrstiev – dlhodobé sucho, tlenie.</string>
@@ -133,6 +134,6 @@
     <string name="fwi_explain_bui">Množstvo paliva, ktoré môže horieť (DMC a DC).</string>
     <string name="fwi_explain_fwi">Celkové požiarne nebezpečenstvo (ISI a BUI).</string>
     <string name="tile_fire_danger">Požiarne nebezpečenstvo</string>
-    <string name="tile_fire_danger_help">Dnešná trieda požiarneho nebezpečenstva podľa indexu FWI z modelovej predpovede EFFIS (ECMWF) a pásmo na 6 dní. Nie je to oficiálna výstraha. Ťuknutie otvorí podrobnosti vo Výstrahách.</string>
+    <string name="tile_fire_danger_help">Dnešný index FWI a trieda požiarneho nebezpečenstva z modelovej predpovede EFFIS (ECMWF). Nie je to oficiálna výstraha. Ťuknutie otvorí predpoveď na 6 dní vo Výstrahách.</string>
     <string name="tile_fire_danger_none">Bez údajov</string>
 </resources>

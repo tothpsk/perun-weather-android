@@ -114,12 +114,13 @@
     <string name="fire_class_very_high_short">"very high"</string>
     <string name="fire_class_extreme_short">"extreme"</string>
     <string name="fire_class_very_extreme_short">"v. extreme"</string>
-    <string name="fire_danger_section_title">"Fire danger (EFFIS) – forecast"</string>
+    <string name="fire_danger_section_title">"Fire danger – forecast"</string>
     <string name="fire_danger_model_note">"Model forecast, not an official warning."</string>
     <string name="fire_danger_info_model">"ECMWF model forecast (about 8 km resolution) from EFFIS for the selected location, today and the next 5 days. It is not an official warning: official warnings appear in the alert list."</string>
     <string name="fire_danger_info_scale">"A higher value means drier fuel and greater danger. Classes and colours follow EFFIS; each index has its own class thresholds."</string>
     <string name="fire_danger_info_source">"Source: the Canadian Fire Weather Index (FWI) system used by EFFIS."</string>
-    <string name="fire_danger_grid_hint">"Tap a day for details."</string>
+    <string name="fire_danger_timeline_hint">"Tap a day on the timeline: the details open below it."</string>
+    <string name="fire_danger_details">"Details"</string>
     <string name="fwi_explain_ffmc">"Moisture of fine surface fuels (litter, needles, thin twigs) – how easily a fire ignites."</string>
     <string name="fwi_explain_dmc">"Moisture of the moderately deep layer of decaying organic matter."</string>
     <string name="fwi_explain_dc">"Moisture of deep compact layers – long-term drought, smouldering."</string>
@@ -127,6 +128,6 @@
     <string name="fwi_explain_bui">"Fuel available to burn (DMC and DC)."</string>
     <string name="fwi_explain_fwi">"Overall fire danger (ISI and BUI)."</string>
     <string name="tile_fire_danger">"Fire danger"</string>
-    <string name="tile_fire_danger_help">"Today\'s fire danger class by the FWI of the EFFIS model forecast (ECMWF) and a 6-day band. It is not an official warning. A tap opens the details in Alerts."</string>
+    <string name="tile_fire_danger_help">"Today\'s FWI and fire danger class from the EFFIS model forecast (ECMWF). It is not an official warning. A tap opens the 6-day forecast in Alerts."</string>
     <string name="tile_fire_danger_none">"No data"</string>
 </resources>

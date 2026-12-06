@@ -502,21 +502,19 @@ private fun tileCell(s:TkSpec,navigation:OverviewNavigation,onHelp:(HelpSpec)->U
 }
 
 /**
- * Fire danger (EFFIS model forecast): today's class and FWI with a mini band of six days. The tile opens today, a bar
- * its day, in the fire danger section of the Alerts tab.
+ * Fire danger (EFFIS model forecast): today's FWI as the main value, the class name in its colour (lightened where too
+ * dark to read, fireTileLook) and the flame in the class colour. The tile opens today in the fire danger section of Alerts.
  */
 private fun fireTile(band:FireDangerBand?,navigation:OverviewNavigation):TkSpec {
-    val today=band?.days?.firstOrNull()
-    val v=today?.values
-    val cls=v?.let { fireDangerClass(it.fwi) }
+    val look=fireTileLook(band)
     val title=uiText(R.string.tile_fire_danger)
-    return TkSpec(OverviewTileId.FireDanger,title,cls?.let { Color(it.argb) } ?: Grey,cls?.let { uiText(it.label) } ?: uiText(R.string.tile_fire_danger_none),null,
-        open={ navigation.openAlerts(DangerFocusPrefix+(today?.date?.toString() ?: "")) }) {
-        if(band==null || v==null || cls==null) Text(uiText(R.string.tile_fire_danger_none),color=ForecastMuted,fontSize=13.sp)
-        else {
-            Text(uiText(cls.label).replaceFirstChar { it.titlecase(appLocale()) },fontSize=17.sp,fontWeight=FontWeight.SemiBold,color=OverviewText,maxLines=1,overflow=TextOverflow.Ellipsis)
-            Sub("FWI "+FwiIndex.FWI.format(v.fwi))
-            FireDangerMiniBand(band,{ d -> navigation.openAlerts(DangerFocusPrefix+d) })
+    val name=look?.let { uiText(it.dangerClass.label).replaceFirstChar { c-> c.titlecase(appLocale()) } }
+    return TkSpec(OverviewTileId.FireDanger,title,look?.let { Color(it.text) } ?: Grey,name ?: uiText(R.string.tile_fire_danger_none),null,
+        open={ navigation.openAlerts(DangerFocusPrefix+(band?.today?.toString() ?: "")) }) {
+        if(look==null || name==null) Text(uiText(R.string.tile_fire_danger_none),color=ForecastMuted,fontSize=13.sp)
+        else TileBody(graphic={ TkFlameGraphic(Color(look.fill),Color(look.outline ?: look.fill)) }) {
+            Text(look.value,fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=OverviewText,maxLines=1,softWrap=false)
+            Sub(name,Color(look.text))
         }
     }
 }

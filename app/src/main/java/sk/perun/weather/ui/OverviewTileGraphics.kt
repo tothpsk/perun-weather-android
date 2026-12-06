@@ -54,6 +54,7 @@ private fun tileBounds(g:Glyph):Rect=when(g) {
     Glyph.SeaLevel,Glyph.SeaLevelDown->Rect(3.88f,5.18f,20.12f,18.8f)
     Glyph.Wave->Rect(2.88f,5.88f,21.12f,18.14f)
     Glyph.SeaPeriod->Rect(2.87f,2.87f,21.13f,21.13f)
+    Glyph.Fire->Rect(5.8f,5.2f,18.2f,21.5f)
     else->Rect(0f,0f,24f,24f)
 }
 
@@ -74,6 +75,19 @@ private inline fun DrawScope.fitted(b:Rect,line:Float,content:DrawScope.(k:Float
     Canvas(Modifier.size(fitSize(b,long,line))) {
         val l=line.toPx()
         fitted(b,l) { k-> drawGlyphLayers(g,color,muted,turn,l/k) }
+    }
+}
+
+/** The flame of the fire danger tile: filled with [fill] and drawn with the [line] colour (lighter for a dark class). */
+@Composable internal fun TkFlameGraphic(fill:Color,line:Color,long:Dp=TileLong) {
+    val b=tileBounds(Glyph.Fire)
+    val shape=Glyph.Fire.layers.first().path
+    Canvas(Modifier.size(fitSize(b,long,TileLine))) {
+        val l=TileLine.toPx()
+        fitted(b,l) { k->
+            drawPath(shape,fill)
+            drawPath(shape,line,style=Stroke(l/k,join=StrokeJoin.Round))
+        }
     }
 }
 

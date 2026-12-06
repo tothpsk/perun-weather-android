@@ -139,7 +139,7 @@ private fun NearbyItem.target(): MapTarget = when (this) {
 }
 // How close a card and the zoom button fly: earthquakes in their wide radius, storms closer, fires closest.
 private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; else ->6 }
-private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->9; is NearbyItem.Fire ->11; else ->8 }
+private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; is NearbyItem.Fire ->12; else ->9 }
 
 /**
  * The "Nearby events" tab of the Alerts screen: map, type pills, list title, one list of the selected types with details

@@ -95,4 +95,56 @@ class FireDangerTest : ResourceStringsTestBase() {
         assertEquals("ISI 14,1",dangerComponents(FwiValues(41.23,14.06,null,null,null,null),sk))
         assertTrue(dangerMainLine(FwiValues(75.0,null,null,null,null,null),sk).startsWith("Mimoriadne extrémne"))
     }
+
+    private fun band(today: LocalDate,fwi: List<Double?>)=FireDangerBand(48.15,17.11,today,
+        fwi.mapIndexed { i,x -> FireDangerDay(today.plusDays(i.toLong()),x?.let { FwiValues(it,null,null,null,null,null) }) },java.time.Instant.EPOCH)
+
+    @Test fun daySegmentsFollowMidnightsAndClasses() {
+        val z=java.time.ZoneId.of("Europe/Bratislava")
+        val b=band(LocalDate.of(2026,7,1),listOf(0.4,15.0,30.0,45.0,null,80.0))
+        val s=dangerSegments(b,z)
+        assertEquals(6,s.size)
+        assertEquals(0f,s.first().start,1e-6f); assertEquals(1f,s.last().end,1e-6f)
+        s.zipWithNext().forEach { (a,c) -> assertEquals(a.end,c.start,1e-6f) }
+        s.forEach { assertEquals(1f/6,it.end-it.start,1e-5f) }
+        assertEquals(listOf(FireDangerClass.Low,FireDangerClass.Moderate,FireDangerClass.High,FireDangerClass.VeryHigh,null,FireDangerClass.VeryExtreme),s.map { it.dangerClass })
+        assertEquals(LocalDate.of(2026,7,1),dangerDayAt(s,0f)?.date)
+        assertEquals(LocalDate.of(2026,7,3),dangerDayAt(s,.4f)?.date)
+        assertEquals(LocalDate.of(2026,7,6),dangerDayAt(s,1f)?.date)
+        // The day of the clock change (25 October 2026) has 25 hours, so its segment is longer.
+        val autumn=dangerSegments(band(LocalDate.of(2026,10,24),List(6) { 1.0 }),z)
+        assertEquals(25.0/(6*24+1),(autumn[1].end-autumn[1].start).toDouble(),1e-5)
+        val (from,to)=dangerRange(b,z)
+        assertEquals(LocalDate.of(2026,7,1).atStartOfDay(z).toInstant(),from); assertEquals(LocalDate.of(2026,7,7).atStartOfDay(z).toInstant(),to)
+    }
+
+    @Test fun classColoursAreReadableOnThePanels() {
+        // Light classes keep their colour; dark ones are lightened in their own hue to 4.5:1 on the panel.
+        assertEquals(0xFF9CFFC0,FireDangerClass.Low.textArgb())
+        assertEquals(0xFFE6AC00,FireDangerClass.High.textArgb())
+        FireDangerClass.entries.forEach {
+            assertTrue(it.name,contrastOf(it.textArgb(),FirePanelArgb)>=4.5)
+            assertTrue(it.name,contrastOf(it.argb,it.inkArgb())>=4.5)
+        }
+        val veryExtreme=FireDangerClass.VeryExtreme.textArgb()
+        assertTrue(veryExtreme!=FireDangerClass.VeryExtreme.argb)
+        assertTrue(((veryExtreme shr 16) and 0xFF)>((veryExtreme and 0xFF)))   // still a crimson, not grey
+        assertTrue(veryExtreme!=FireDangerClass.Extreme.textArgb())
+        // Only the dark classes get an outline; the fill of the badge is white text on dark, near black on light.
+        assertEquals(listOf(FireDangerClass.Extreme,FireDangerClass.VeryExtreme),FireDangerClass.entries.filter { it.outlineArgb()!=null })
+        assertEquals(0xFF10131A,FireDangerClass.Low.inkArgb()); assertEquals(0xFFFFFFFF,FireDangerClass.VeryExtreme.inkArgb())
+    }
+
+    @Test fun tileShowsTodaysFwiAndClass() {
+        val sk=Locale.forLanguageTag("sk-SK")
+        val today=LocalDate.of(2026,12,6)
+        val low=fireTileLook(band(today,listOf(0.39,30.0)),sk)!!
+        assertEquals("FWI 0,4",low.value); assertEquals(FireDangerClass.Low,low.dangerClass)
+        assertEquals(0xFF9CFFC0,low.text); assertEquals(0xFF9CFFC0,low.fill); assertNull(low.outline)
+        val top=fireTileLook(band(today,listOf(75.0)),Locale.ENGLISH)!!
+        assertEquals("FWI 75.0",top.value); assertEquals(FireDangerClass.VeryExtreme,top.dangerClass)
+        assertEquals(FireDangerClass.VeryExtreme.argb,top.fill); assertEquals(top.text,top.outline)
+        assertNull(fireTileLook(band(today,listOf(null,5.0)),sk))
+        assertNull(fireTileLook(null,sk))
+    }
 }
