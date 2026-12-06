@@ -4,6 +4,12 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Alerts, Nearby events: the opened fire no longer repeats "© European Union, Copernicus EMS – EFFIS/GWIS" under its sources. The EFFIS credit stays in the (i) under the list, in the footer and in the More sheet; the Copernicus Sentinel and NASA FIRMS credits of the fire stay in the detail.
+- Settings, backup: the exported settings no longer contain what the notifications already announced (warnings, earthquakes, fires, storms, the fire danger day and whether a rule currently holds). Restored on another phone this used to keep those notifications quiet. Replace in the import now deletes only the settings and keeps this bookkeeping of the phone, so nothing is announced twice, and the preview counts only the settings that are restored.
+- Android backup and transfer to a new phone leave out the same caches and state as the in-app backup: the place names of nearby events, the warnings kept for the widgets, the model availability, the last position of Current location and a pending widget restore.
+
 ## [1.6.0] - 2026-12-06
 
 ### Added

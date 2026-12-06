@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Auto Backup (cloud) and device-to-device transfer: everything as before, except the stores that the in-app
+  backup also leaves out (BackupSkipStores in AppSettingsScreen.kt; a unit test keeps both lists equal): the place name
+  cache of nearby events, the cached warnings of the widgets, the model availability cache, the last fix of the Current
+  location and the pending widget restore. Single notification state keys cannot be excluded here (Auto Backup works
+  per file), so perun_notifications is backed up whole as before.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="perun_widget_alerts.xml" />
+        <exclude domain="sharedpref" path="perun_quake_places.xml" />
+        <exclude domain="sharedpref" path="perun_model_availability.xml" />
+        <exclude domain="sharedpref" path="perun_current_location.xml" />
+        <exclude domain="sharedpref" path="perun_widget_restore.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="perun_widget_alerts.xml" />
+        <exclude domain="sharedpref" path="perun_quake_places.xml" />
+        <exclude domain="sharedpref" path="perun_model_availability.xml" />
+        <exclude domain="sharedpref" path="perun_current_location.xml" />
+        <exclude domain="sharedpref" path="perun_widget_restore.xml" />
+    </device-transfer>
+</data-extraction-rules>

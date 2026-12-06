@@ -169,7 +169,9 @@ class FiresTest : ResourceStringsTestBase() {
         assertEquals("Contains modified Copernicus Sentinel data 2026",sentinelCredit(listOf(v,s),now,ZoneOffset.UTC))
         assertNull(sentinelCredit(listOf(v),now,ZoneOffset.UTC))
         val f=firesOf(listOf(v,s),lat,lon).single()
-        assertEquals("© European Union, Copernicus EMS – EFFIS/GWIS · Contains modified Copernicus Sentinel data 2026 · NASA FIRMS (LANCE)",fireCredit(f,now,ZoneOffset.UTC))
+        // The detail does not repeat the EFFIS credit (it is in the (i), the footer and More), only Sentinel and FIRMS.
+        assertEquals("Contains modified Copernicus Sentinel data 2026 · NASA FIRMS (LANCE)",fireCredit(f,now,ZoneOffset.UTC))
+        assertFalse(fireCredit(f,now,ZoneOffset.UTC)!!.contains("European Union"))
         val items=fireMapItems(listOf(v,s,m),setOf("D:v","D:s"),now)
         // Outside first (drawn below), then inside oldest to newest; colour by age, flame size as the bolt.
         assertEquals(listOf("D:m","D:s","D:v"),items.map { it.getString("id") })

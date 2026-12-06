@@ -163,10 +163,16 @@ private enum class SettingsPage(val titleRes:Int) {
 // background refresh, the shown day of a widget). The widgets are also kept by kind, see WidgetBackup.
 private const val BackupVersion=1
 private val BackupSkip=listOf("apikey","api_key","token","secret","password")
-private val BackupSkipStores=setOf("perun_widget_alerts","perun_quake_places","perun_model_availability","perun_current_location",WidgetBackup.PendingStore)
-private val BackupSkipKeys=mapOf("perun_background" to setOf("lastAttempt","lastSuccess","lastSkipReason"),"perun_notifications" to setOf("sentAlerts"))
+// Also left out of Android Auto Backup and device transfer (res/xml/data_extraction_rules.xml, kept equal by a test).
+internal val BackupSkipStores=setOf("perun_widget_alerts","perun_quake_places","perun_model_availability","perun_current_location",WidgetBackup.PendingStore)
+// The bookkeeping of the notifications: the warnings, earthquakes and fires already announced, and per rule and place
+// "rule_<id>_<place>" (a rule holds now), "rule_<id>_nbl_<place>" (the storm announced) and "rule_<id>_nbd_<place>" (the day
+// of fire danger announced). Restored on another phone it would keep quiet what was never shown there.
+private val BackupSkipKeys=mapOf("perun_background" to setOf("lastAttempt","lastSuccess","lastSkipReason"),"perun_notifications" to setOf("sentAlerts","nearbyQuakes","nearbyFires"))
+private val BackupSkipPrefixes=mapOf("perun_notifications" to listOf("rule_"))
 internal fun backupKeeps(store:String,key:String):Boolean =
-    store.startsWith("perun_") && store !in BackupSkipStores && key !in BackupSkipKeys[store].orEmpty() && !WidgetBackup.isState(store,key) && BackupSkip.none {key.lowercase().contains(it)}
+    store.startsWith("perun_") && store !in BackupSkipStores && key !in BackupSkipKeys[store].orEmpty() && BackupSkipPrefixes[store].orEmpty().none {key.startsWith(it)} &&
+        !WidgetBackup.isState(store,key) && BackupSkip.none {key.lowercase().contains(it)}
 private fun backupStoreNames(context:Context):List<String> =
     (File(context.applicationInfo.dataDir,"shared_prefs").listFiles() ?: emptyArray()).map {it.nameWithoutExtension}.filter {it.startsWith("perun_") && it !in BackupSkipStores}.sorted()
 private fun backupTyped(v:Any?):JSONObject? {
@@ -206,7 +212,7 @@ internal fun previewConfiguration(raw:String):BackupPreview {
     require(root.optString("app")=="perun-weather" && root.optInt("version") in 1..BackupVersion)
     val stores=root.getJSONObject("stores")
     val counts=LinkedHashMap<String,Int>()
-    stores.keys().forEach {name->if(name.startsWith("perun_") && name !in BackupSkipStores) counts[name]=stores.getJSONObject(name).length()}
+    stores.keys().forEach {name->if(name.startsWith("perun_") && name !in BackupSkipStores) counts[name]=stores.getJSONObject(name).keys().asSequence().count {backupKeeps(name,it)}}
     return BackupPreview(root.optString("exported"),counts,root.optJSONArray("widgets")?.length() ?: 0)
 }
 internal fun importConfiguration(context:Context,raw:String,replace:Boolean) {
@@ -216,7 +222,8 @@ internal fun importConfiguration(context:Context,raw:String,replace:Boolean) {
         // Older backups may still hold the caches; they are not restored.
         if(!name.startsWith("perun_") || name in BackupSkipStores) return@forEach
         val o=stores.getJSONObject(name);val ed=context.getSharedPreferences(name,Context.MODE_PRIVATE).edit()
-        if(replace) ed.clear()
+        // Replace clears the settings only; the state of this phone (what was already announced, the caches) stays.
+        if(replace) context.getSharedPreferences(name,Context.MODE_PRIVATE).all.keys.filter {backupKeeps(name,it)}.forEach {ed.remove(it)}
         o.keys().forEach {k->
             if(!backupKeeps(name,k)) return@forEach
             when(val v=backupValue(o.getJSONObject(k))) {
