@@ -168,8 +168,13 @@ class FiresTest : ResourceStringsTestBase() {
         val v=at("v",0.0,0.0,30); val s=at("s",1.0,0.0,8*60,"SENTINEL-3B"); val m=at("m",150.0,0.0,30*60,"MODIS AQUA")
         assertEquals("Contains modified Copernicus Sentinel data 2026",sentinelCredit(listOf(v,s),now,ZoneOffset.UTC))
         assertNull(sentinelCredit(listOf(v),now,ZoneOffset.UTC))
-        val f=firesOf(listOf(v,s),lat,lon).single()
-        assertEquals("© European Union, Copernicus EMS – EFFIS/GWIS · Contains modified Copernicus Sentinel data 2026 · NASA FIRMS (LANCE)",fireCredit(f,now,ZoneOffset.UTC))
+        assertEquals("Contains modified Copernicus Sentinel data 2027",sentinelCreditText(2027))
+        // The fire detail has no credit line; the More sheet credits Sentinel, NASA FIRMS (LANCE) with its disclaimer and EFFIS.
+        fun source(name: String)=sequenceOf(java.io.File("src/main/java/sk/perun/weather/ui/$name"),java.io.File("app/src/main/java/sk/perun/weather/ui/$name")).first { it.exists() }.readText()
+        val more=source("AttributionFooter.kt")
+        listOf("sentinelCreditText(","FirmsAcknowledgement","\$FirmsSource (LANCE)","\$EffisCredit").forEach { assertTrue(it,more.contains(it)) }
+        val detail=source("AlertEvents.kt").substringAfter("private fun FireDetail(").substringBefore("\n}")
+        listOf("fireCredit","sentinelCredit","FirmsAcknowledgement","EffisCredit","LANCE").forEach { assertFalse(it,detail.contains(it)) }
         val items=fireMapItems(listOf(v,s,m),setOf("D:v","D:s"),now)
         // Outside first (drawn below), then inside oldest to newest; colour by age, flame size as the bolt.
         assertEquals(listOf("D:m","D:s","D:v"),items.map { it.getString("id") })

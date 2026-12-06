@@ -233,11 +233,9 @@ internal fun fireCells(f: Fire,place: QuakePlace?,time: (Instant)->String,direct
 /** Licence credits, in English as the licensors word them: EFFIS (CC BY 4.0) always, Copernicus Sentinel with Sentinel-3 detections. */
 internal const val EffisCredit="© European Union, Copernicus EMS – EFFIS/GWIS"
 internal fun sentinelCredit(detections: Collection<FireDetection>,now: Instant,zone: ZoneId): String? =
-    if (detections.any { fireSourceName(it.satellite)=="Sentinel-3" }) "Contains modified Copernicus Sentinel data ${now.atZone(zone).year}" else null
-/** The short line of the fire detail under its sources. */
-internal fun fireCredit(f: Fire,now: Instant,zone: ZoneId): String =
-    listOfNotNull(EffisCredit,sentinelCredit(f.detections,now,zone),"NASA FIRMS (LANCE)".takeIf { f.sources.any { it.startsWith(FirmsSource) } }).joinToString(" · ")
-/** NASA FIRMS acknowledgement and the LANCE disclaimer, for the (i) note of the tab. */
+    if (detections.any { fireSourceName(it.satellite)=="Sentinel-3" }) sentinelCreditText(now.atZone(zone).year) else null
+internal fun sentinelCreditText(year: Int)="Contains modified Copernicus Sentinel data $year"
+/** NASA FIRMS acknowledgement and the LANCE disclaimer, for the (i) note of the tab and the More sheet. */
 internal const val FirmsAcknowledgement="We acknowledge the use of data and/or imagery from NASA's Fire Information for Resource Management System (FIRMS) "+
     "(https://earthdata.nasa.gov/firms), part of NASA's Land, Atmosphere Near real-time Capability for Earth observations (LANCE) "+
     "(https://earthdata.nasa.gov/lance) and NASA's Earth Science Data and Information System (ESDIS). The information presented through LANCE, "+

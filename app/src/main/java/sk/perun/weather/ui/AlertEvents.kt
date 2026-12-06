@@ -29,7 +29,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +89,13 @@ private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismologica
     val context=LocalContext.current
     val types=rememberEventsPref { readTypes(it) }
     return types to { t: Set<NearbyType> -> writeTypes(NearbySettings.prefs(context),t) }
+}
+
+/** The sort and grouping of the list, saved in perun_events (and so in the settings backup). */
+@Composable internal fun rememberEventOrder(): Pair<EventOrder,(EventOrder)->Unit> {
+    val context=LocalContext.current
+    val order=rememberEventsPref { readEventOrder(it) }
+    return order to { o: EventOrder -> writeEventOrder(NearbySettings.prefs(context),o) }
 }
 
 @Composable private fun EventPanel(content: @Composable ColumnScope.()->Unit) {
@@ -172,6 +181,14 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types
     val quakes=data.takeIf { quakesOn }; val storms=light.takeIf { lightOn }; val fires=fireData.takeIf { firesOn }
     val items=nearbyItems(quakes?.events,storms?.storms,types,fires?.fires)
+    val (order,onOrder)=rememberEventOrder()
+    val collator=remember(appLocale()) { titleCollator(appLocale()) }
+    // A storm or a fire without its place yet has no title for A-Z (it goes last until its place is known).
+    val groups=sortNearby(items,order,{ item -> when (item) {
+        is NearbyItem.Quake ->quakeTitle(item.event,resolver.place(item.placePoint()))
+        is NearbyItem.Lightning ->resolver.place(item.placePoint())?.let { stormTitle(it) }
+        is NearbyItem.Fire ->resolver.place(item.placePoint())?.let { fireTitle(it) }
+    } },collator)
     // The row behind a map point: an earthquake by its ID, the storm of a strike, a storm by its ID, the fire of a detection or a fire.
     fun itemFor(id: String): NearbyItem? = when {
         id.startsWith("L:") ->storms?.stormOf(id)?.let { NearbyItem.Lightning(it) }
@@ -227,7 +244,10 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                 } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
         TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,onTypes)
-        ListTitle(uiText(R.string.events_list_title))
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { ListTitle(uiText(R.string.events_list_title)) }
+            SortButton(order,onOrder)
+        }
         // A point outside the radius has no card: its detail stays above the list until it is closed.
         outside?.let { item -> key("outside:"+item.id) {
             ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,onClose={ open(null,null) },onZoom={ zoomTo(item) })
@@ -237,7 +257,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             quakes?.let { Text(uiText(R.string.events_empty,it.settings.radiusKm),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
             storms?.let { Text(uiText(R.string.events_empty_lightning,it.settings.radiusKm,it.settings.minutes),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
             fires?.let { Text(uiText(R.string.events_empty_fires,it.settings.radiusKm,periodName(it.settings.days)),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
-        } else items.forEach { item -> key(item.id) {
+        } else groups.forEach { group -> group.type?.let { t -> key("group:"+t.name) { GroupHeading(t,group.items.size) } }; group.items.forEach { item -> key(item.id) {
             val point=item.placePoint()
             val place=resolver.place(point)
             val shown=Modifier.onGloballyPositioned { resolver.seen(point,it.boundsInWindow().height>0f) }
@@ -249,7 +269,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                     is NearbyItem.Fire ->fires?.let { f -> FireCard(item.fire,place,f) { open(item,item.cardZoom()) } }
                 }
             }
-        } }
+        } } }
         // Fewer detections than there are: the server cap (newest first) was reached.
         fires?.takeIf { it.capped }?.let { Text(uiText(R.string.events_fire_capped,FireLimit),color=ForecastMuted,fontSize=12.sp) }
         val fireSources=firesOn && fires!=null
@@ -289,6 +309,73 @@ private val TypeSelectedEdge=Color(0xFF4FC3F7)
     }
 }
 private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires }
+
+private fun EventSort.label()=when (this) {
+    EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
+    EventSort.Strength ->R.string.events_sort_strength; EventSort.Alphabetical ->R.string.events_sort_az
+}
+private fun EventSort.directionLabel(reversed: Boolean)=when (this) {
+    EventSort.Newest ->if (reversed) R.string.events_sort_oldest_first else R.string.events_sort_newest_first
+    EventSort.Nearest ->if (reversed) R.string.events_sort_farthest_first else R.string.events_sort_nearest_first
+    EventSort.Strength ->if (reversed) R.string.events_sort_weakest_first else R.string.events_sort_strongest_first
+    EventSort.Alphabetical ->if (reversed) R.string.events_sort_z_a else R.string.events_sort_a_z
+}
+private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQuake; NearbyType.Lightning ->Glyph.Bolt; NearbyType.Fire ->Glyph.Fire }
+// A group heading names the storms, not the lightning of the type pill.
+private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
+
+/**
+ * "Najblizsie - podla typu" (a tap opens the menu of sorts and grouping) and the direction icon at the end of the list
+ * title: each tap on the icon turns the current sort around, its arrow shows the direction (up ascending, down descending).
+ */
+@Composable private fun SortButton(order: EventOrder,onOrder: (EventOrder)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    val byType=uiText(R.string.events_sort_by_type).takeIf { order.groups }
+    val summary=listOfNotNull(uiText(order.sort.label()),byType).joinToString(" \u00B7 ")
+    val description=uiText(R.string.events_sort_description,summary)
+    val direction=uiText(order.sort.directionLabel(order.reversed))
+    val reverse=uiText(R.string.events_sort_reverse)
+    Row(verticalAlignment=Alignment.CenterVertically) {
+    Box {
+        Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(50)).clickable(role=Role.Button) { open=true }.semantics { contentDescription=description }.padding(horizontal=8.dp),
+            contentAlignment=Alignment.Center) {
+            Text(summary,color=ForecastMuted,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.clearAndSetSemantics { })
+        }
+        DropdownMenu(expanded=open,onDismissRequest={ open=false },containerColor=EvPanel,border=BorderStroke(1.dp,EvEdge),shape=RoundedCornerShape(12.dp)) {
+            Text(uiText(R.string.events_sort_title),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp))
+            EventSort.entries.forEach { s ->
+                val on=s==order.sort
+                DropdownMenuItem(text={ Text(uiText(s.label()),color=EvText,fontWeight=if (on) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon={ RadioButton(selected=on,onClick=null,colors=RadioButtonDefaults.colors(selectedColor=EvAccent,unselectedColor=ForecastMuted)) },
+                    onClick={ onOrder(order.choose(s)); open=false },modifier=Modifier.semantics { selected=on })
+            }
+            HorizontalDivider(Modifier.padding(vertical=4.dp),color=EvEdge)
+            val locked=order.sort==EventSort.Strength
+            DropdownMenuItem(text={ Column {
+                    Text(uiText(R.string.events_sort_group),color=if (locked) ForecastMuted else EvText)
+                    if (locked) Text(uiText(R.string.events_sort_group_strength),color=ForecastMuted,fontSize=12.sp)
+                } },
+                leadingIcon={ Checkbox(checked=order.groups,onCheckedChange=null,enabled=!locked,colors=CheckboxDefaults.colors(checkedColor=EvAccent,uncheckedColor=ForecastMuted,checkmarkColor=EvPanel,disabledCheckedColor=EvAccent.copy(alpha=.45f))) },
+                enabled=!locked,onClick={ onOrder(order.toggleGroup()); open=false })
+        }
+    }
+    // Own 48 dp target; spoken as the direction in words, the action as "Obratit poradie".
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role=Role.Button,onClickLabel=reverse) { onOrder(order.direction(!order.reversed)) }
+        .semantics { contentDescription=direction },contentAlignment=Alignment.Center) {
+        GlyphIcon(if (order.ascending) Glyph.SortUp else Glyph.Sort,ForecastMuted,20.dp)
+    }
+    }
+}
+
+/** (quake) Zemetrasenia 6: the heading of a type group, muted like the list title. */
+@Composable private fun GroupHeading(type: NearbyType,count: Int) {
+    val name=uiText(type.groupLabel())
+    Row(Modifier.padding(top=4.dp).semantics(mergeDescendants=true) { heading() },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        GlyphIcon(type.glyph(),ForecastMuted,16.dp)
+        Text(name,color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold)
+        Text(count.toString(),color=ForecastMuted,fontSize=12.sp)
+    }
+}
 
 /** A pill shows only the icon and the count; the name is in its description ("Zemetrasenia: 6"). */
 @Composable private fun TypePill(glyph: Glyph,count: Int?,description: String,selected: Boolean,enabled: Boolean,modifier: Modifier,onClick: ()->Unit) {
@@ -442,14 +529,14 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 
 /**
  * The opened fire: same layout, only the zoom button (the GWIS viewer has no link to a position: its URL keeps layers
- * and the day, not coordinates), the satellites as sources and the licence credits.
+ * and the day, not coordinates) and the satellites as sources. No credit line: the licence credits are in the (i) note
+ * of the tab and in the More sheet.
  */
 @Composable private fun FireDetail(f: Fire,place: QuakePlace?,d: FireData,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=Color(fireAge(f.last,d.fetched).argb)
     EventDetail(f.id,c,{ GlyphIcon(Glyph.Fire,c,22.dp) },fireTitle(place),firePill(f),fireClass(f,d.fetched),
         fireCells(f,place,{ DetailTime.format(it.atZone(d.zone)) }),null,
-        EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom,
-        fireCredit(f,d.fetched,d.zone))
+        EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom)
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.

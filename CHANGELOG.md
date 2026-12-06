@@ -4,6 +4,16 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Alerts, Nearby events: the Events overview can be sorted. At the right end of its title a short grey summary of the order (for example "Nearest · by type") opens a small menu: Newest (as before, the default), Nearest (a storm and a fire by their nearest strike or detection), Strength (magnitude, number of strikes, number of detections, largest first) and A–Z (by place name in the language of the app; storms and fires whose place is not known yet go last), and Group by type, which shows earthquakes, storms and fires one after another, each under a small heading with its icon and count, only the selected types and none that are empty. Strength compares only within a type, so it groups by itself and the switch stays on until another order is chosen. Next to the summary, a sort icon turns the order around with each tap (oldest, farthest or weakest first, Z to A); its arrow points up for ascending and down for descending. Ties stay newest first and events without a value (an earthquake without a magnitude, a place not known yet) stay last in both directions. The order, its direction and the grouping are remembered and included in the settings backup; an event opened from a notification or the map outside the area stays at the top.
+
+### Fixed
+
+- Alerts, Nearby events: the opened fire no longer ends with a line of licence credits ("© European Union, Copernicus EMS – EFFIS/GWIS", Copernicus Sentinel, NASA FIRMS). The credits are in the (i) under the list and in the More sheet, which now also lists the Copernicus Sentinel credit and NASA FIRMS (LANCE) with its acknowledgement and disclaimer next to EFFIS.
+- Settings, backup: the exported settings no longer contain what the notifications already announced (warnings, earthquakes, fires, storms, the fire danger day and whether a rule currently holds). Restored on another phone this used to keep those notifications quiet. Replace in the import now deletes only the settings and keeps this bookkeeping of the phone, so nothing is announced twice, and the preview counts only the settings that are restored.
+- Android backup and transfer to a new phone leave out the same caches and state as the in-app backup: the place names of nearby events, the warnings kept for the widgets, the model availability, the last position of Current location and a pending widget restore.
+
 ## [1.6.0] - 2026-12-06
 
 ### Added

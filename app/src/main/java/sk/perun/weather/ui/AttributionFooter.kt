@@ -81,6 +81,10 @@ internal fun footerLines(widths:List<Int>,sep:Int,max:Int):List<List<Int>> {
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_volitelny_9b32d6b9),"LibreWXR","https://librewxr.net/")
             Text(uiText(R.string.ui_vystrahy_doplnaju_aj_lokalne_odhady_z_predpovede_lokalny_o_cfa8a6ab),fontSize=12.sp)
             SourceEntry(uiText(R.string.sources_effis),"$EffisCredit (CC BY 4.0)",EffisLicence)
+            // Satellite fires: Sentinel-3 detections come through EFFIS, VIIRS and MODIS from NASA FIRMS.
+            Text(sentinelCreditText(LocalDate.now().year),fontSize=12.sp)
+            SourceEntry(uiText(R.string.sources_firms),"$FirmsSource (LANCE)",FirmsSite)
+            Text(FirmsAcknowledgement,fontSize=12.sp)
             Text(uiText(R.string.ui_contains_modified_copernicus_atmosphere_monitoring_service_d82a97ef, LocalDate.now().year),fontSize=12.sp)
             Text(uiText(R.string.ui_europska_komisia_ani_ecmwf_nezodpovedaju_za_pouzitie_infor_85a94267),fontSize=12.sp)
             SourceEntry(uiText(R.string.ui_licencia_udajov_open_meteo_5b91d58f),"Creative Commons Attribution 4.0","https://creativecommons.org/licenses/by/4.0/")

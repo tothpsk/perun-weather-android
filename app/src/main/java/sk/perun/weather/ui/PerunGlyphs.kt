@@ -94,6 +94,9 @@ internal enum class Glyph(val line:Float,private val make:()->List<GlyphLayer>) 
     QuakeDistance(1f,{ listOf(L("M 3,12 L 21,12 M 6.5,8.5 L 3,12 L 6.5,15.5 M 17.5,8.5 L 21,12 L 17.5,15.5")) }),
     QuakeDepth(1f,{ listOf(L("M 12,3 L 12,16.5 M 7.5,12 L 12,16.5 L 16.5,12"),L("M 4,20.5 L 20,20.5")) }),
     QuakeFelt(1f,{ listOf(L("M 9.5,8 A 3,3 0 1,0 15.5,8 A 3,3 0 1,0 9.5,8 Z"),L("M 5.5,20 C 5.5,15.5 8.5,13 12.5,13 C 16.5,13 19.5,15.5 19.5,20")) }),
+    // Direction of the Nearby events list: three bars getting shorter and an arrow down (descending) or up (ascending).
+    Sort(1f,{ listOf(L("M 3,6 L 13,6 M 3,12 L 10.5,12 M 3,18 L 8,18"),L("M 17.5,4 L 17.5,20 M 14,16.5 L 17.5,20 L 21,16.5")) }),
+    SortUp(1f,{ listOf(L("M 3,6 L 13,6 M 3,12 L 10.5,12 M 3,18 L 8,18"),L("M 17.5,20 L 17.5,4 M 14,7.5 L 17.5,4 L 21,7.5")) }),
     // Lightning of the Nearby events tab (portrait key shape) and fires (a later step).
     Bolt(1f,{ listOf(L(BoltGlyphD)) }),
     Fire(1f,{ listOf(L(FireGlyphD)) }),
