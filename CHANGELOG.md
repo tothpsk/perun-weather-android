@@ -4,6 +4,8 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-06
+
 ### Added
 
 - Alerts, Nearby events: the Events overview can be sorted. At the right end of its title a short grey summary of the order (for example "Nearest · by type") opens a small menu: Newest (as before, the default), Nearest (a storm and a fire by their nearest strike or detection), Strength (magnitude, number of strikes, number of detections, largest first) and A–Z (by place name in the language of the app; storms and fires whose place is not known yet go last), and Group by type, which shows earthquakes, storms and fires one after another, each under a small heading with its icon and count, only the selected types and none that are empty. Strength compares only within a type, so it groups by itself and the switch stays on until another order is chosen. Next to the summary, a sort icon turns the order around with each tap (oldest, farthest or weakest first, Z to A); its arrow points up for ascending and down for descending. Ties stay newest first and events without a value (an earthquake without a magnitude, a place not known yet) stay last in both directions. The order, its direction and the grouping are remembered and included in the settings backup; an event opened from a notification or the map outside the area stays at the top.
