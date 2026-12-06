@@ -48,6 +48,15 @@
     <string name="events_sort_az">A–Z</string>
     <string name="events_sort_by_type">by type</string>
     <string name="events_sort_group">Group by type</string>
+    <string name="events_sort_direction">Direction</string>
+    <string name="events_sort_newest_first">Newest first</string>
+    <string name="events_sort_oldest_first">Oldest first</string>
+    <string name="events_sort_nearest_first">Nearest first</string>
+    <string name="events_sort_farthest_first">Farthest first</string>
+    <string name="events_sort_strongest_first">Strongest first</string>
+    <string name="events_sort_weakest_first">Weakest first</string>
+    <string name="events_sort_a_z">A to Z</string>
+    <string name="events_sort_z_a">Z to A</string>
     <string name="events_sort_group_strength">Strength compares within a type only</string>
     <string name="events_sort_description">List order: %1$s</string>
     <string name="events_group_storms">Storms</string>
@@ -143,4 +152,5 @@
     <string name="events_legend_world_quakes">"World: earthquakes from M 4.5 worldwide."</string>
     <string name="events_legend_world_near">"Lightning and fires are loaded only around the place (up to 2000 km)."</string>
     <string name="sources_effis">"Fire danger and satellite fires"</string>
+    <string name="sources_firms">"Satellite fires (VIIRS, MODIS)"</string>
 </resources>

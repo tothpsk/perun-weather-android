@@ -50,6 +50,15 @@
     <string name="events_sort_az">Abecedne</string>
     <string name="events_sort_by_type">podľa typu</string>
     <string name="events_sort_group">Zoskupiť podľa typu</string>
+    <string name="events_sort_direction">Smer</string>
+    <string name="events_sort_newest_first">Najnovšie prvé</string>
+    <string name="events_sort_oldest_first">Najstaršie prvé</string>
+    <string name="events_sort_nearest_first">Najbližšie prvé</string>
+    <string name="events_sort_farthest_first">Najvzdialenejšie prvé</string>
+    <string name="events_sort_strongest_first">Najsilnejšie prvé</string>
+    <string name="events_sort_weakest_first">Najslabšie prvé</string>
+    <string name="events_sort_a_z">Od A po Z</string>
+    <string name="events_sort_z_a">Od Z po A</string>
     <string name="events_sort_group_strength">Sila sa porovnáva len v rámci typu</string>
     <string name="events_sort_description">Zoradenie zoznamu: %1$s</string>
     <string name="events_group_storms">Búrky</string>
@@ -149,4 +158,5 @@
     <string name="events_legend_world_quakes">Svet: zemetrasenia od M 4,5 z celého sveta.</string>
     <string name="events_legend_world_near">Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).</string>
     <string name="sources_effis">Požiarne nebezpečenstvo a satelitné požiare</string>
+    <string name="sources_firms">Satelitné požiare (VIIRS, MODIS)</string>
 </resources>

@@ -314,6 +314,13 @@ private fun EventSort.label()=when (this) {
     EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
     EventSort.Strength ->R.string.events_sort_strength; EventSort.Alphabetical ->R.string.events_sort_az
 }
+private fun sortArrow(ascending: Boolean)=if (ascending) "\u2191" else "\u2193"
+private fun EventSort.directionLabel(reversed: Boolean)=when (this) {
+    EventSort.Newest ->if (reversed) R.string.events_sort_oldest_first else R.string.events_sort_newest_first
+    EventSort.Nearest ->if (reversed) R.string.events_sort_farthest_first else R.string.events_sort_nearest_first
+    EventSort.Strength ->if (reversed) R.string.events_sort_weakest_first else R.string.events_sort_strongest_first
+    EventSort.Alphabetical ->if (reversed) R.string.events_sort_z_a else R.string.events_sort_a_z
+}
 private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQuake; NearbyType.Lightning ->Glyph.Bolt; NearbyType.Fire ->Glyph.Fire }
 // A group heading names the storms, not the lightning of the type pill.
 private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
@@ -321,8 +328,10 @@ private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.strin
 /** "Najblizsie - podla typu" and the sort icon at the end of the list title; a tap on either opens the menu. */
 @Composable private fun SortButton(order: EventOrder,onOrder: (EventOrder)->Unit) {
     var open by remember { mutableStateOf(false) }
-    val summary=listOfNotNull(uiText(order.sort.label()),uiText(R.string.events_sort_by_type).takeIf { order.groups }).joinToString(" \u00B7 ")
-    val description=uiText(R.string.events_sort_description,summary)
+    val byType=uiText(R.string.events_sort_by_type).takeIf { order.groups }
+    val summary=listOfNotNull(uiText(order.sort.label())+" "+sortArrow(order.ascending),byType).joinToString(" \u00B7 ")
+    // Spoken without the arrow: "Sila, najslabsie prve, podla typu".
+    val description=uiText(R.string.events_sort_description,listOfNotNull(uiText(order.sort.label()),uiText(order.sort.directionLabel(order.reversed)),byType).joinToString(", "))
     Box {
         Row(Modifier.heightIn(min=40.dp).clip(RoundedCornerShape(50)).clickable(role=Role.Button) { open=true }.semantics { contentDescription=description }.padding(start=8.dp,end=4.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -335,7 +344,17 @@ private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.strin
                 val on=s==order.sort
                 DropdownMenuItem(text={ Text(uiText(s.label()),color=EvText,fontWeight=if (on) FontWeight.SemiBold else FontWeight.Normal) },
                     leadingIcon={ RadioButton(selected=on,onClick=null,colors=RadioButtonDefaults.colors(selectedColor=EvAccent,unselectedColor=ForecastMuted)) },
-                    onClick={ onOrder(order.choose(s)); open=false },modifier=Modifier.semantics { selected=on })
+                    onClick={ onOrder(order.choose(s)) },modifier=Modifier.semantics { selected=on })
+            }
+            HorizontalDivider(Modifier.padding(vertical=4.dp),color=EvEdge)
+            // The direction in the words of the chosen sort, its arrow on the right (up ascending, down descending).
+            Text(uiText(R.string.events_sort_direction),color=ForecastMuted,fontSize=12.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=12.dp,vertical=6.dp))
+            listOf(false,true).forEach { r ->
+                val on=r==order.reversed
+                DropdownMenuItem(text={ Text(uiText(order.sort.directionLabel(r)),color=EvText,fontWeight=if (on) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon={ RadioButton(selected=on,onClick=null,colors=RadioButtonDefaults.colors(selectedColor=EvAccent,unselectedColor=ForecastMuted)) },
+                    trailingIcon={ Text(sortArrow(order.sort.ascending!=r),color=ForecastMuted,fontSize=16.sp,modifier=Modifier.clearAndSetSemantics { }) },
+                    onClick={ onOrder(order.direction(r)) },modifier=Modifier.semantics { selected=on })
             }
             HorizontalDivider(Modifier.padding(vertical=4.dp),color=EvEdge)
             val locked=order.sort==EventSort.Strength
@@ -511,14 +530,14 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 
 /**
  * The opened fire: same layout, only the zoom button (the GWIS viewer has no link to a position: its URL keeps layers
- * and the day, not coordinates), the satellites as sources and the licence credits.
+ * and the day, not coordinates) and the satellites as sources. No credit line: the licence credits are in the (i) note
+ * of the tab and in the More sheet.
  */
 @Composable private fun FireDetail(f: Fire,place: QuakePlace?,d: FireData,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=Color(fireAge(f.last,d.fetched).argb)
     EventDetail(f.id,c,{ GlyphIcon(Glyph.Fire,c,22.dp) },fireTitle(place),firePill(f),fireClass(f,d.fetched),
         fireCells(f,place,{ DetailTime.format(it.atZone(d.zone)) }),null,
-        EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom,
-        fireCredit(f,d.fetched,d.zone))
+        EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom)
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.
@@ -530,7 +549,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
-    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null) {
+    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit) {
     val view=remember { BringIntoViewRequester() }
     LaunchedEffect(id) { delay(80); view.bringIntoView() }
     val uri=LocalUriHandler.current
@@ -566,7 +585,6 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
                 sources.forEach { Text(it,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText) }
             }
             // Attribution required by the data licence (EUMETSAT Meteosat, CC BY 4.0).
-            credit?.let { Text(it,Modifier.padding(top=6.dp),fontSize=11.sp,color=ForecastMuted) }
         }
         updated?.let { Text(uiText(R.string.alert_detail_updated,it),fontSize=12.sp,color=ForecastMuted) }
     }

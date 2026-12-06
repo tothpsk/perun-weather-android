@@ -26,7 +26,7 @@ class EventSortTest {
     private val all=listOf(q1,q2,qx,s1,s2,f1,f2)
 
     @Test fun newestIsTheDefaultAndTheOldOrder() {
-        assertEquals(EventOrder(EventSort.Newest,false),readEventOrder(FakePrefs()))
+        assertEquals(EventOrder(EventSort.Newest,false,false),readEventOrder(FakePrefs()))
         val g=sorted(all,EventOrder())
         assertEquals(1,g.size); assertEquals(null,g[0].type)
         assertEquals(listOf("f2","s1","qx","q1","s2","q2","f1"),ids(g))
@@ -53,11 +53,34 @@ class EventSortTest {
         assertTrue(sk.compare("Čas","dom")<0)
     }
 
+    @Test fun theOppositeDirectionReversesTheValuesOnly() {
+        assertEquals(listOf("f1","q2","s2","q1","qx","s1","f2"),ids(sorted(all,EventOrder(EventSort.Newest,reversed=true))))
+        assertEquals(listOf("f2","qx","q1","s1","q2","s2","f1"),ids(sorted(all,EventOrder(EventSort.Nearest,reversed=true))))
+        // Weakest first, the earthquake without a magnitude still last.
+        val g=sorted(all,EventOrder(EventSort.Strength,reversed=true))
+        assertEquals(listOf(listOf("q1","q2","qx"),listOf("s2","s1"),listOf("f2","f1")),g.map { grp -> grp.items.map { it.id } })
+        // Z-A; without a title still last and newest first.
+        val titles=mapOf("q1" to "Žilina","q2" to "čadca","qx" to "Brezno","s1" to null,"s2" to "Čierna Voda","f1" to "Detva","f2" to "  ")
+        assertEquals(listOf("q1","f1","s2","q2","qx","f2","s1"),ids(sorted(all,EventOrder(EventSort.Alphabetical,reversed=true),titles)))
+    }
+
+    @Test fun arrowsFollowTheValues() {
+        // Up is ascending: the defaults are newest down, nearest up, strongest down, A-Z up.
+        assertEquals(listOf(false,true,false,true),EventSort.entries.map { EventOrder(it).ascending })
+        assertEquals(listOf(true,false,true,false),EventSort.entries.map { EventOrder(it,reversed=true).ascending })
+        // Another sort starts in its default direction; the same one keeps it.
+        val r=EventOrder(EventSort.Nearest).direction(true)
+        assertTrue(r.choose(EventSort.Nearest).reversed); assertFalse(r.choose(EventSort.Alphabetical).reversed)
+    }
+
     @Test fun tiesGoNewestFirst() {
         val a=quake("a",50,30.0,3.0); val b=quake("b",5,30.0,3.0); val c=quake("c",20,30.0,3.0)
         assertEquals(listOf("b","c","a"),ids(sorted(listOf(a,b,c),EventOrder(EventSort.Nearest))))
         assertEquals(listOf("b","c","a"),ids(sorted(listOf(a,b,c),EventOrder(EventSort.Strength))))
         assertEquals(listOf("b","c","a"),ids(sorted(listOf(a,b,c),EventOrder(EventSort.Alphabetical),mapOf("a" to "Nitra","b" to "nitra","c" to "NITRA"))))
+        // Not reversed with the direction.
+        for (sort in listOf(EventSort.Nearest,EventSort.Strength)) assertEquals(listOf("b","c","a"),ids(sorted(listOf(a,b,c),EventOrder(sort,reversed=true))))
+        assertEquals(listOf("b","c","a"),ids(sorted(listOf(a,b,c),EventOrder(EventSort.Alphabetical,reversed=true),mapOf("a" to "Nitra","b" to "nitra","c" to "NITRA"))))
     }
 
     @Test fun groupingKeepsTheOrderInsideAndHidesEmptyGroups() {
@@ -83,11 +106,12 @@ class EventSortTest {
 
     @Test fun orderIsSavedInPerunEventsAndBackedUp() {
         val p=FakePrefs()
-        writeEventOrder(p,EventOrder(EventSort.Alphabetical,true))
-        assertEquals(EventOrder(EventSort.Alphabetical,true),readEventOrder(p))
+        writeEventOrder(p,EventOrder(EventSort.Alphabetical,true,true))
+        assertEquals(EventOrder(EventSort.Alphabetical,true,true),readEventOrder(p))
         p.edit().putString(EventSortKey,"unknown").apply()
         assertEquals(EventSort.Newest,readEventOrder(p).sort)
         assertTrue(backupKeeps("perun_events",EventSortKey))
         assertTrue(backupKeeps("perun_events",EventGroupKey))
+        assertTrue(backupKeeps("perun_events",EventReversedKey))
     }
 }
