@@ -54,7 +54,7 @@ private val FdEdge=Color(0xFF4B586C)
 private val FdText=Color(0xFFE8EAF0)
 private val FdAccent=Color(0xFF4FC3F7)
 private val FdGutter=28.dp
-private const val EffisIssuer="Copernicus EMS – EFFIS"
+private const val DangerIssuer="Copernicus EMS – EFFIS"
 
 /**
  * The fire danger section of the Alerts tab, in a panel like the alerts overview: one timeline row of six days in the
@@ -222,7 +222,7 @@ private fun centred(size: TextUnit)=TextStyle(fontSize=size,lineHeight=size,text
                 }
             }
         }
-        Section(uiText(R.string.alert_detail_issuer)) { Text(linkText(EffisIssuer,EffisSite),fontSize=14.sp) }
+        Section(uiText(R.string.alert_detail_issuer)) { Text(linkText(DangerIssuer,EffisSite),fontSize=14.sp) }
         Section(uiText(R.string.alert_detail_sources)) {
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 listOf("EFFIS","ECMWF").forEach { CentredPill(it,Color.Transparent,FdEdge,FdText,bold=false) }
