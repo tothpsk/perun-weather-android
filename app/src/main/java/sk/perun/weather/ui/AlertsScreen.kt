@@ -359,41 +359,14 @@ private fun gutterOf(rows: List<AlertRow>): Dp {
     val axisHeight=TimelineAxisHeight
     var cursor by remember(rows) { mutableStateOf<Instant?>(null) }
     // Same markers as the other charts: white "now" line, blue cursor while the finger is down, badges on top.
-    Box(Modifier.fillMaxWidth().pointerInput(from,to,gutterDp) {
-        awaitEachGesture {
-            val down=awaitFirstDown(requireUnconsumed=false)
-            val gutter=gutterDp.toPx()
-            // The icons have their own tap; the cursor belongs to the bars.
-            if (down.position.x<gutter) return@awaitEachGesture
-            fun pick(px: Float) { cursor=from.plusMillis((((px-gutter)/(size.width-gutter).coerceAtLeast(1f)).coerceIn(0f,1f)*total).toLong()) }
-            pick(down.position.x)
-            try {
-                do {
-                    val event=awaitPointerEvent(); val c=event.changes.firstOrNull { it.id==down.id } ?: break
-                    if (!c.pressed) break
-                    if (c.positionChanged()) { c.consume(); pick(c.position.x) }
-                } while (true)
-            } finally { cursor=null }
-        }
-    }.drawWithContent {
+    Box(Modifier.fillMaxWidth().timelineCursorInput(from,to,gutterDp) { cursor=it }.drawWithContent {
         drawContent()
-        val axisPx=axisHeight.toPx(); val pad=3.dp.toPx(); val gutter=gutterDp.toPx()
-        fun marker(t: Instant,color: Color,label: String,badgeY: Float)=timelineMarker(measurer,t,color,label,badgeY,from,to,gutter,axisPx)
-        marker(now,MainText,uiText(R.string.ui_teraz_e6989b57)+clock,0f)
+        val axisPx=axisHeight.toPx(); val gutter=gutterDp.toPx()
+        timelineMarker(measurer,now,MainText,uiText(R.string.ui_teraz_e6989b57)+clock,0f,from,to,gutter,axisPx)
         cursor?.let { t ->
-            marker(t,SelectedEdge,ClockFormat.format(t.atZone(z)),20.dp.toPx())
             val active=rows.mapNotNull { it.at(t) }
             val lines=if (active.isEmpty()) listOf(uiText(R.string.alert_cursor_none) to ForecastMuted) else active.take(4).map { nameOf(it) to inkOf(it) }+(if (active.size>4) listOf("+"+(active.size-4) to MainText) else emptyList())
-            val limit=Constraints(maxWidth=(size.width*.6f).toInt().coerceAtLeast(1))
-            val measured=lines.map { (s,c) ->measurer.measure(s,TextStyle(color=c,fontSize=10.sp),overflow=TextOverflow.Ellipsis,maxLines=1,constraints=limit) }
-            val boxW=measured.maxOf { it.size.width }+2*pad; val boxH=measured.sumOf { it.size.height }+2*pad
-            val cx=gutter+frac(t)*(size.width-gutter); val gap=6.dp.toPx()
-            val bx=if (cx+gap+boxW<=size.width) cx+gap else (cx-gap-boxW).coerceAtLeast(0f)
-            var ty=44.dp.toPx()
-            drawRoundRect(BadgeBg,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()))
-            drawRoundRect(SelectedEdge,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()),style=Stroke(1.dp.toPx()))
-            ty+=pad
-            measured.forEach { m ->drawText(m,topLeft=Offset(bx+pad,ty)); ty+=m.size.height }
+            timelineCursor(measurer,t,z,lines,from,to,gutter,axisPx)
         }
     }) {
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -438,6 +411,47 @@ private fun gutterOf(rows: List<AlertRow>): Dp {
             TimelineAxis(from,to,days,z,today,gutterDp,uiText(R.string.alert_detail_hint))
         }
     }
+}
+/**
+ * The scrub cursor of a timeline with the icon column [gutterDp] in front: while the finger is down on the bars (not on
+ * the icons) [onCursor] gets the time under it, dragging moves it, lifting the finger clears it (null). The down is
+ * not consumed, so a tap still reaches the bars and opens what is under it.
+ */
+internal fun Modifier.timelineCursorInput(from: Instant,to: Instant,gutterDp: Dp,onCursor: (Instant?)->Unit): Modifier=pointerInput(from,to,gutterDp) {
+    val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    awaitEachGesture {
+        val down=awaitFirstDown(requireUnconsumed=false)
+        val gutter=gutterDp.toPx()
+        // The icons have their own tap; the cursor belongs to the bars.
+        if (down.position.x<gutter) return@awaitEachGesture
+        fun pick(px: Float) { onCursor(from.plusMillis((((px-gutter)/(size.width-gutter).coerceAtLeast(1f)).coerceIn(0f,1f)*total).toLong())) }
+        pick(down.position.x)
+        try {
+            do {
+                val event=awaitPointerEvent(); val c=event.changes.firstOrNull { it.id==down.id } ?: break
+                if (!c.pressed) break
+                if (c.positionChanged()) { c.consume(); pick(c.position.x) }
+            } while (true)
+        } finally { onCursor(null) }
+    }
+}
+/** The blue cursor at [t]: the line with its time badge and, beside it, the outlined label with [lines] (text, colour). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.timelineCursor(measurer: androidx.compose.ui.text.TextMeasurer,t: Instant,z: ZoneId,
+    lines: List<Pair<String,Color>>,from: Instant,to: Instant,gutter: Float,axisPx: Float) {
+    timelineMarker(measurer,t,SelectedEdge,ClockFormat.format(t.atZone(z)),20.dp.toPx(),from,to,gutter,axisPx)
+    if (lines.isEmpty()) return
+    val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    val pad=3.dp.toPx()
+    val limit=Constraints(maxWidth=(size.width*.6f).toInt().coerceAtLeast(1))
+    val measured=lines.map { (s,c) ->measurer.measure(s,TextStyle(color=c,fontSize=10.sp),overflow=TextOverflow.Ellipsis,maxLines=1,constraints=limit) }
+    val boxW=measured.maxOf { it.size.width }+2*pad; val boxH=measured.sumOf { it.size.height }+2*pad
+    val cx=gutter+(Duration.between(from,t).toMillis()/total).coerceIn(0.0,1.0).toFloat()*(size.width-gutter); val gap=6.dp.toPx()
+    val bx=if (cx+gap+boxW<=size.width) cx+gap else (cx-gap-boxW).coerceAtLeast(0f)
+    var ty=44.dp.toPx()
+    drawRoundRect(BadgeBg,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()))
+    drawRoundRect(SelectedEdge,Offset(bx,ty),Size(boxW,boxH),CornerRadius(3.dp.toPx()),style=Stroke(1.dp.toPx()))
+    ty+=pad
+    measured.forEach { m ->drawText(m,topLeft=Offset(bx+pad,ty)); ty+=m.size.height }
 }
 /**
  * The marker of a time over a timeline with the icon column [gutter] in front: a line down to the axis and a badge on

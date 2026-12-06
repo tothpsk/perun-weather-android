@@ -145,6 +145,13 @@ internal fun dangerSegments(band: FireDangerBand,zone: ZoneId): List<DangerSegme
 internal fun dangerDayAt(segments: List<DangerSegment>,fraction: Float): DangerSegment? =
     segments.firstOrNull { fraction>=it.start && fraction<it.end } ?: segments.lastOrNull()?.takeIf { fraction>=it.end && fraction<=1f }
 
+/** The day under the cursor of the fire danger row at [t], the row spanning [from] to [to] (null outside it). */
+internal fun dangerDayAtTime(segments: List<DangerSegment>,from: java.time.Instant,to: java.time.Instant,t: java.time.Instant): DangerSegment? {
+    if (t.isBefore(from) || t.isAfter(to)) return null
+    val total=java.time.Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+    return dangerDayAt(segments,(java.time.Duration.between(from,t).toMillis()/total).toFloat())
+}
+
 /**
  * The capsule of a day on a row [width] px wide, as a bar of the alerts chart: its segment less half of [gap] at each
  * side (at least 1 px wide). The row uses no gap: each day is its own rounded bar and the rounded ends meet.

@@ -172,4 +172,18 @@ class FireDangerTest : ResourceStringsTestBase() {
         // Never narrower than a pixel.
         assertEquals(1f,dangerCapsule(DangerSegment(LocalDate.of(2026,7,1),.5f,.5f,null),w,gap).let { it.second-it.first },1e-3f)
     }
+
+    @Test fun cursorFindsTheDayUnderIt() {
+        val z=java.time.ZoneId.of("Europe/Bratislava")
+        val b=band(LocalDate.of(2026,7,1),listOf(1.0,6.0,15.0,25.0,40.0,60.0))
+        val s=dangerSegments(b,z); val (from,to)=dangerRange(b,z)
+        fun at(d: Int,h: Int)=dangerDayAtTime(s,from,to,LocalDate.of(2026,7,d).atTime(h,0).atZone(z).toInstant())
+        assertEquals(LocalDate.of(2026,7,1),at(1,0)?.date)
+        assertEquals(LocalDate.of(2026,7,1),at(1,23)?.date)
+        assertEquals(LocalDate.of(2026,7,2),at(2,0)?.date)
+        assertEquals(FireDangerClass.High,at(4,12)?.dangerClass)
+        assertEquals(LocalDate.of(2026,7,6),dangerDayAtTime(s,from,to,to)?.date)
+        assertNull(dangerDayAtTime(s,from,to,from.minusSeconds(1)))
+        assertNull(dangerDayAtTime(s,from,to,to.plusSeconds(1)))
+    }
 }

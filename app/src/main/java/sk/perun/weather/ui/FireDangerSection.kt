@@ -100,21 +100,33 @@ internal fun fireDangerInfo(): String = listOf(
     val now=Instant.now()
     val clock=DateTimeFormatter.ofPattern("HH:mm").format(now.atZone(zone))
     val top=segments.mapNotNull { it.dangerClass }.maxOrNull()
-    Box(Modifier.fillMaxWidth().drawWithContent {
+    var cursor by remember(band) { mutableStateOf<Instant?>(null) }
+    // The cursor of the alerts chart: while the finger is down the blue line with its time and the class of the day
+    // under it in the outlined label; a tap on a day still opens it.
+    Box(Modifier.fillMaxWidth().timelineCursorInput(from,to,FdGutter) { cursor=it }.drawWithContent {
         drawContent()
         timelineMarker(measurer,now,FdText,uiText(R.string.ui_teraz_e6989b57)+clock,0f,from,to,FdGutter.toPx(),TimelineAxisHeight.toPx())
+        cursor?.let { t ->
+            val c=dangerDayAtTime(segments,from,to,t)?.dangerClass
+            val line=c?.let { dangerClassName(it) to Color(it.textArgb()) } ?: (uiText(R.string.fire_danger_none) to ForecastMuted)
+            timelineCursor(measurer,t,zone,listOf(line),from,to,FdGutter.toPx(),TimelineAxisHeight.toPx())
+        }
     }) {
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Spacer(Modifier.height(32.dp))
             Row(Modifier.fillMaxWidth().height(28.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.width(FdGutter),contentAlignment=Alignment.CenterStart) { GlyphIcon(Glyph.Fire,top?.let { Color(it.textArgb()) } ?: ForecastMuted,20.dp) }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // As a row of the alerts chart: the track, a capsule per day, touching its
-                    // neighbours (the others faded while one is open), the midnight lines and the open one outlined around its capsule.
+                    // As a row of the alerts chart: the track, the midnight lines, a capsule per day touching its
+                    // neighbours (the others faded while one is open) and the open one outlined around its capsule.
                     Canvas(Modifier.fillMaxSize()) {
                         val barH=14.dp.toPx(); val y=(size.height-barH)/2; val r=CornerRadius(barH/2); val w=size.width; val gap=0f // the day capsules touch
                         drawRoundRect(FdTrack,Offset(0f,y),Size(w,barH),r)
                         val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
+                        marks.forEach { t ->
+                            val dx=(Duration.between(from,t).toMillis()/total).toFloat()*w
+                            drawLine(FdEdge.copy(alpha=.6f),Offset(dx,y),Offset(dx,y+barH),1.dp.toPx())
+                        }
                         segments.forEach { s ->
                             val c=s.dangerClass ?: return@forEach
                             val alpha=if (day!=null && day!=s.date) .35f else 1f
@@ -124,13 +136,6 @@ internal fun fireDangerInfo(): String = listOf(
                                 val sw=1.dp.toPx()
                                 drawRoundRect(Color(o).copy(alpha=alpha),Offset(x0+sw/2,y+sw/2),Size(x1-x0-sw,barH-sw),CornerRadius((barH-sw)/2),style=Stroke(sw))
                             }
-                        }
-                        // The midnight line of the alerts chart (EdgeColor at .6, 1 dp, the bar height). There it lies
-                        // under the bars and shows only through faded ones; the day capsules are opaque and touch, so
-                        // here it goes over them to mark each join of two days.
-                        marks.forEach { t ->
-                            val dx=(Duration.between(from,t).toMillis()/total).toFloat()*w
-                            drawLine(FdEdge.copy(alpha=.6f),Offset(dx,y),Offset(dx,y+barH),1.dp.toPx())
                         }
                         // The capsules touch, so the outline goes on top of all of them, else the next day hides it.
                         segments.firstOrNull { it.date==day && it.dangerClass!=null }?.let { s ->
@@ -159,9 +164,12 @@ private fun centred(size: TextUnit)=TextStyle(fontSize=size,lineHeight=size,text
     lineHeightStyle=LineHeightStyle(LineHeightStyle.Alignment.Center,LineHeightStyle.Trim.Both))
 
 /** The class in the style of the level pill of a warning ("YELLOW"): the colour faded inside, its border and text. */
+/** The short class name as in the level pill and the cursor label ("Nízke"). */
+private fun dangerClassName(c: FireDangerClass)=uiText(c.short).replaceFirstChar { it.titlecase(appLocale()) }
+
 @Composable private fun DangerLevelPill(c: FireDangerClass) {
     val ink=Color(c.textArgb()); val shape=RoundedCornerShape(50)
-    Text(uiText(c.short).replaceFirstChar { it.titlecase(appLocale()) },Modifier.clip(shape).background(Color(c.argb).copy(alpha=.18f)).border(1.dp,ink,shape)
+    Text(dangerClassName(c),Modifier.clip(shape).background(Color(c.argb).copy(alpha=.18f)).border(1.dp,ink,shape)
         .padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=ink,maxLines=1)
 }
 
