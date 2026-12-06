@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -63,10 +62,10 @@ private const val DangerIssuer="Copernicus EMS – EFFIS"
     AlertPanel(modifier=modifier) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(uiText(R.string.fire_danger_section_title),Modifier.weight(1f),fontSize=16.sp,fontWeight=FontWeight.Bold)
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(role=Role.Button,onClickLabel=uiText(R.string.ui_strucny_popis_e8d7e5f7)) { info=true }
-                .semantics { contentDescription=uiText(R.string.ui_strucny_popis_e8d7e5f7) },contentAlignment=Alignment.Center) {
-                Text("\u24D8",color=ForecastMuted,fontSize=18.sp)
-            }
+            // As AlertCounts in "Current alerts": no padding or box, so the glyph ends at the right content edge and
+            // the row is as high as the title (both lines 24 sp). Compose still extends the touch target to 48 dp.
+            Text("\u24D8",Modifier.clickable(role=Role.Button,onClickLabel=uiText(R.string.ui_strucny_popis_e8d7e5f7)) { info=true }
+                .semantics { contentDescription=uiText(R.string.ui_strucny_popis_e8d7e5f7) },color=ForecastMuted,fontSize=18.sp)
         }
         if (band==null || band.failed) {
             if (failed || band!=null) Text(uiText(R.string.fire_danger_failed),color=ForecastMuted,fontSize=13.sp)
@@ -110,10 +109,10 @@ internal fun fireDangerInfo(): String = listOf(
             Row(Modifier.fillMaxWidth().height(28.dp),verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.width(FdGutter),contentAlignment=Alignment.CenterStart) { GlyphIcon(Glyph.Fire,top?.let { Color(it.textArgb()) } ?: ForecastMuted,20.dp) }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    // As a row of the alerts chart: the track, the midnight lines, a capsule per day (the others
-                    // faded while one is open) and the open one outlined around its capsule.
+                    // As a row of the alerts chart: the track, the midnight lines, a capsule per day, touching its
+                    // neighbours (the others faded while one is open) and the open one outlined around its capsule.
                     Canvas(Modifier.fillMaxSize()) {
-                        val barH=14.dp.toPx(); val y=(size.height-barH)/2; val r=CornerRadius(barH/2); val w=size.width; val gap=4.dp.toPx()
+                        val barH=14.dp.toPx(); val y=(size.height-barH)/2; val r=CornerRadius(barH/2); val w=size.width; val gap=0f // the day capsules touch
                         drawRoundRect(FdTrack,Offset(0f,y),Size(w,barH),r)
                         val total=Duration.between(from,to).toMillis().coerceAtLeast(1).toDouble()
                         marks.forEach { t ->
@@ -129,10 +128,11 @@ internal fun fireDangerInfo(): String = listOf(
                                 val sw=1.dp.toPx()
                                 drawRoundRect(Color(o).copy(alpha=alpha),Offset(x0+sw/2,y+sw/2),Size(x1-x0-sw,barH-sw),CornerRadius((barH-sw)/2),style=Stroke(sw))
                             }
-                            if (day==s.date) {
-                                val e=1.5.dp.toPx()
-                                drawRoundRect(FdAccent,Offset(x0-e,y-e),Size(x1-x0+2*e,barH+2*e),CornerRadius(barH/2+e),style=Stroke(2.dp.toPx()))
-                            }
+                        }
+                        // The capsules touch, so the outline goes on top of all of them, else the next day hides it.
+                        segments.firstOrNull { it.date==day && it.dangerClass!=null }?.let { s ->
+                            val (x0,x1)=dangerCapsule(s,w,gap); val e=1.5.dp.toPx()
+                            drawRoundRect(FdAccent,Offset(x0-e,y-e),Size(x1-x0+2*e,barH+2*e),CornerRadius(barH/2+e),style=Stroke(2.dp.toPx()))
                         }
                     }
                     Row(Modifier.fillMaxSize()) {

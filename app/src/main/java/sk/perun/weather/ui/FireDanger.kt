@@ -147,7 +147,7 @@ internal fun dangerDayAt(segments: List<DangerSegment>,fraction: Float): DangerS
 
 /**
  * The capsule of a day on a row [width] px wide, as a bar of the alerts chart: its segment less half of [gap] at each
- * side, so neighbouring days are separate rounded bars on the track (at least 1 px wide).
+ * side (at least 1 px wide). The row uses no gap: each day is its own rounded bar and the rounded ends meet.
  */
 internal fun dangerCapsule(s: DangerSegment,width: Float,gap: Float): Pair<Float,Float> {
     val x0=s.start*width+gap/2
