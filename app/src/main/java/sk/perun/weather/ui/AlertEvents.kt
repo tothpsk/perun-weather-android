@@ -549,7 +549,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
-    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit) {
+    link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null) {
     val view=remember { BringIntoViewRequester() }
     LaunchedEffect(id) { delay(80); view.bringIntoView() }
     val uri=LocalUriHandler.current
@@ -585,6 +585,7 @@ private const val NominatimCredit="OpenStreetMap Nominatim"
                 sources.forEach { Text(it,Modifier.clip(shape).border(1.dp,EvEdge,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,color=EvText) }
             }
             // Attribution required by the data licence (EUMETSAT Meteosat, CC BY 4.0).
+            credit?.let { Text(it,Modifier.padding(top=6.dp),fontSize=11.sp,color=ForecastMuted) }
         }
         updated?.let { Text(uiText(R.string.alert_detail_updated,it),fontSize=12.sp,color=ForecastMuted) }
     }

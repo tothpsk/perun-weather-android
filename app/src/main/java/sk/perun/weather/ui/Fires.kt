@@ -236,7 +236,6 @@ internal fun sentinelCredit(detections: Collection<FireDetection>,now: Instant,z
     if (detections.any { fireSourceName(it.satellite)=="Sentinel-3" }) sentinelCreditText(now.atZone(zone).year) else null
 internal fun sentinelCreditText(year: Int)="Contains modified Copernicus Sentinel data $year"
 /** NASA FIRMS acknowledgement and the LANCE disclaimer, for the (i) note of the tab and the More sheet. */
-internal const val FirmsSite="https://firms.modaps.eosdis.nasa.gov/"
 internal const val FirmsAcknowledgement="We acknowledge the use of data and/or imagery from NASA's Fire Information for Resource Management System (FIRMS) "+
     "(https://earthdata.nasa.gov/firms), part of NASA's Land, Atmosphere Near real-time Capability for Earth observations (LANCE) "+
     "(https://earthdata.nasa.gov/lance) and NASA's Earth Science Data and Information System (ESDIS). The information presented through LANCE, "+
