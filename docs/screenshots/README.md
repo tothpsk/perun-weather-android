@@ -10,6 +10,7 @@ Images used by the main [README](../../README.md). The file names are fixed:
 | `forecast-day.png` | Forecast, hourly detail of one day |
 | `charts.png` | Charts with the uncertainty band |
 | `alerts.png` | Alerts |
+| `events.png` | Events near the location |
 | `air-quality.png` | Air quality index by day |
 | `air-quality-day.png` | Air quality, hourly detail of one day |
 | `pollen.png` | Pollen by day |
