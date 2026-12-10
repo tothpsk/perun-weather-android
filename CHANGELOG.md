@@ -4,6 +4,11 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- Long forecast, precipitation: when it snows, the value at the cursor also shows the snow, as the hourly chart of the Forecast screen does: "1.6 mm · snow 1.2 cm" (water equivalent of all precipitation, then the depth of fresh snow). The short (i) tip names the bar colours (blue rain, white snow, purple mixed) and the help explains the snow part.
+- Alerts, Nearby events: the gap between the Events overview title and the first card is the same as under Alerts overview on the Alerts tab again; the sort summary and the direction icon keep their large touch areas.
+
 ## [1.6.1] - 2026-12-06
 
 ### Added

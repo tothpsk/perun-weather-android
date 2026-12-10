@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -246,7 +248,8 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,onTypes)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ListTitle(uiText(R.string.events_list_title)) }
-            SortButton(order,onOrder)
+            // The row is as tall as the title, as "Prehlad vystrah" on the Alerts tab; the 48 dp targets reach over the gaps.
+            SortButton(order,onOrder,Modifier.withoutHeight())
         }
         // A point outside the radius has no card: its detail stays above the list until it is closed.
         outside?.let { item -> key("outside:"+item.id) {
@@ -325,17 +328,26 @@ private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQu
 private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
 
 /**
+ * Takes no height in its row and is drawn centred on the row's middle: the touch targets keep 48 dp but the row stays
+ * as tall as its text. Compose hit-tests children outside the bounds of their parent, so the overhang stays tappable.
+ */
+internal fun Modifier.withoutHeight(): Modifier = layout { measurable,constraints ->
+    val p=measurable.measure(constraints.copy(minHeight=0,maxHeight=Constraints.Infinity))
+    layout(p.width,0) { p.place(0,-p.height/2) }
+}
+
+/**
  * "Najblizsie - podla typu" (a tap opens the menu of sorts and grouping) and the direction icon at the end of the list
  * title: each tap on the icon turns the current sort around, its arrow shows the direction (up ascending, down descending).
  */
-@Composable private fun SortButton(order: EventOrder,onOrder: (EventOrder)->Unit) {
+@Composable private fun SortButton(order: EventOrder,onOrder: (EventOrder)->Unit,modifier: Modifier=Modifier) {
     var open by remember { mutableStateOf(false) }
     val byType=uiText(R.string.events_sort_by_type).takeIf { order.groups }
     val summary=listOfNotNull(uiText(order.sort.label()),byType).joinToString(" \u00B7 ")
     val description=uiText(R.string.events_sort_description,summary)
     val direction=uiText(order.sort.directionLabel(order.reversed))
     val reverse=uiText(R.string.events_sort_reverse)
-    Row(verticalAlignment=Alignment.CenterVertically) {
+    Row(modifier,verticalAlignment=Alignment.CenterVertically) {
     Box {
         Box(Modifier.heightIn(min=48.dp).clip(RoundedCornerShape(50)).clickable(role=Role.Button) { open=true }.semantics { contentDescription=description }.padding(horizontal=8.dp),
             contentAlignment=Alignment.Center) {
