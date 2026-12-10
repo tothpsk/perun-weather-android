@@ -70,6 +70,15 @@ private fun longSeries(m:LongMetric)=when(m) {
 }
 private fun longUnit(m:LongMetric,u:WeatherUnits)=when(m.axis) { "temp"->u.temperature.symbol;"rain"->u.precipitation.liquidSymbol;"wind"->u.wind.symbol;"percent"->"%";"visibility"->"km";"pressure"->u.pressure.symbol;else->uiText(R.string.ui_uv_027fcbbc) }
 private fun longValue(m:LongMetric,v:Double,u:WeatherUnits)=when(m.axis) { "temp"->u.temperature.fromCelsius(v);"rain"->u.precipitation.fromMillimetres(v);"wind"->u.wind.fromKmh(v);"visibility"->v/1000;"pressure"->u.pressure.fromHpa(v);else->v }
+/**
+ * The label at the cursor: the value with its unit; for precipitation with snow also the snow part in snow units, as
+ * the hourly chart of the Forecast screen: "1,6 mm · sneh 1,2 cm". The bar stays the water equivalent of all of it.
+ */
+internal fun longCursorText(m:LongMetric,raw:Double,snowCm:Double,u:WeatherUnits):String {
+    val base=weatherUnitNumber(longValue(m,raw,u),1)+" "+longUnit(m,u)
+    if(m!=LongMetric.Rain || !snowCm.isFinite() || snowCm<=0.0) return base
+    return base+uiText(R.string.ui_sneh_bbd0d4e8)+weatherUnitNumber(u.precipitation.fromSnowCentimetres(snowCm),1)+" "+u.precipitation.snowSymbol
+}
 private fun longColor(m:LongMetric,v:Double=0.0)=when(m) {
     LongMetric.Temp->Color(0xFFEF5350);LongMetric.Feels->Color(0xFFFF8A80)
     LongMetric.Rain,LongMetric.Humidity->RainBlue;LongMetric.Prob->Color(0xFF9EA7B5)
@@ -80,7 +89,7 @@ private fun longColor(m:LongMetric,v:Double=0.0)=when(m) {
 private fun longTip(m:LongMetric)=when(m) {
     LongMetric.Temp->uiText(R.string.ui_teplota_vzduchu_vo_vyske_2_m_0bd0b14b)
     LongMetric.Feels->uiText(R.string.ui_pocitova_teplota_vietor_vlhkost_ziarenie_0cf6ca0d)
-    LongMetric.Rain->uiText(R.string.ui_uhrn_zrazok_za_hodinu_vo_vodnom_ekvivalente_2eed557b)
+    LongMetric.Rain->uiText(R.string.ui_uhrn_zrazok_za_hodinu_vo_vodnom_ekvivalente_2eed557b)+" "+uiText(R.string.long_tip_rain_colours)
     LongMetric.Prob->uiText(R.string.ui_pravdepodobnost_zrazok_dc4a8c6f)
     LongMetric.Wind->uiText(R.string.ui_vietor_vo_vyske_10_m_ab4342ae)
     LongMetric.Gust->uiText(R.string.ui_narazy_vetra_31d92aae)
@@ -107,6 +116,7 @@ private val LongTipPosition=object:PopupPositionProvider {
             HelpRow(RainBlue,uiText(R.string.ui_dazd_a_prehanky_9e6eff58),uiText(R.string.ui_kvapalne_zrazky_0c457a52))
             HelpRow(Color.White,uiText(R.string.ui_sneh_27400f08),uiText(R.string.ui_uhrn_je_vo_vodnom_ekvivalente_nie_vyska_snehu_f9add673))
             HelpRow(Color(0xFFBA68C8),uiText(R.string.ui_dazd_so_snehom_586507c0),uiText(R.string.ui_zmiesane_zrazky_0c420ad6))
+            HelpText(uiText(R.string.long_help_rain_cursor))
         }
         LongMetric.Prob->HelpText(uiText(R.string.ui_prerusovana_ciara_ukazuje_pravdepodobnost_zrazok_v_danej_h_5ac15e46))
         LongMetric.Wind->HelpText(uiText(R.string.ui_vietor_vo_vyske_10_m_sipky_nad_grafom_ukazuju_kam_vietor_f_c7fac450))
@@ -342,7 +352,7 @@ private suspend fun longLoad(l:Location,model:String):LongData=withContext(Dispa
                     val xx=x(d.times[i]);val pad=3.dp.toPx();val gap=2.dp.toPx();var prevBottom=top-1000f
                     shown.mapNotNull {m->val raw=lineRaw(m,i);if(raw.isFinite()) m to y(m,longValue(m,raw,u)).coerceIn(top,bottom) else null}.sortedBy {it.second}.forEach {(m,yy)->
                         val raw=lineRaw(m,i);val c=longColor(m,raw)
-                        val r=tm.measure(weatherUnitNumber(longValue(m,raw,u),1)+" "+longUnit(m,u),TextStyle(fontSize=9.sp,color=c))
+                        val r=tm.measure(longCursorText(m,raw,d.value("snowfall",i),u),TextStyle(fontSize=9.sp,color=c))
                         val w=r.size.width+2*pad;val h=r.size.height+2*pad
                         val cy=maxOf((yy-h/2).coerceIn(top,(bottom-h).coerceAtLeast(top)),prevBottom+gap);prevBottom=cy+h
                         val cx=if(xx+6.dp.toPx()+w<=right) xx+6.dp.toPx() else xx-6.dp.toPx()-w
