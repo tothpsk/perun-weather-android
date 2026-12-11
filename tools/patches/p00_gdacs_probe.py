@@ -1,3 +1,4 @@
+# Second run: the first one finished before the pull request existed.
 import json,urllib.request,datetime
 BASE='https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH'
 today=datetime.date.today()
