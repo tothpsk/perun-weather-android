@@ -1,0 +1,163 @@
+package sk.perun.weather.ui
+
+import android.content.SharedPreferences
+import org.json.JSONObject
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.concurrent.CompletableFuture
+
+/**
+ * Disasters of the Nearby events tab: volcanic eruptions, floods and tropical cyclones of GDACS (Global Disaster Alert
+ * and Coordination System of the United Nations and the European Commission). Earthquakes and wildfires of GDACS are
+ * left out, the app has them from EMSC / USGS and EFFIS. Tsunami is left out too: the event list has no tsunami field,
+ * only the detail of a single earthquake has, and that request is slow. Indicative information, not official warnings,
+ * so outside UnifiedAlert.
+ */
+internal enum class GdacsType(val code: String) {
+    Volcano("VO"), Flood("FL"), Cyclone("TC");
+    companion object { fun of(code: String): GdacsType? = values().firstOrNull { it.code.equals(code.trim(),ignoreCase=true) } }
+}
+/** Alert levels of GDACS, weakest first, so they compare by their order. */
+internal enum class GdacsLevel {
+    Green, Orange, Red;
+    companion object { fun of(name: String): GdacsLevel? = values().firstOrNull { it.name.equals(name.trim(),ignoreCase=true) } }
+}
+
+/**
+ * One event of the list. id is the type code and the event ID of GDACS ("TC:1001353") and stays through the episodes
+ * (updates) of the event. name is the proper name when GDACS gives one (a volcano, a cyclone), otherwise empty.
+ * severity is the text of GDACS ("Intense Tropical Cyclone (maximum wind speed of 243 km/h)"), null when it says nothing.
+ */
+internal data class GdacsEvent(
+    val type: GdacsType,val id: String,val episode: Long,val level: GdacsLevel,val name: String,val country: String,
+    val latitude: Double,val longitude: Double,val from: Instant,val to: Instant,val modified: Instant?,
+    val severity: String?,val current: Boolean,val url: String?,val distanceKm: Double,val bearing: Double,
+)
+
+/** Period (key gdacsDays, 3/7/14 days, default 7) and the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on); the radius is the shared area. */
+internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true) {
+    val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone })
+    companion object {
+        val Days=listOf(3,7,14)
+        const val DaysKey="gdacsDays"
+        const val VolcanoKey="gdacsVolcano"
+        const val FloodKey="gdacsFlood"
+        const val CycloneKey="gdacsCyclone"
+        fun read(p: SharedPreferences)=GdacsSettings(
+            NearbySettings.read(p).radiusKm,
+            p.getInt(DaysKey,7).takeIf { it in Days } ?: 7,
+            p.getBoolean(VolcanoKey,true),p.getBoolean(FloodKey,true),p.getBoolean(CycloneKey,true),
+        )
+        /** Only the GDACS keys: the radius is written by NearbySettings. */
+        fun write(p: SharedPreferences,s: GdacsSettings) {
+            p.edit().putInt(DaysKey,s.days).putBoolean(VolcanoKey,s.volcano).putBoolean(FloodKey,s.flood).putBoolean(CycloneKey,s.cyclone).apply()
+        }
+    }
+}
+
+internal const val GdacsSource="GDACS"
+internal const val GdacsSite="https://www.gdacs.org/"
+private const val GdacsList="https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+/** The request always asks for the last 30 days, the period of the settings is applied to the answer: an event that began earlier and still lasts stays in. */
+internal const val GdacsQueryDays=30L
+/** One answer carries at most 100 events. */
+internal const val GdacsPageSize=100
+internal const val GdacsCacheSeconds=30*60L
+
+/** The list of one type, all alert levels; whole days (UTC), so the URL and its cache entry stay the same within a day. */
+internal fun gdacsUrl(type: GdacsType,now: Instant): String {
+    val today=now.atOffset(ZoneOffset.UTC).toLocalDate()
+    return "$GdacsList?eventlist=${type.code}&alertlevel=green;orange;red&fromdate=${today.minusDays(GdacsQueryDays)}&todate=$today"
+}
+
+private fun JSONObject.gdacsText(k: String): String = if (isNull(k)) "" else optString(k).trim()
+/** "2026-12-03T06:00:00", taken as UTC. */
+private fun gdacsTime(s: String): Instant? =
+    runCatching { LocalDateTime.parse(s).toInstant(ZoneOffset.UTC) }.getOrNull() ?: runCatching { Instant.parse(s) }.getOrNull()
+/** The severity text, without the empty ones: volcanoes come with "", floods with "Magnitude 0 ". */
+internal fun gdacsSeverity(o: JSONObject?): String? {
+    if (o==null) return null
+    val value=o.optDouble("severity",Double.NaN)
+    val text=o.gdacsText("severitytext").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+    return text.takeIf { it.isNotEmpty() && value.isFinite() && value>0.0 }
+}
+
+/** Events of an answer and the number of its features (the page size tells when the answer was cut). */
+internal class GdacsAnswer(val events: List<GdacsEvent>,val count: Int)
+/**
+ * Volcanoes, floods and tropical cyclones of a GDACS event list (GeoJSON); other types and events without an ID, a known
+ * alert level, a position or a start are left out. The level is the one of the whole event (alertlevel).
+ */
+internal fun parseGdacs(json: String,latitude: Double,longitude: Double): GdacsAnswer {
+    val features=JSONObject(json).optJSONArray("features") ?: return GdacsAnswer(emptyList(),0)
+    val events=(0 until features.length()).mapNotNull { i ->
+        val f=features.optJSONObject(i) ?: return@mapNotNull null
+        val p=f.optJSONObject("properties") ?: return@mapNotNull null
+        val type=GdacsType.of(p.gdacsText("eventtype")) ?: return@mapNotNull null
+        val level=GdacsLevel.of(p.gdacsText("alertlevel")) ?: return@mapNotNull null
+        val eventId=p.optLong("eventid",-1L).takeIf { it>=0 } ?: return@mapNotNull null
+        val c=f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+        val lon=c.optDouble(0).takeIf { it.isFinite() && it in -180.0..180.0 } ?: return@mapNotNull null
+        val lat=c.optDouble(1).takeIf { it.isFinite() && it in -90.0..90.0 } ?: return@mapNotNull null
+        val from=gdacsTime(p.gdacsText("fromdate")) ?: return@mapNotNull null
+        val to=gdacsTime(p.gdacsText("todate"))?.takeIf { !it.isBefore(from) } ?: from
+        val affected=p.optJSONArray("affectedcountries")
+        val country=p.gdacsText("country").ifEmpty {
+            if (affected==null) "" else (0 until affected.length()).mapNotNull { n -> affected.optJSONObject(n)?.gdacsText("countryname")?.takeIf { it.isNotEmpty() } }.distinct().joinToString(", ")
+        }
+        GdacsEvent(type,type.code+":"+eventId,p.optLong("episodeid",0L),level,p.gdacsText("eventname"),country,lat,lon,from,to,
+            gdacsTime(p.gdacsText("datemodified")),gdacsSeverity(p.optJSONObject("severitydata")),p.gdacsText("iscurrent").equals("true",ignoreCase=true),
+            p.optJSONObject("url")?.gdacsText("report")?.takeIf { it.startsWith(GdacsSite) },
+            distanceKm(latitude,longitude,lat,lon),bearingDeg(latitude,longitude,lat,lon))
+    }
+    return GdacsAnswer(events,features.length())
+}
+
+/**
+ * One item per event (the latest episode wins), of the chosen types, that lasted into the period; newest first. The
+ * radius is not applied: the world view of the map shows distant events too, GdacsData.nearby is the list of the radius.
+ */
+internal fun selectGdacs(events: List<GdacsEvent>,s: GdacsSettings,now: Instant): List<GdacsEvent> {
+    val start=now.minus(Duration.ofDays(s.days.toLong()))
+    val byId=LinkedHashMap<String,GdacsEvent>()
+    events.forEach { e ->
+        val old=byId[e.id]
+        if (old==null || e.episode>old.episode || (e.episode==old.episode && (e.modified ?: Instant.MIN)>=(old.modified ?: Instant.MIN))) byId[e.id]=e
+    }
+    return byId.values.filter { it.type in s.types && !it.to.isBefore(start) }.sortedWith(compareByDescending<GdacsEvent> { it.from }.thenBy { it.id })
+}
+
+/**
+ * One load: all events of the chosen types and the period, wherever they are. missing: types whose list could not be
+ * loaded. capped: an answer was full, so some events may be missing.
+ */
+internal class GdacsData(val all: List<GdacsEvent>,val settings: GdacsSettings,val fetched: Instant,val zone: ZoneId=ZoneId.systemDefault(),
+    val missing: Set<GdacsType> = emptySet(),val capped: Boolean=false) {
+    val nearby: List<GdacsEvent> by lazy { all.filter { it.distanceKm<=settings.radiusKm } }
+    fun event(id: String): GdacsEvent? = all.firstOrNull { it.id==id }
+}
+
+private fun cachedGdacsText(url: String): String = String(NetCache.read(url,GdacsCacheSeconds,honourInvalidation=true) ?: fetchBytes(url),Charsets.UTF_8)
+
+/** Network on a background thread, one request per chosen type side by side; cached for 30 minutes, a manual refresh skips the cache. Fails when no list loads. */
+internal fun loadGdacs(l: Location,s: GdacsSettings): GdacsData {
+    val now=Instant.now()
+    val types=GdacsType.values().filter { it in s.types }
+    val pending=types.map { t ->
+        t to CompletableFuture.supplyAsync<GdacsAnswer?> {
+            runCatching {
+                val body=cachedGdacsText(gdacsUrl(t,now))
+                if (body.isBlank()) GdacsAnswer(emptyList(),0) else parseGdacs(body,l.latitude,l.longitude)
+            }.getOrNull()
+        }
+    }
+    val answers=pending.map { it.first to it.second.join() }
+    val missing=answers.filter { it.second==null }.map { it.first }.toSet()
+    check(types.isEmpty() || missing.size<types.size) { "GDACS: no list loaded" }
+    val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
+    val events=answers.flatMap { a -> a.second?.events?.filter { it.type==a.first } ?: emptyList() }
+    return GdacsData(selectGdacs(events,s,now),s,now,zone,missing,answers.any { (it.second?.count ?: 0)>=GdacsPageSize })
+}
