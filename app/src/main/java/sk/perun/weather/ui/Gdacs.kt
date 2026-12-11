@@ -208,3 +208,8 @@ internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double
     )
     return left to right
 }
+
+/** The tab refreshes disasters every 30 minutes while it is on the screen; the cache keeps a response as long. */
+internal const val GdacsRefreshMs=30*60_000L
+/** The publisher shown in the detail, in English as its owners word it. */
+internal const val GdacsIssuer="GDACS \u2013 Global Disaster Alert and Coordination System"

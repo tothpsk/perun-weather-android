@@ -165,4 +165,10 @@
     <string name="events_detail_from">From</string>
     <string name="events_detail_to">To</string>
     <string name="events_detail_severity">Severity</string>
+    <string name="events_type_disasters">Disasters</string>
+    <string name="events_period_14">14 days</string>
+    <string name="events_empty_disasters">No disaster was recorded within %1$s km in the chosen period (%2$s).</string>
+    <string name="events_note_disasters">Disasters (volcanoes, floods and tropical cyclones) are collected by GDACS, a system of the United Nations and the European Commission; the green, orange or red level is set by GDACS. The data are indicative and do not replace official warnings; follow the instructions of local authorities and rescue services.</string>
+    <string name="events_gdacs_capped">GDACS returned the maximum number of events, some may be missing.</string>
+    <string name="events_gdacs_missing">Some disasters could not be loaded: %1$s.</string>
 </resources>

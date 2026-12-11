@@ -57,9 +57,9 @@ private val EvAccent=Color(0xFF4FC3F7)
 private const val MapHeightDp=250
 internal fun magnitudeColor(m: Double?)=Color(magnitudeArgb(m))
 
-internal fun periodName(days: Int)=uiText(when (days) { 1 ->R.string.events_period_1; 3 ->R.string.events_period_3; else ->R.string.events_period_7 })
+internal fun periodName(days: Int)=uiText(when (days) { 1 ->R.string.events_period_1; 3 ->R.string.events_period_3; 14 ->R.string.events_period_14; else ->R.string.events_period_7 })
 private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSource to "https://earthquake.usgs.gov/",LibreWxrSource to LibreWxrSite,
-    EffisSource to EffisSite,FirmsSource to FirmsSite)
+    EffisSource to EffisSite,FirmsSource to FirmsSite,GdacsSource to GdacsSite)
 private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismological Centre (EMSC)",UsgsSource to "U.S. Geological Survey (USGS)")
 
 /** One setting of the perun_events store, read again whenever the store changes. */
@@ -80,6 +80,8 @@ private val SourceNames=mapOf(EmscSource to "European-Mediterranean Seismologica
 @Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
 /** Period and the low confidence filter of fires (Settings > Nearby events), the radius is the shared area. */
 @Composable internal fun rememberFireSettings(): FireSettings = rememberEventsPref { FireSettings.read(it) }
+/** Period and types of disasters (Settings > Nearby events), the radius is the shared area. */
+@Composable internal fun rememberGdacsSettings(): GdacsSettings = rememberEventsPref { GdacsSettings.read(it) }
 /** The tab of the Alerts screen, saved in perun_events; PerunApp holds it above the key(location) of the screen. */
 @Composable internal fun rememberAlertsTab(): Pair<Int,(Int)->Unit> {
     val context=LocalContext.current
@@ -142,15 +144,17 @@ private fun NearbyItem.placePoint(): Pair<Double,Double> = when (this) {
     is NearbyItem.Quake ->event.latitude to event.longitude
     is NearbyItem.Lightning ->stormPlacePoint(storm)
     is NearbyItem.Fire ->firePlacePoint(fire)
+    is NearbyItem.Disaster ->event.latitude to event.longitude
 }
 private fun NearbyItem.target(): MapTarget = when (this) {
     is NearbyItem.Quake ->MapTarget(id,event.latitude,event.longitude,quakeDotPx(event.magnitude))
     is NearbyItem.Lightning ->MapTarget(id,storm.latitude,storm.longitude,8.0)
     is NearbyItem.Fire ->MapTarget(id,fire.latitude,fire.longitude,8.0)
+    is NearbyItem.Disaster ->MapTarget(id,event.latitude,event.longitude,10.0)
 }
 // How close a card and the zoom button fly: earthquakes in their wide radius, storms closer, fires closest.
-private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; else ->6 }
-private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; is NearbyItem.Fire ->12; else ->9 }
+private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; is NearbyItem.Disaster ->5; else ->6 }
+private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; is NearbyItem.Fire ->12; is NearbyItem.Disaster ->6; else ->9 }
 
 /**
  * The "Nearby events" tab of the Alerts screen: map, type pills, list title, one list of the selected types with details
@@ -159,7 +163,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable internal fun NearbyEventsContent(location: Location,data: NearbyData?,light: LightningData?,types: Set<NearbyType>,onTypes: (Set<NearbyType>)->Unit,failed: Boolean,
-    loading: Boolean=false,onRefresh: ()->Unit={},focusId: String?=null,onFocusUsed: ()->Unit={},fireData: FireData?=null,targetTick: Long=0L) {
+    loading: Boolean=false,onRefresh: ()->Unit={},focusId: String?=null,onFocusUsed: ()->Unit={},fireData: FireData?=null,targetTick: Long=0L,disasterData: GdacsData?=null) {
     var selected by remember { mutableStateOf<String?>(null) }
     var focus by remember { mutableStateOf(MapFocus(null,null,0)) }
     var note by remember { mutableStateOf(false) }
@@ -180,9 +184,9 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             resolver.done(k,ok)
         }
     }
-    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types
-    val quakes=data.takeIf { quakesOn }; val storms=light.takeIf { lightOn }; val fires=fireData.takeIf { firesOn }
-    val items=nearbyItems(quakes?.events,storms?.storms,types,fires?.fires)
+    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types; val disastersOn=NearbyType.Disaster in types
+    val quakes=data.takeIf { quakesOn }; val storms=light.takeIf { lightOn }; val fires=fireData.takeIf { firesOn }; val disasters=disasterData.takeIf { disastersOn }
+    val items=nearbyItems(quakes?.events,storms?.storms,types,fires?.fires,disasters?.nearby)
     val (order,onOrder)=rememberEventOrder()
     val collator=remember(appLocale()) { titleCollator(appLocale()) }
     // A storm or a fire without its place yet has no title for A-Z (it goes last until its place is known).
@@ -190,6 +194,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         is NearbyItem.Quake ->quakeTitle(item.event,resolver.place(item.placePoint()))
         is NearbyItem.Lightning ->resolver.place(item.placePoint())?.let { stormTitle(it) }
         is NearbyItem.Fire ->resolver.place(item.placePoint())?.let { fireTitle(it) }
+        is NearbyItem.Disaster ->gdacsTitle(item.event)
     } },collator)
     // The row behind a map point: an earthquake by its ID, the storm of a strike, a storm by its ID, the fire of a detection or a fire.
     fun itemFor(id: String): NearbyItem? = when {
@@ -197,6 +202,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         id.startsWith("S:") ->storms?.storm(id)?.let { NearbyItem.Lightning(it) }
         id.startsWith("D:") ->fires?.fireOf(id)?.let { NearbyItem.Fire(it) }
         id.startsWith("F:") ->fires?.fire(id)?.let { NearbyItem.Fire(it) }
+        id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:") ->disasters?.event(id)?.let { NearbyItem.Disaster(it) }
         else ->quakes?.mapEvents?.firstOrNull { it.id==id }?.let { NearbyItem.Quake(it) }
     }
     fun open(item: NearbyItem?,zoom: Int?) { selected=item?.id; focus=MapFocus(item?.target(),zoom,focus.tick+1); if (item==null || item.id!=outside?.id) outside=null }
@@ -205,14 +211,14 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     // above the list); when it is no longer in the data, nothing opens.
     // A new target first closes the opened row, so nothing stale stays open while its data load or when it is gone.
     LaunchedEffect(targetTick) { selected=null; outside=null }
-    LaunchedEffect(focusId,quakes,storms,fires,targetTick) {
+    LaunchedEffect(focusId,quakes,storms,fires,disasters,targetTick) {
         val id=focusId ?: return@LaunchedEffect
         val item=itemFor(id)
         if (item!=null) {
             open(item,item.detailZoom())
             if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
             onFocusUsed()
-        } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null) && (!firesOn || fires!=null)) onFocusUsed()
+        } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null) && (!firesOn || fires!=null) && (!disastersOn || disasters!=null)) onFocusUsed()
     }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         // Same text as the empty Sea panel.
@@ -245,7 +251,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                     if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
                 } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
-        TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,onTypes)
+        TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,disasters?.nearby?.size,onTypes)
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ListTitle(uiText(R.string.events_list_title)) }
             // The row is as tall as the title, as "Prehlad vystrah" on the Alerts tab; the 48 dp targets reach over the gaps.
@@ -253,30 +259,34 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         }
         // A point outside the radius has no card: its detail stays above the list until it is closed.
         outside?.let { item -> key("outside:"+item.id) {
-            ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,onClose={ open(null,null) },onZoom={ zoomTo(item) })
+            ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) })
         } }
         if (items.isEmpty()) {
             // Same text as the empty Sea panel, one sentence per selected type that has loaded.
             quakes?.let { Text(uiText(R.string.events_empty,it.settings.radiusKm),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
             storms?.let { Text(uiText(R.string.events_empty_lightning,it.settings.radiusKm,it.settings.minutes),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
             fires?.let { Text(uiText(R.string.events_empty_fires,it.settings.radiusKm,periodName(it.settings.days)),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
+            disasters?.let { Text(uiText(R.string.events_empty_disasters,it.settings.radiusKm,periodName(it.settings.days)),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
         } else groups.forEach { group -> group.type?.let { t -> key("group:"+t.name) { GroupHeading(t,group.items.size) } }; group.items.forEach { item -> key(item.id) {
             val point=item.placePoint()
             val place=resolver.place(point)
             val shown=Modifier.onGloballyPositioned { resolver.seen(point,it.boundsInWindow().height>0f) }
             Box(shown) {
-                if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,onClose={ open(null,null) },onZoom={ zoomTo(item) })
+                if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) })
                 else when (item) {
                     is NearbyItem.Quake ->quakes?.let { d -> QuakeCard(item.event,place,d) { open(item,item.cardZoom()) } }
                     is NearbyItem.Lightning ->storms?.let { l -> StormCard(item.storm,place,l) { open(item,item.cardZoom()) } }
                     is NearbyItem.Fire ->fires?.let { f -> FireCard(item.fire,place,f) { open(item,item.cardZoom()) } }
+                    is NearbyItem.Disaster ->disasters?.let { d -> DisasterCard(item.event,d) { open(item,item.cardZoom()) } }
                 }
             }
         } } }
         // Fewer detections than there are: the server cap (newest first) was reached.
         fires?.takeIf { it.capped }?.let { Text(uiText(R.string.events_fire_capped,FireLimit),color=ForecastMuted,fontSize=12.sp) }
+        disasters?.takeIf { it.capped }?.let { Text(uiText(R.string.events_gdacs_capped),color=ForecastMuted,fontSize=12.sp) }
+        disasters?.takeIf { it.missing.isNotEmpty() }?.let { d -> Text(uiText(R.string.events_gdacs_missing,d.missing.joinToString(", ") { uiText(gdacsTypeName(it)) }),color=ForecastMuted,fontSize=12.sp) }
         val fireSources=firesOn && fires!=null
-        val sources=quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null },EffisSource.takeIf { fireSources },FirmsSource.takeIf { fires!=null })
+        val sources=quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null },EffisSource.takeIf { fireSources },FirmsSource.takeIf { fires!=null },GdacsSource.takeIf { disasters!=null })
         if (sources.isNotEmpty()) SourceLine(sources) { note=true }
     }
     if (note) AlertDialog(onDismissRequest={ note=false },containerColor=EvPanel,titleContentColor=EvText,textContentColor=ForecastMuted,
@@ -284,34 +294,36 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         text={ Text(listOfNotNull(uiText(R.string.events_note).takeIf { quakes!=null },uiText(R.string.events_note_lightning).takeIf { storms!=null },
             storms?.let { eumetsatCredit(it.all,it.fetched,it.zone) },uiText(R.string.events_note_fires).takeIf { fires!=null },
             listOfNotNull(EffisCredit+" (CC BY 4.0)",fires?.let { sentinelCredit(it.all,it.fetched,it.zone) }).joinToString("\n").takeIf { fires!=null },
-            FirmsAcknowledgement.takeIf { fires!=null }).joinToString("\n\n"),Modifier.verticalScroll(rememberScrollState())) },
+            FirmsAcknowledgement.takeIf { fires!=null },uiText(R.string.events_note_disasters).takeIf { disasters!=null }).joinToString("\n\n"),Modifier.verticalScroll(rememberScrollState())) },
         confirmButton={ TextButton(onClick={ note=false }) { Text(uiText(R.string.events_close),color=EvAccent) } })
 }
 
 /** The opened row: an earthquake or a storm, in the same layout. */
-@Composable private fun ItemDetail(item: NearbyItem,place: QuakePlace?,quakes: NearbyData?,light: LightningData?,fires: FireData?,onClose: ()->Unit,onZoom: ()->Unit) {
+@Composable private fun ItemDetail(item: NearbyItem,place: QuakePlace?,quakes: NearbyData?,light: LightningData?,fires: FireData?,disasters: GdacsData?,onClose: ()->Unit,onZoom: ()->Unit) {
     when (item) {
         is NearbyItem.Quake ->quakes?.let { QuakeDetail(item.event,place,it,onClose,onZoom) }
         is NearbyItem.Lightning ->light?.let { StormDetail(item.storm,place,it,onClose,onZoom) }
         is NearbyItem.Fire ->fires?.let { FireDetail(item.fire,place,it,onClose,onZoom) }
+        is NearbyItem.Disaster ->disasters?.let { DisasterDetail(item.event,it,onClose,onZoom) }
     }
 }
 
 private val TypeSelected=Color(0xFF254459)
 private val TypeSelectedEdge=Color(0xFF4FC3F7)
 /** (quake) 6 | (bolt) 0 | (fire) 3: three equal pills under the map, icon and count, any combination, at least one on. */
-@Composable private fun TypePills(types: Set<NearbyType>,quakes: Int?,storms: Int?,fires: Int?,onTypes: (Set<NearbyType>)->Unit) {
+@Composable private fun TypePills(types: Set<NearbyType>,quakes: Int?,storms: Int?,fires: Int?,disasters: Int?,onTypes: (Set<NearbyType>)->Unit) {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf(
             Triple(NearbyType.Earthquake,Glyph.SetQuake,quakes),
             Triple(NearbyType.Lightning,Glyph.Bolt,storms),
             Triple(NearbyType.Fire,Glyph.Fire,fires),
+            Triple(NearbyType.Disaster,Glyph.Disaster,disasters),
         ).forEach { (type,glyph,count) ->
             TypePill(glyph,count,typeDescription(uiText(type.label()),count),type in types,type in EnabledTypes,Modifier.weight(1f)) { onTypes(toggleType(types,type)) }
         }
     }
 }
-private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires }
+private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires; NearbyType.Disaster ->R.string.events_type_disasters }
 
 private fun EventSort.label()=when (this) {
     EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
@@ -323,7 +335,7 @@ private fun EventSort.directionLabel(reversed: Boolean)=when (this) {
     EventSort.Strength ->if (reversed) R.string.events_sort_weakest_first else R.string.events_sort_strongest_first
     EventSort.Alphabetical ->if (reversed) R.string.events_sort_z_a else R.string.events_sort_a_z
 }
-private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQuake; NearbyType.Lightning ->Glyph.Bolt; NearbyType.Fire ->Glyph.Fire }
+private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQuake; NearbyType.Lightning ->Glyph.Bolt; NearbyType.Fire ->Glyph.Fire; NearbyType.Disaster ->Glyph.Disaster }
 // A group heading names the storms, not the lightning of the type pill.
 private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
 
@@ -444,7 +456,7 @@ internal fun Modifier.withoutHeight(): Modifier = layout { measurable,constraint
  * One observed event in the list: icon on the left, title and one line in the middle, the value on the right in the
  * event's colour. Generic, so fire detections and lightning can use it later.
  */
-@Composable internal fun EventCard(icon: @Composable ()->Unit,color: Color,title: String,subtitle: String,value: String,onClick: ()->Unit) {
+@Composable internal fun EventCard(icon: @Composable ()->Unit,color: Color,title: String,subtitle: String,value: String,onClick: ()->Unit,pill: Boolean=false) {
     Box(Modifier.clip(RoundedCornerShape(15.dp)).clickable(onClickLabel=title,onClick=onClick)) {
         EventPanel {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -453,7 +465,7 @@ internal fun Modifier.withoutHeight(): Modifier = layout { measurable,constraint
                     Text(title,fontSize=15.sp,fontWeight=FontWeight.Bold,color=EvText,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text(subtitle,fontSize=13.sp,color=ForecastMuted,maxLines=1,overflow=TextOverflow.Ellipsis)
                 }
-                Text(value,fontSize=17.sp,fontWeight=FontWeight.Bold,color=color)
+                if (pill) LevelPill(value,color) else Text(value,fontSize=17.sp,fontWeight=FontWeight.Bold,color=color)
             }
         }
     }
@@ -550,6 +562,26 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     EventDetail(f.id,c,{ GlyphIcon(Glyph.Fire,c,22.dp) },fireTitle(place),firePill(f),fireClass(f,d.fetched),
         fireCells(f,place,{ DetailTime.format(it.atZone(d.zone)) }),null,
         EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom)
+}
+
+/** The alert level of GDACS as a label, as the pill of the detail: the level colour on its own tint. */
+@Composable private fun LevelPill(text: String,c: Color) {
+    val shape=RoundedCornerShape(50)
+    Text(text,Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
+}
+
+/** A disaster: the icon of its type, the title and one line, the alert level as the label on the right, all in the colour of the level. */
+@Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,onClick: ()->Unit) {
+    val color=Color(gdacsLevelArgb(e.level))
+    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e),gdacsSubtitle(e,d.fetched),uiText(gdacsLevelName(e.level)),onClick,pill=true)
+}
+
+/** The opened disaster: same layout, the level as the pill, the button to the GDACS report, GDACS as the issuer. */
+@Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,onClose: ()->Unit,onZoom: ()->Unit) {
+    val c=Color(gdacsLevelArgb(e.level))
+    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e),uiText(gdacsLevelName(e.level)),null,
+        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) }),e.url?.let { GdacsSource+" \u2197" to it },
+        GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.

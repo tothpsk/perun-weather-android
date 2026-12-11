@@ -171,4 +171,10 @@
     <string name="events_detail_from">Od</string>
     <string name="events_detail_to">Do</string>
     <string name="events_detail_severity">Sila</string>
+    <string name="events_type_disasters">Katastrofy</string>
+    <string name="events_period_14">14 dní</string>
+    <string name="events_empty_disasters">V okruhu %1$s km nebola za zvolené obdobie (%2$s) zaznamenaná žiadna katastrofa.</string>
+    <string name="events_note_disasters">Katastrofy (sopky, povodne a tropické cyklóny) zhromažďuje GDACS, systém OSN a Európskej komisie; úroveň zelená, oranžová alebo červená určuje GDACS. Údaje sú orientačné a nenahrádzajú úradné výstrahy; riaď sa pokynmi miestnych úradov a záchranných služieb.</string>
+    <string name="events_gdacs_capped">GDACS vrátil maximálny počet udalostí, niektoré môžu chýbať.</string>
+    <string name="events_gdacs_missing">Niektoré katastrofy sa nepodarilo načítať: %1$s.</string>
 </resources>
