@@ -132,7 +132,7 @@ const Flame=window.L&&FlamePath?L.CircleMarker.extend({_updatePath(){
 }}):null;
 // An earthquake: a disc in the magnitude colour (grey and faded outside the area) with the seismogram of the app's card
 // icon inside, in white or dark, whichever reads better on the colour (g from the app).
-// The markers are small (13 to 16 px), so the seismogram is simplified to one swing up and down.
+// The markers are small (20 to 23 px), so the seismogram is simplified to one swing up and down.
 const Seis=[[2,12],[7,12],[9.5,5],[14,19],[16.5,12],[22,12]];
 function seisD(cx,cy,half){return Seis.map((q,i)=>(i?'L':'M')+(cx+(q[0]-12)/12*half).toFixed(2)+','+(cy+(q[1]-12)/12*half).toFixed(2)).join(' ')}
 const Quake=window.L?L.CircleMarker.extend({_updatePath(){
@@ -173,7 +173,7 @@ function showLegend(){
   if(L0.bolt){h+=row(boltSvg(L0.bolt.bands[0].c,18),L0.bolt.label);h+=bands(L0.bolt.bands.map(b=>({sym:boltSvg(b.c,12),t:b.t})))}
   if(L0.fire){h+=row(flameSvg(L0.fire.bands[0].c,18),L0.fire.label);h+=bands(L0.fire.bands.map(b=>({sym:flameSvg(b.c,12),t:b.t})))}
   if(L0.disaster){const D=L0.disaster,T=D.types||[],B=D.bands||[],d0=T.length?T[0].d:'',b1=B[1]||B[0]||{c:'#FFA726',g:'#10131A'};
-    h+=row(disasterSvg(b1.c,b1.g,d0,18),D.label);h+=bands(T.map(t=>({sym:iconSvg(t.d,'#BBC4D2'),t:t.t})));h+=bands(B.map(b=>({sym:disasterSvg(b.c,b.g,'',12),t:b.t})))}
+    h+=row(disasterSvg(b1.c,b1.g,d0,18),D.label);h+=bands(T.map(t=>({sym:iconSvg(t.d,'#BBC4D2',true),t:t.t})));h+=bands(B.map(b=>({sym:disasterSvg(b.c,b.g,'',12),t:b.t})))}
   h+=row(ringSvg,L0.area||'');h+=row(pinSvg,L0.location||'');
   h+=row((L0.disaster?disasterSvg(L0.outside.c,'#10131A',(L0.disaster.types||[]).length?L0.disaster.types[0].d:'',16,.7):'')+(L0.quake?quakeSvg(L0.outside.c,'#10131A',16,.7):'')+(L0.fire?flameSvg(L0.outside.c,16,.6):'')+(L0.bolt?boltSvg(L0.outside.c,16,.6):''),L0.outside.t||'');
   if(L0.world)h+='<div class="lw">'+esc(L0.world)+'</div>';
@@ -216,7 +216,18 @@ $('legend').addEventListener('click',()=>{$('legend').hidden=true});
 // Popup of a tapped dot: the app sends the texts (place, country, magnitude, time), again with the same tick when the place arrives.
 let pop=null,popId=null,popTick=null;
 function div(cls,text){const d=document.createElement('div');d.className=cls;if(text!=null)d.textContent=text;return d}
-function iconSvg(d,c){return '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="'+esc(d)+'" fill="none" stroke="'+esc(c)+'" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
+// The left edge of the drawn icon in its 24-unit box. The icons keep a margin inside the box, so in a popup the icon is
+// moved left by it and starts where the text of the first line starts. Only absolute M, L, C, Q and Z; otherwise no shift.
+function iconLeft(d){
+  const t=String(d).match(/[A-Za-z]|-?\d*\.?\d+/g)||[];let min=24,i=0,cmd='';
+  while(i<t.length){
+    if(/[A-Za-z]/.test(t[i])){cmd=t[i++];if(cmd!=='Z'&&'MLCQ'.indexOf(cmd)<0)return 0;continue}
+    if(!cmd||cmd==='Z')return 0;
+    const x=parseFloat(t[i]);if(!(x>=0))return 0;if(x<min)min=x;i+=2;
+  }
+  return Math.max(0,Math.min(12,min-.9));
+}
+function iconSvg(d,c,boxed){return '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"'+(boxed?'':' style="margin-left:-'+(iconLeft(d)*14/24).toFixed(1)+'px"')+'><path d="'+esc(d)+'" fill="none" stroke="'+esc(c)+'" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>'}
 function popupContent(q){
   const el=div('qp');el.setAttribute('role','button');
   // Place and country on one line, the country muted as in the second line of the card.

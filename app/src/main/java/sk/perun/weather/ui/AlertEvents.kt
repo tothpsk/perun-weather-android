@@ -150,7 +150,7 @@ private fun NearbyItem.target(): MapTarget = when (this) {
     is NearbyItem.Quake ->MapTarget(id,event.latitude,event.longitude,quakeDotPx(event.magnitude))
     is NearbyItem.Lightning ->MapTarget(id,storm.latitude,storm.longitude,8.0)
     is NearbyItem.Fire ->MapTarget(id,fire.latitude,fire.longitude,8.0)
-    is NearbyItem.Disaster ->MapTarget(id,event.latitude,event.longitude,gdacsDotPx(event.level))
+    is NearbyItem.Disaster ->MapTarget(id,event.latitude,event.longitude,GdacsPx)
 }
 // How close a card and the zoom button fly: earthquakes in their wide radius, storms closer, fires closest.
 private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; is NearbyItem.Disaster ->5; else ->6 }

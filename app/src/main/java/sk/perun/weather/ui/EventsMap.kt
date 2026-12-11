@@ -28,11 +28,11 @@ private const val EventsPage="https://appassets.androidplatform.net/assets/map/e
 
 /** Hex colour for the page, "#RRGGBB". */
 internal fun cssColor(argb: Long)=String.format(Locale.ROOT,"#%06X",argb and 0xFFFFFF)
-/** Marker radius on the map in CSS pixels: about as high as the lightning bolt (13 px at M 1 and less), growing a little
- *  with the magnitude up to 16 px at M 7 and more. */
+/** Marker radius on the map in CSS pixels: about as high as the lightning bolt (20 px at M 1 and less), growing a little
+ *  with the magnitude up to 23 px at M 7 and more. */
 internal fun quakeDotPx(m: Double?)=(QuakeMinPx+((m ?: 1.0)-1.0).coerceIn(0.0,6.0)*0.25)
 /** The smallest earthquake marker radius, the same as the bolt's half height. */
-internal const val QuakeMinPx=6.5
+internal const val QuakeMinPx=10.0
 /** Colour of the seismogram on an earthquake marker: dark on the light colours, white on the dark ones (relative luminance). */
 internal fun glyphOn(argb: Long): String {
     fun ch(shift: Int)=((argb shr shift) and 0xFF)/255.0
@@ -50,8 +50,8 @@ internal fun quakeMapItems(all: List<NearbyEvent>,inside: Set<String>): List<JSO
             .put("g",glyphOn(if (e.id in inside) magnitudeArgb(e.magnitude) else QuakeOutsideArgb))
     }
 internal fun quakeMapJson(all: List<NearbyEvent>,inside: Set<String>): String = JSONArray(quakeMapItems(all,inside)).toString()
-/** Half the height of the lightning bolt on the map in CSS pixels (a bolt of about 13 px), also its hit radius. */
-internal const val BoltPx=6.5
+/** Half the height of the lightning bolt on the map in CSS pixels (a bolt of about 20 px), also its hit radius. */
+internal const val BoltPx=10.0
 /**
  * The strikes for the page, at most [MaxBolts]: those in the radius first, then the newest of the rest. Drawn outside
  * before inside and oldest before newest, so the newest strike in the radius is on top. Colour by the age of the strike.
@@ -64,7 +64,7 @@ internal fun strikeMapItems(strikes: List<Strike>,inside: Set<String>,now: Insta
     }
 }
 /** Half the height of the flame on the map in CSS pixels, the same size as the bolt, also its hit radius. */
-internal const val FlamePx=6.5
+internal const val FlamePx=10.0
 /**
  * The fire detections for the page, at most [MaxFlames]: those in the radius first, then the newest of the rest. Drawn
  * outside before inside and oldest before newest; colour by the age of the detection.
@@ -76,8 +76,8 @@ internal fun fireMapItems(detections: List<FireDetection>,inside: Set<String>,no
             .put("c",cssColor(fireAge(d.time,now).argb)).put("in",d.id in inside)
     }
 }
-/** Marker radius of a disaster on the map in CSS pixels: larger than the other markers so the icon of its type fits, growing a little with the alert level. */
-internal fun gdacsDotPx(l: GdacsLevel)=10.0+l.ordinal
+/** Marker radius of a disaster on the map in CSS pixels, the same for every alert level: the level is the colour of the fill, as the magnitude of an earthquake. */
+internal const val GdacsPx=10.0
 /** The path of the icon of a disaster type (24-unit box), the same as in the pills and cards. */
 internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD }
 /**
@@ -87,7 +87,7 @@ internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->
 internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>): List<JSONObject> =
     all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
         val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
-        JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",gdacsDotPx(e.level))
+        JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
             .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
     }
 // Disasters go first in the list below: the largest markers, under the others, so those stay visible and can be tapped.
@@ -167,7 +167,7 @@ internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,tim
 
 /** The popup of a disaster: the title with the muted country, the icon of its type and the alert level in its colour, then the type (unless it is the title) and the start. */
 internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int): String =
-    JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",gdacsDotPx(e.level))
+    JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
         .put("title",gdacsTitle(e)).put("country",popupCountry(gdacsTitle(e),gdacsCountry(e))).put("mag",uiText(gdacsLevelName(e.level))).put("sep"," \u00B7 ")
         .put("time",listOfNotNull(uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e) },time).joinToString(" \u00B7 "))
         .put("c",cssColor(gdacsLevelArgb(e.level))).put("icon",gdacsGlyphD(e.type)).toString()

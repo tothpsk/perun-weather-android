@@ -24,10 +24,8 @@ class GdacsMapTest : ResourceStringsTestBase() {
         assertEquals(listOf(false,true,true),items.map { it.getBoolean("in") })
         assertEquals(listOf(cssColor(QuakeOutsideArgb),"#66BB6A","#EF5350"),items.map { it.getString("c") })
         assertEquals(listOf(VolcanoGlyphD,FloodGlyphD,CycloneGlyphD),items.map { it.getString("d") })
-        assertEquals(listOf(12.0,10.0,12.0),items.map { it.getDouble("r") })
-        assertEquals(listOf(10.0,11.0,12.0),GdacsLevel.values().map { gdacsDotPx(it) })
-        // Larger than the largest earthquake marker, so the icon fits.
-        assertTrue(gdacsDotPx(GdacsLevel.Green)>quakeDotPx(9.0))
+        // One size for every level: the level is the colour of the fill.
+        assertTrue(items.all { it.getDouble("r")==GdacsPx })
         // Under the other markers.
         val q=JSONObject().put("k","q"); val l=JSONObject().put("k","l"); val f=JSONObject().put("k","f")
         val json=JSONArray(eventsMapJson(listOf(q),listOf(l),listOf(f),items))
@@ -40,12 +38,22 @@ class GdacsMapTest : ResourceStringsTestBase() {
         assertEquals(uiText(R.string.events_gdacs_level_orange),named.getString("mag")); assertEquals("#FFA726",named.getString("c"))
         assertEquals(uiText(R.string.events_gdacs_cyclone)+" \u00B7 11. 12. 11:00",named.getString("time"))
         assertEquals(CycloneGlyphD,named.getString("icon")); assertEquals(4,named.getInt("tick")); assertEquals("TC:1",named.getString("id"))
-        assertEquals(11.0,named.getDouble("r"),0.0)
+        assertEquals(GdacsPx,named.getDouble("r"),0.0)
         // The country is the title: not repeated. No name and no country: the type is the title and is not repeated either.
         val flood=JSONObject(gdacsPopupJson(ev(GdacsType.Flood,2,GdacsLevel.Green,3,"","Indonesia"),"t",1))
         assertEquals("Indonesia",flood.getString("title")); assertEquals("",flood.getString("country"))
         val bare=JSONObject(gdacsPopupJson(ev(GdacsType.Volcano,3,GdacsLevel.Red,3),"t",1))
         assertEquals(uiText(R.string.events_gdacs_volcano),bare.getString("title")); assertEquals("t",bare.getString("time"))
+    }
+
+    @Test fun oneSizeAndThePill() {
+        // The markers of all types start at the same size; earthquakes still grow a little with the magnitude.
+        assertEquals(10.0,GdacsPx,0.0); assertEquals(GdacsPx,BoltPx,0.0); assertEquals(GdacsPx,FlamePx,0.0); assertEquals(GdacsPx,quakeDotPx(null),0.0)
+        // The pill of the type: three exclamation marks, each a bar and a dot.
+        assertEquals(6,DisasterGlyphD.split("M ").size-1)
+        // In a popup the icon starts where the text of the first line starts.
+        val html=sequenceOf(java.io.File("src/main/assets/map/events_map.html"),java.io.File("app/src/main/assets/map/events_map.html")).first { it.exists() }.readText()
+        assertTrue(html.contains("function iconLeft(d)"))
     }
 
     @Test fun legend() {

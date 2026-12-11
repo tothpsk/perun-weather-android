@@ -42,11 +42,11 @@ internal const val QuakeGlyphD="M 2.88,12 L 6.9,12 L 8.6,7.2 L 11,17.6 L 13.4,4.
 internal const val BoltGlyphD="M 13.6,2.5 L 5.8,13.4 L 11.4,13.4 L 10.4,21.5 L 18.2,10.6 L 12.6,10.6 Z"
 internal const val FireGlyphD="M 12,21.5 C 8.4,21.5 5.8,18.9 5.8,15.4 C 5.8,11.6 8.7,9.6 9.6,5.2 C 11.6,6.8 12.6,8.5 12.8,10.6 C 13.9,9.7 14.5,8.4 14.6,7 C 17,8.9 18.2,12 18.2,15.4 C 18.2,18.9 15.6,21.5 12,21.5 Z"
 
-// GDACS disasters, one continuous line each: a volcano with a wisp of smoke, a roof above two waves, a spiral and the diamond of the pill.
+// GDACS disasters, one continuous line each: a volcano with a wisp of smoke, a roof above two waves, a spiral; three exclamation marks are the pill of the type.
 internal const val VolcanoGlyphD="M 2.9,19.6 L 8.1,10.6 L 10.1,12.4 L 13.9,12.4 L 15.9,10.6 L 21.1,19.6 M 12,9.4 C 9.9,7.7 14.1,6.1 12,3.9"
 internal const val FloodGlyphD="M 6.5,12.3 L 12,6.6 L 17.5,12.3 M 2.9,16.2 C 4.54,15.1 5.81,15.1 7.45,16.2 C 9.09,17.3 10.36,17.3 12,16.2 C 13.64,15.1 14.91,15.1 16.55,16.2 C 18.19,17.3 19.46,17.3 21.1,16.2 M 2.9,20.1 C 4.54,19 5.81,19 7.45,20.1 C 9.09,21.2 10.36,21.2 12,20.1 C 13.64,19 14.91,19 16.55,20.1 C 18.19,21.2 19.46,21.2 21.1,20.1"
 internal const val CycloneGlyphD="M 11.15,11.69 L 10.95,11.2 L 11.05,10.64 L 11.41,10.13 L 12,9.74 L 12.76,9.57 L 13.61,9.68 L 14.45,10.11 L 15.15,10.84 L 15.61,11.83 L 15.74,12.98 L 15.49,14.19 L 14.83,15.33 L 13.79,16.25 L 12.46,16.83 L 10.94,16.98 L 9.37,16.63 L 7.93,15.79 L 6.77,14.5 L 6.04,12.84 L 5.83,10.98 L 6.22,9.07 L 7.21,7.31 L 8.73,5.9 L 10.67,4.98 L 12.87,4.68 L 15.11,5.08 L 17.19,6.17 L 18.89,7.89 L 20.02,10.1 L 20.43,12.61 L 20.06,15.19 L 18.89,17.59 L 17.01,19.58 L 14.56,20.94"
-internal const val DisasterGlyphD="M 12,3.4 L 20.6,12 L 12,20.6 L 3.4,12 Z M 12,8.2 L 12,12.8 M 12,15.8 L 12,15.85"
+internal const val DisasterGlyphD="M 12,4.3 L 12,14.2 M 12,19.2 L 12,19.25 M 5.6,8.3 L 5.6,14.2 M 5.6,19.2 L 5.6,19.25 M 18.4,8.3 L 18.4,14.2 M 18.4,19.2 L 18.4,19.25"
 
 internal enum class Glyph(val line:Float,private val make:()->List<GlyphLayer>) {
     Temp(1f,{ listOf(L("M 10.03,4.85 a 1.97,1.97 0 0,1 3.95,0 l 0,8.88 a 3.95,3.95 0 1,1 -3.95,0 Z")) }),
