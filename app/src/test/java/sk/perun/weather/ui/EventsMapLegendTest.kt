@@ -22,10 +22,10 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
     }
 
     @Test fun quakeMarker() {
-        // About the size of the lightning bolt (20 px), a little bigger for stronger earthquakes, at most 23 px.
+        // About the size of the lightning bolt (13 px), a little bigger for stronger earthquakes, at most 16 px.
         assertEquals(BoltPx,quakeDotPx(0.5),0.0); assertEquals(BoltPx,quakeDotPx(null),0.0)
-        assertTrue(quakeDotPx(6.2)>quakeDotPx(2.8)); assertEquals(11.5,quakeDotPx(9.0),0.0)
-        assertEquals(11.0,quakeDotPx(5.0),1e-9)
+        assertTrue(quakeDotPx(6.2)>quakeDotPx(2.8)); assertEquals(8.0,quakeDotPx(9.0),0.0)
+        assertEquals(7.5,quakeDotPx(5.0),1e-9)
         // Dark seismogram on the light colours, white on the dark red and magenta.
         assertEquals(GlyphDark,glyphOn(0xFF9CCC65)); assertEquals(GlyphDark,glyphOn(0xFFD4E157)); assertEquals(GlyphDark,glyphOn(0xFFFFB74D))
         assertEquals(GlyphLight,glyphOn(0xFFE53935)); assertEquals(GlyphLight,glyphOn(0xFFAD1457))
@@ -64,7 +64,7 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
         // The bolt and the flame on the map are the same path strings as the app's glyphs; the popups get them from the app.
         assertTrue(html.contains("const BoltD='$BoltGlyphD';"))
         assertTrue(html.contains("const FlameD='$FireGlyphD';"))
-        assertTrue(html.contains("iconSvg(q.icon,q.c)"))
+        assertTrue(html.contains("iconSvg(q.icon,q.c,false,q.fill)"))
         // No emoji in the bubbles any more.
         listOf(R.string.events_popup_lightning,R.string.events_popup_fire).forEach { id -> assertTrue(uiText(id).all { it.code<0x2000 }) }
     }
