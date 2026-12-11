@@ -159,4 +159,16 @@
     <string name="events_legend_world_near">Blesky a požiare sa načítajú len okolo miesta (najviac 2000 km).</string>
     <string name="sources_effis">Požiarne nebezpečenstvo a satelitné požiare</string>
     <string name="sources_firms">Satelitné požiare (VIIRS, MODIS)</string>
+    <string name="events_gdacs_volcano">Sopka</string>
+    <string name="events_gdacs_flood">Povodeň</string>
+    <string name="events_gdacs_cyclone">Tropický cyklón</string>
+    <string name="events_gdacs_level_green">Zelená</string>
+    <string name="events_gdacs_level_orange">Oranžová</string>
+    <string name="events_gdacs_level_red">Červená</string>
+    <string name="events_gdacs_forecast">predpoveď</string>
+    <string name="events_detail_type">Typ</string>
+    <string name="events_detail_country">Krajina</string>
+    <string name="events_detail_from">Od</string>
+    <string name="events_detail_to">Do</string>
+    <string name="events_detail_severity">Sila</string>
 </resources>

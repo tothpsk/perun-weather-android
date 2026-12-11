@@ -1,5 +1,7 @@
 package sk.perun.weather.ui
 
+import sk.perun.weather.R
+
 import android.content.SharedPreferences
 import org.json.JSONObject
 import java.time.Duration
@@ -8,6 +10,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.CompletableFuture
+import kotlin.math.roundToInt
 
 /**
  * Disasters of the Nearby events tab: volcanic eruptions, floods and tropical cyclones of GDACS (Global Disaster Alert
@@ -166,4 +169,42 @@ internal fun loadGdacs(l: Location,s: GdacsSettings): GdacsData {
     val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
     val events=answers.flatMap { a -> a.second?.events?.filter { it.type==a.first } ?: emptyList() }
     return GdacsData(selectGdacs(events,s,now),s,now,zone,missing,answers.any { (it.second?.count ?: 0)>=GdacsPageSize })
+}
+
+/** Names of the types and of the alert levels. */
+internal fun gdacsTypeName(t: GdacsType): Int = when (t) {
+    GdacsType.Volcano ->R.string.events_gdacs_volcano; GdacsType.Flood ->R.string.events_gdacs_flood; GdacsType.Cyclone ->R.string.events_gdacs_cyclone }
+internal fun gdacsLevelName(l: GdacsLevel): Int = when (l) {
+    GdacsLevel.Green ->R.string.events_gdacs_level_green; GdacsLevel.Orange ->R.string.events_gdacs_level_orange; GdacsLevel.Red ->R.string.events_gdacs_level_red }
+/** The colours of the GDACS levels on the dark panels: the card label, the detail and the ring on the map. */
+internal fun gdacsLevelArgb(l: GdacsLevel): Long = when (l) { GdacsLevel.Green ->0xFF66BB6A; GdacsLevel.Orange ->0xFFFFA726; GdacsLevel.Red ->0xFFEF5350 }
+internal fun gdacsIcon(t: GdacsType): EventIcon = when (t) { GdacsType.Volcano ->EventIcon.Volcano; GdacsType.Flood ->EventIcon.Flood; GdacsType.Cyclone ->EventIcon.Cyclone }
+
+/** Card title: the proper name (a volcano, a cyclone), otherwise the country, otherwise the type. */
+internal fun gdacsTitle(e: GdacsEvent): String = e.name.ifBlank { e.country.ifBlank { uiText(gdacsTypeName(e.type)) } }
+internal fun gdacsCountry(e: GdacsEvent): String? = e.country.takeIf { it.isNotBlank() && it!=gdacsTitle(e) }
+/** Time since the start; a flood of GDACS can start in the future, then it is a forecast. */
+internal fun gdacsWhen(e: GdacsEvent,now: Instant): String = if (e.from.isAfter(now)) uiText(R.string.events_gdacs_forecast) else eventAgo(e.from,now)
+/** "Tropicky cyklon - 500 km S - pred 3 h": type (unless it is the title), distance, country (unless it is the title), time. */
+internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
+    uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e) },
+    uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
+    gdacsCountry(e),
+    gdacsWhen(e,now),
+).joinToString(" \u00B7 ")
+
+/** Cells of the detail: type, country, position, severity when GDACS gives one / distance, from, to. The severity text comes from GDACS in English. */
+internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal): Pair<List<EventCell>,List<EventCell>> {
+    val left=listOfNotNull(
+        EventCell(gdacsIcon(e.type),uiText(R.string.events_detail_type),uiText(gdacsTypeName(e.type))),
+        EventCell(EventIcon.Region,uiText(R.string.events_detail_country),e.country.ifBlank { "\u2013" }),
+        EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
+        e.severity?.let { EventCell(EventIcon.Level,uiText(R.string.events_detail_severity),it) },
+    )
+    val right=listOf(
+        EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
+        EventCell(EventIcon.Time,uiText(R.string.events_detail_from),time(e.from)),
+        EventCell(EventIcon.Time,uiText(R.string.events_detail_to),time(e.to)),
+    )
+    return left to right
 }

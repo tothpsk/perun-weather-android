@@ -153,4 +153,16 @@
     <string name="events_legend_world_near">"Lightning and fires are loaded only around the place (up to 2000 km)."</string>
     <string name="sources_effis">"Fire danger and satellite fires"</string>
     <string name="sources_firms">"Satellite fires (VIIRS, MODIS)"</string>
+    <string name="events_gdacs_volcano">Volcano</string>
+    <string name="events_gdacs_flood">Flood</string>
+    <string name="events_gdacs_cyclone">Tropical cyclone</string>
+    <string name="events_gdacs_level_green">Green</string>
+    <string name="events_gdacs_level_orange">Orange</string>
+    <string name="events_gdacs_level_red">Red</string>
+    <string name="events_gdacs_forecast">forecast</string>
+    <string name="events_detail_type">Type</string>
+    <string name="events_detail_country">Country</string>
+    <string name="events_detail_from">From</string>
+    <string name="events_detail_to">To</string>
+    <string name="events_detail_severity">Severity</string>
 </resources>

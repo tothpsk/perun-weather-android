@@ -491,10 +491,11 @@ internal fun magnitudePill(e: NearbyEvent): String = "M "+magnitudeText(e.magnit
 }
 
 // Its own names for the icons, so the cells can be tested without the Glyph enum (its paths need the Android runtime).
-internal enum class EventIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami, Strikes, Fire }
+internal enum class EventIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami, Strikes, Fire, Volcano, Flood, Cyclone, Level }
 private val EventIcon.glyph get()=when (this) {
     EventIcon.Position ->Glyph.QuakePin; EventIcon.Region ->Glyph.QuakeRegion; EventIcon.Time ->Glyph.QuakeTime; EventIcon.Distance ->Glyph.QuakeDistance
     EventIcon.Depth ->Glyph.QuakeDepth; EventIcon.Magnitude ->Glyph.SetQuake; EventIcon.Felt ->Glyph.QuakeFelt; EventIcon.Tsunami ->Glyph.Wave; EventIcon.Strikes ->Glyph.Bolt; EventIcon.Fire ->Glyph.Fire
+    EventIcon.Volcano ->Glyph.Volcano; EventIcon.Flood ->Glyph.Flood; EventIcon.Cyclone ->Glyph.Cyclone; EventIcon.Level ->Glyph.Disaster
 }
 /** One cell of a detail grid (earthquake or storm); note: a muted line under the value. */
 internal data class EventCell(val icon: EventIcon,val label: String,val value: String,val note: String?=null)

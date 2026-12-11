@@ -42,6 +42,12 @@ internal const val QuakeGlyphD="M 2.88,12 L 6.9,12 L 8.6,7.2 L 11,17.6 L 13.4,4.
 internal const val BoltGlyphD="M 13.6,2.5 L 5.8,13.4 L 11.4,13.4 L 10.4,21.5 L 18.2,10.6 L 12.6,10.6 Z"
 internal const val FireGlyphD="M 12,21.5 C 8.4,21.5 5.8,18.9 5.8,15.4 C 5.8,11.6 8.7,9.6 9.6,5.2 C 11.6,6.8 12.6,8.5 12.8,10.6 C 13.9,9.7 14.5,8.4 14.6,7 C 17,8.9 18.2,12 18.2,15.4 C 18.2,18.9 15.6,21.5 12,21.5 Z"
 
+// GDACS disasters: a volcano, a flooded house, a tropical cyclone; the triangle is the pill of the type.
+internal const val VolcanoGlyphD="M 2.9,20 L 9,10 L 15,10 L 21.1,20 Z M 12,6.8 L 12,3.6 M 8.4,6.9 L 7,4.6 M 15.6,6.9 L 17,4.6"
+internal const val FloodGlyphD="M 4.6,11.6 L 12,4.6 L 19.4,11.6 M 6.9,9.6 L 6.9,14 M 17.1,9.6 L 17.1,14 M 2.9,17 C 4.7,17 5.6,16.1 7.45,16.1 C 9.3,16.1 10.15,17 12,17 C 13.85,17 14.7,16.1 16.55,16.1 C 18.4,16.1 19.3,17 21.1,17 M 2.9,20.6 C 4.7,20.6 5.6,19.7 7.45,19.7 C 9.3,19.7 10.15,20.6 12,20.6 C 13.85,20.6 14.7,19.7 16.55,19.7 C 18.4,19.7 19.3,20.6 21.1,20.6"
+internal const val CycloneGlyphD="M 9.4,12 C 9.4,10.56 10.56,9.4 12,9.4 C 13.44,9.4 14.6,10.56 14.6,12 C 14.6,13.44 13.44,14.6 12,14.6 C 10.56,14.6 9.4,13.44 9.4,12 Z M 14.6,12 C 14.6,7.2 10.6,3.6 5.2,4.4 M 9.4,12 C 9.4,16.8 13.4,20.4 18.8,19.6"
+internal const val DisasterGlyphD="M 12,3.6 L 21.2,19.6 L 2.8,19.6 Z M 12,9.6 L 12,14.2 M 12,16.9 L 12,17"
+
 internal enum class Glyph(val line:Float,private val make:()->List<GlyphLayer>) {
     Temp(1f,{ listOf(L("M 10.03,4.85 a 1.97,1.97 0 0,1 3.95,0 l 0,8.88 a 3.95,3.95 0 1,1 -3.95,0 Z")) }),
     Rain(1f,{ listOf(L("M 12,2.88 C 12,2.88 5.61,10.18 5.61,14.74 a 6.39,6.39 0 0,0 12.78,0 C 18.39,10.18 12,2.88 12,2.88 Z")) }),
@@ -100,6 +106,10 @@ internal enum class Glyph(val line:Float,private val make:()->List<GlyphLayer>) 
     // Lightning of the Nearby events tab (portrait key shape) and fires (a later step).
     Bolt(1f,{ listOf(L(BoltGlyphD)) }),
     Fire(1f,{ listOf(L(FireGlyphD)) }),
+    Volcano(1f,{ listOf(L(VolcanoGlyphD)) }),
+    Flood(1f,{ listOf(L(FloodGlyphD)) }),
+    Cyclone(1f,{ listOf(L(CycloneGlyphD)) }),
+    Disaster(1f,{ listOf(L(DisasterGlyphD)) }),
     SetNotifications(1f,{ listOf(L("M 4.76,16.78 L 7.47,13.15 L 7.47,8.63 C 7.47,2.29 16.53,2.29 16.53,8.63 L 16.53,13.15 L 19.24,16.78 Z"),L("M 10.64,19.49 A 1.36,1.36 0 0,0 13.36,19.49 A 1.36,1.36 0 0,0 10.64,19.49 Z",fill=true)) }),
     SetWidgets(1f,{ listOf(L("M 5.68,3.88 L 18.32,3.88 A 1.81,1.81 0 0,1 20.12,5.68 L 20.12,8.39 A 1.81,1.81 0 0,1 18.32,10.19 L 5.68,10.19 A 1.81,1.81 0 0,1 3.88,8.39 L 3.88,5.68 A 1.81,1.81 0 0,1 5.68,3.88 ZM 5.68,12.9 L 9.29,12.9 A 1.81,1.81 0 0,1 11.1,14.71 L 11.1,18.32 A 1.81,1.81 0 0,1 9.29,20.12 L 5.68,20.12 A 1.81,1.81 0 0,1 3.88,18.32 L 3.88,14.71 A 1.81,1.81 0 0,1 5.68,12.9 ZM 14.71,12.9 L 18.32,12.9 A 1.81,1.81 0 0,1 20.12,14.71 L 20.12,18.32 A 1.81,1.81 0 0,1 18.32,20.12 L 14.71,20.12 A 1.81,1.81 0 0,1 12.9,18.32 L 12.9,14.71 A 1.81,1.81 0 0,1 14.71,12.9 Z")) }),
     SetAbout(1f,{ listOf(L("M 2.88,12 A 9.12,9.12 0 0,0 21.12,12 A 9.12,9.12 0 0,0 2.88,12 ZM 12,10.99 L 12,17.07"),L("M 10.99,7.44 A 1.01,1.01 0 0,0 13.01,7.44 A 1.01,1.01 0 0,0 10.99,7.44 Z",fill=true)) }),
