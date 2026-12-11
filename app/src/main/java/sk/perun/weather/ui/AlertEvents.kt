@@ -580,10 +580,10 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),uiText(gdacsLevelName(e.level)),onClick,pill=true)
 }
 
-/** The opened disaster: same layout, the level as the pill, the button to the GDACS report, GDACS as the issuer. */
+/** The opened disaster: same layout, the type as the pill in the colour of the level, the button to the GDACS report, GDACS as the issuer. */
 @Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,place: QuakePlace?,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=Color(gdacsLevelArgb(e.level))
-    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),uiText(gdacsLevelName(e.level)),gdacsDetailNote(e),
+    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),uiText(gdacsTypeName(e.type)),gdacsDetailNote(e),
         gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place),e.url?.let { GdacsSource+" \u2197" to it },
         GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }

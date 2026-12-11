@@ -78,8 +78,6 @@ internal fun fireMapItems(detections: List<FireDetection>,inside: Set<String>,no
 }
 /** Marker radius of a disaster on the map in CSS pixels, the same for every alert level: the level is the colour of the fill, as the magnitude of an earthquake. */
 internal const val GdacsPx=8.0
-/** A filled icon stands on the map without the disc, itself in the colour of the alert level (the cyclone); the outlines sit in a disc. */
-internal fun gdacsSolid(t: GdacsType)=t==GdacsType.Cyclone
 /** The path of the icon of a disaster type (24-unit box), the same as in the pills and cards. */
 internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD }
 /**
@@ -90,7 +88,7 @@ internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>): List<JSON
     all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
         val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
         JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
-            .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type)).put("f",gdacsSolid(e.type))
+            .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
     }
 // Disasters go first in the list below: the largest markers, under the others, so those stay visible and can be tapped.
 /** Earthquakes first, fires, then strikes: the page draws in this order, so the bolts are above the flames and the dots. */
@@ -111,7 +109,7 @@ internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int,fires: Boo
         JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
     // Disasters: the icons of the types and the colours of the alert levels of GDACS.
     if (disasters) o.put("disaster",JSONObject().put("label",uiText(R.string.events_legend_disaster))
-        .put("types",JSONArray(GdacsType.values().map { t -> JSONObject().put("t",uiText(gdacsTypeName(t))).put("d",gdacsGlyphD(t)).put("f",gdacsSolid(t)) }))
+        .put("types",JSONArray(GdacsType.values().map { t -> JSONObject().put("t",uiText(gdacsTypeName(t))).put("d",gdacsGlyphD(t)) }))
         .put("bands",JSONArray(GdacsLevel.values().map { l -> JSONObject().put("t",uiText(gdacsLevelName(l))).put("c",cssColor(gdacsLevelArgb(l))).put("g",glyphOn(gdacsLevelArgb(l))) })))
     worldNote(quakes,lightning,fires,disasters)?.let { o.put("world",it) }
     return o
@@ -172,7 +170,7 @@ internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int,place: QuakePla
     JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
         .put("title",gdacsTitle(e,place)).put("country",popupCountry(gdacsTitle(e,place),gdacsPlaceLine(e,place))).put("mag",uiText(gdacsLevelName(e.level))).put("sep"," \u00B7 ")
         .put("time",listOfNotNull(uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) },time).joinToString(" \u00B7 "))
-        .put("c",cssColor(gdacsLevelArgb(e.level))).put("icon",gdacsGlyphD(e.type)).put("fill",gdacsSolid(e.type)).toString()
+        .put("c",cssColor(gdacsLevelArgb(e.level))).put("icon",gdacsGlyphD(e.type)).toString()
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
 internal data class MapTarget(val id: String,val latitude: Double,val longitude: Double,val r: Double)

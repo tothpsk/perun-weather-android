@@ -64,7 +64,7 @@ class EventsMapLegendTest : ResourceStringsTestBase() {
         // The bolt and the flame on the map are the same path strings as the app's glyphs; the popups get them from the app.
         assertTrue(html.contains("const BoltD='$BoltGlyphD';"))
         assertTrue(html.contains("const FlameD='$FireGlyphD';"))
-        assertTrue(html.contains("iconSvg(q.icon,q.c,false,q.fill)"))
+        assertTrue(html.contains("iconSvg(q.icon,q.c)"))
         // No emoji in the bubbles any more.
         listOf(R.string.events_popup_lightning,R.string.events_popup_fire).forEach { id -> assertTrue(uiText(id).all { it.code<0x2000 }) }
     }

@@ -183,7 +183,6 @@ internal fun gdacsLevelName(l: GdacsLevel): Int = when (l) {
 internal fun gdacsLevelArgb(l: GdacsLevel): Long = when (l) { GdacsLevel.Green ->0xFF66BB6A; GdacsLevel.Orange ->0xFFFFA726; GdacsLevel.Red ->0xFFEF5350 }
 internal fun gdacsIcon(t: GdacsType): EventIcon = when (t) { GdacsType.Volcano ->EventIcon.Volcano; GdacsType.Flood ->EventIcon.Flood; GdacsType.Cyclone ->EventIcon.Cyclone }
 
-/** Card title: the proper name (a volcano, a cyclone), otherwise the country, otherwise the type. */
 /** The locality of a flood or a volcano from its position (Nominatim, as an earthquake); a cyclone is mostly over the sea and has its name. */
 internal fun gdacsLocality(e: GdacsEvent,place: QuakePlace?): String? =
     if (e.type==GdacsType.Cyclone) null else place?.name?.takeIf { it.isNotBlank() }?.let { withoutCountry(it,place.country) }
@@ -214,11 +213,16 @@ internal fun gdacsDetailNote(e: GdacsEvent): String? = when (e.type) {
     GdacsType.Cyclone ->gdacsCycloneLine(e)
     GdacsType.Volcano ->null
 }
-/** Locality and region of a flood or a volcano; none for a cyclone or while the place is unknown. */
-internal fun gdacsLocalityCell(e: GdacsEvent,place: QuakePlace?): EventCell? {
-    if (e.type==GdacsType.Cyclone) return null
-    val text=listOfNotNull(gdacsLocality(e,place),place?.region?.takeIf { it.isNotBlank() }).distinct().joinToString(", ")
-    return if (text.isEmpty()) null else EventCell(EventIcon.Region,uiText(R.string.events_detail_locality),text)
+/**
+ * Where it is. A flood: region and country (its locality is the title); a volcano: locality, region and country; in the
+ * language of the app once the place is known, before that the country of GDACS. A cyclone: the countries it reaches, as
+ * GDACS names them (English).
+ */
+internal fun gdacsRegionCell(e: GdacsEvent,place: QuakePlace?): EventCell {
+    if (e.type==GdacsType.Cyclone) return EventCell(EventIcon.Region,uiText(R.string.events_detail_exposed_countries),e.country.ifBlank { "\u2013" })
+    val country=place?.country?.takeIf { it.isNotBlank() } ?: e.country
+    val parts=listOfNotNull(gdacsLocality(e,place)?.takeIf { it!=gdacsTitle(e,place) },place?.region?.takeIf { it.isNotBlank() },country.takeIf { it.isNotBlank() }).distinct()
+    return EventCell(EventIcon.Region,uiText(R.string.events_detail_region),parts.joinToString(", ").ifEmpty { "\u2013" })
 }
 /** The severity text of GDACS (English) of a volcano; a cyclone has it under the title of the detail. */
 internal fun gdacsSeverityCell(e: GdacsEvent): EventCell? {
@@ -235,13 +239,11 @@ internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->Strin
     gdacsWhen(e,now),
 ).joinToString(" \u00B7 ")
 
-/** Cells of the detail: type, country, position, severity when GDACS gives one / distance, from, to. The severity text comes from GDACS in English. */
+/** Cells of the detail: position, region (a cyclone: exposed countries), the severity text of a volcano / distance, from, to. The type is the label of the detail. */
 internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal,place: QuakePlace?=null): Pair<List<EventCell>,List<EventCell>> {
     val left=listOfNotNull(
-        EventCell(gdacsIcon(e.type),uiText(R.string.events_detail_type),uiText(gdacsTypeName(e.type))).takeIf { e.type==GdacsType.Volcano },
-        EventCell(EventIcon.Region,uiText(R.string.events_detail_country),((if (e.type==GdacsType.Cyclone) null else place?.country?.takeIf { it.isNotBlank() }) ?: e.country).ifBlank { "\u2013" }),
-        gdacsLocalityCell(e,place),
         EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
+        gdacsRegionCell(e,place),
         gdacsSeverityCell(e),
     )
     val right=listOf(
