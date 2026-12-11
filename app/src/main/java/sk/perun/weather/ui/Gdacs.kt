@@ -140,7 +140,13 @@ internal class GdacsData(val all: List<GdacsEvent>,val settings: GdacsSettings,v
     fun event(id: String): GdacsEvent? = all.firstOrNull { it.id==id }
 }
 
-private fun cachedGdacsText(url: String): String = String(NetCache.read(url,GdacsCacheSeconds,honourInvalidation=true) ?: fetchBytes(url),Charsets.UTF_8)
+/** A list without events comes as HTTP 204 with no body, which fetchBytes reports as a failure ("HTTP 204"). */
+internal fun gdacsNoContent(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(5).any { it.message=="HTTP 204" }
+/** The cached or fetched answer; empty for a list without events. */
+private fun cachedGdacsText(url: String): String {
+    NetCache.read(url,GdacsCacheSeconds,honourInvalidation=true)?.let { return String(it,Charsets.UTF_8) }
+    return try { String(fetchBytes(url),Charsets.UTF_8) } catch (e: Exception) { if (gdacsNoContent(e)) "" else throw e }
+}
 
 /** Network on a background thread, one request per chosen type side by side; cached for 30 minutes, a manual refresh skips the cache. Fails when no list loads. */
 internal fun loadGdacs(l: Location,s: GdacsSettings): GdacsData {

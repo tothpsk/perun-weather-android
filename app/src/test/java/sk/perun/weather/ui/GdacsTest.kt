@@ -101,6 +101,15 @@ class GdacsTest {
         assertFalse(d.capped); assertTrue(d.missing.isEmpty())
     }
 
+    @Test fun noContentIsAnEmptyList() {
+        // Seen on 11 December 2026: no volcano in 30 days, HTTP 204 and no body.
+        assertTrue(gdacsNoContent(IllegalStateException("HTTP 204")))
+        assertTrue(gdacsNoContent(RuntimeException("wrapped",IllegalStateException("HTTP 204"))))
+        assertFalse(gdacsNoContent(IllegalStateException("HTTP 500")))
+        assertFalse(gdacsNoContent(java.io.IOException("timeout")))
+        assertFalse(gdacsNoContent(RuntimeException()))
+    }
+
     @Test fun settingsDefaults() {
         val p=FakePrefs()
         assertEquals(GdacsSettings(1000,7,true,true,true),GdacsSettings.read(p))
