@@ -175,5 +175,5 @@
     <string name="events_legend_world_disasters">GDACS disasters are shown for the whole world.</string>
     <string name="events_detail_locality">Locality</string>
     <string name="events_detail_wind">Max. wind</string>
-    <string name="events_gdacs_flood_note">The position is approximate: it is the surroundings of a point, the flooded area may be larger.</string>
+    <string name="events_gdacs_flood_note">Flood – the position is approximate: it is the surroundings of a point, the flooded area may be larger.</string>
 </resources>

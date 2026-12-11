@@ -199,19 +199,31 @@ internal fun gdacsCountry(e: GdacsEvent,place: QuakePlace?=null): String? =
 /** What follows the distance on a card: the locality of a volcano (the title is its name) and the country. */
 internal fun gdacsPlaceLine(e: GdacsEvent,place: QuakePlace?): String? =
     listOfNotNull(gdacsLocality(e,place)?.takeIf { e.type==GdacsType.Volcano && it!=gdacsTitle(e,place) },gdacsCountry(e,place)).joinToString(", ").ifBlank { null }
-/** The note of a flood: GDACS gives one point for an area. */
-internal fun gdacsDetailNote(e: GdacsEvent): String? = if (e.type==GdacsType.Flood) uiText(R.string.events_gdacs_flood_note) else null
+/** The wind speed of a cyclone from the number and the unit of GDACS, in the language of the app; null without them. */
+internal fun gdacsWindText(e: GdacsEvent): String? =
+    e.severityValue?.takeIf { e.type==GdacsType.Cyclone && e.severityUnit.equals("km/h",ignoreCase=true) }?.let { uiText(R.string.events_detail_wind)+": "+it.roundToInt()+" km/h" }
+/** A cyclone: the text of GDACS (English), the wind speed added only when the text does not have it. */
+internal fun gdacsCycloneLine(e: GdacsEvent): String? {
+    val text=e.severity
+    val speed=e.severityValue?.roundToInt()?.toString()
+    return listOfNotNull(text,gdacsWindText(e)?.takeIf { text==null || speed==null || !text.contains(speed) }).joinToString(" \u00B7 ").ifBlank { null }
+}
+/** The line under the title of the detail: a flood says its position is a point in an area, a cyclone gives its severity and wind. */
+internal fun gdacsDetailNote(e: GdacsEvent): String? = when (e.type) {
+    GdacsType.Flood ->uiText(R.string.events_gdacs_flood_note)
+    GdacsType.Cyclone ->gdacsCycloneLine(e)
+    GdacsType.Volcano ->null
+}
 /** Locality and region of a flood or a volcano; none for a cyclone or while the place is unknown. */
 internal fun gdacsLocalityCell(e: GdacsEvent,place: QuakePlace?): EventCell? {
     if (e.type==GdacsType.Cyclone) return null
     val text=listOfNotNull(gdacsLocality(e,place),place?.region?.takeIf { it.isNotBlank() }).distinct().joinToString(", ")
     return if (text.isEmpty()) null else EventCell(EventIcon.Region,uiText(R.string.events_detail_locality),text)
 }
-/** The wind speed of a cyclone from the number and the unit of GDACS, in the language of the app; the English text of GDACS for the rest. */
+/** The severity text of GDACS (English) of a volcano; a cyclone has it under the title of the detail. */
 internal fun gdacsSeverityCell(e: GdacsEvent): EventCell? {
-    val wind=e.severityValue?.takeIf { e.type==GdacsType.Cyclone && e.severityUnit.equals("km/h",ignoreCase=true) }
-    return if (wind!=null) EventCell(EventIcon.Level,uiText(R.string.events_detail_wind),wind.roundToInt().toString()+" km/h")
-    else e.severity?.let { EventCell(EventIcon.Level,uiText(R.string.events_detail_severity),it) }
+    if (e.type==GdacsType.Cyclone) return null
+    return e.severity?.let { EventCell(EventIcon.Level,uiText(R.string.events_detail_severity),it) }
 }
 /** Time since the start; a flood of GDACS can start in the future, then it is a forecast. */
 internal fun gdacsWhen(e: GdacsEvent,now: Instant): String = if (e.from.isAfter(now)) uiText(R.string.events_gdacs_forecast) else eventAgo(e.from,now)
@@ -226,7 +238,7 @@ internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->Strin
 /** Cells of the detail: type, country, position, severity when GDACS gives one / distance, from, to. The severity text comes from GDACS in English. */
 internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal,place: QuakePlace?=null): Pair<List<EventCell>,List<EventCell>> {
     val left=listOfNotNull(
-        EventCell(gdacsIcon(e.type),uiText(R.string.events_detail_type),uiText(gdacsTypeName(e.type))),
+        EventCell(gdacsIcon(e.type),uiText(R.string.events_detail_type),uiText(gdacsTypeName(e.type))).takeIf { e.type==GdacsType.Volcano },
         EventCell(EventIcon.Region,uiText(R.string.events_detail_country),((if (e.type==GdacsType.Cyclone) null else place?.country?.takeIf { it.isNotBlank() }) ?: e.country).ifBlank { "\u2013" }),
         gdacsLocalityCell(e,place),
         EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),

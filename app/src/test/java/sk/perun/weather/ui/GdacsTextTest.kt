@@ -39,14 +39,15 @@ class GdacsTextTest : ResourceStringsTestBase() {
 
     @Test fun detailCells() {
         val (left,right)=gdacsCells(ev(GdacsType.Cyclone,name="BERTRAND-27",severity="Intense Tropical Cyclone (maximum wind speed of 243 km/h)"),{ it.toString() },letters)
-        assertEquals(listOf("Typ","Krajina","Poloha","Sila"),left.map { it.label })
-        assertEquals(listOf(EventIcon.Cyclone,EventIcon.Region,EventIcon.Position,EventIcon.Level),left.map { it.icon })
-        assertEquals("Tropický cyklón",left[0].value); assertEquals("–",left[1].value)
-        assertEquals("Intense Tropical Cyclone (maximum wind speed of 243 km/h)",left[3].value)
+        // The type is the icon and the title of the card; a cyclone has its severity text under the title of the detail.
+        assertEquals(listOf("Krajina","Poloha"),left.map { it.label })
+        assertEquals(listOf(EventIcon.Region,EventIcon.Position),left.map { it.icon })
+        assertEquals("–",left[0].value)
+        assertEquals("Intense Tropical Cyclone (maximum wind speed of 243 km/h)",gdacsDetailNote(ev(GdacsType.Cyclone,name="BERTRAND-27",severity="Intense Tropical Cyclone (maximum wind speed of 243 km/h)")))
         assertEquals(listOf("Vzdialenosť","Od","Do"),right.map { it.label })
         assertEquals("500 km S",right[0].value)
         assertEquals("2026-12-11T11:00:00Z",right[1].value); assertEquals("2026-12-11T15:00:00Z",right[2].value)
-        // Without a severity text there is no severity cell.
-        assertEquals(listOf("Typ","Krajina","Poloha"),gdacsCells(ev(GdacsType.Flood,country="Indonesia"),{ it.toString() },letters).first.map { it.label })
+        // A flood has no type cell either.
+        assertEquals(listOf("Krajina","Poloha"),gdacsCells(ev(GdacsType.Flood,country="Indonesia"),{ it.toString() },letters).first.map { it.label })
     }
 }

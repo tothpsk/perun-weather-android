@@ -39,15 +39,19 @@ class GdacsPlaceTest : ResourceStringsTestBase() {
 
     @Test fun theDetailGetsTheLocalityAndTheWind() {
         val (left,_)=gdacsCells(ev(GdacsType.Flood,country="Philippines"),{ it.toString() },letters,legazpi)
-        assertEquals(listOf("Typ","Krajina","Lokalita","Poloha"),left.map { it.label })
-        assertEquals("Filip\u00edny",left[1].value); assertEquals("Legazpi, Bicol",left[2].value)
+        assertEquals(listOf("Krajina","Lokalita","Poloha"),left.map { it.label })
+        assertEquals("Filip\u00edny",left[0].value); assertEquals("Legazpi, Bicol",left[1].value)
         // Not known yet: no locality row, the country of GDACS.
-        assertEquals(listOf("Typ","Krajina","Poloha"),gdacsCells(ev(GdacsType.Flood,country="Philippines"),{ it.toString() },letters).first.map { it.label })
-        val wind=gdacsCells(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h",severity="Intense Tropical Cyclone (maximum wind speed of 243 km/h)"),{ it.toString() },letters).first.last()
-        assertEquals("Max. vietor",wind.label); assertEquals("243 km/h",wind.value)
-        // Another unit: the text of GDACS as before.
-        assertEquals("Sila",gdacsCells(ev(GdacsType.Cyclone,name="X",value=67.5,unit="m/s",severity="Storm"),{ it.toString() },letters).first.last().label)
-        assertNull(gdacsSeverityCell(ev(GdacsType.Cyclone,name="X")))
+        assertEquals(listOf("Krajina","Poloha"),gdacsCells(ev(GdacsType.Flood,country="Philippines"),{ it.toString() },letters).first.map { it.label })
+        // A cyclone: the text of GDACS is the line under the title, the wind speed is added only when the text does not have it.
+        val text="Intense Tropical Cyclone (maximum wind speed of 243 km/h)"
+        assertEquals(text,gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h",severity=text)))
+        assertEquals("Storm \u00b7 Max. vietor: 243 km/h",gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h",severity="Storm")))
+        assertEquals("Max. vietor: 243 km/h",gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h")))
+        assertEquals("Storm",gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=67.5,unit="m/s",severity="Storm")))
+        assertNull(gdacsDetailNote(ev(GdacsType.Cyclone,name="X"))); assertNull(gdacsSeverityCell(ev(GdacsType.Cyclone,name="X",severity="Storm")))
+        // A volcano keeps the type cell and its severity.
+        assertEquals(listOf("Typ","Krajina","Poloha","Sila"),gdacsCells(ev(GdacsType.Volcano,name="Mayon",country="Philippines",severity="Eruption"),{ it.toString() },letters).first.map { it.label })
     }
 
     @Test fun theNumberAndTheUnitAreRead() {
@@ -58,7 +62,7 @@ class GdacsPlaceTest : ResourceStringsTestBase() {
     }
 
     @Test fun theNoteAndThePopup() {
-        assertEquals("Poloha je pribli\u017en\u00e1: ide o okolie bodu, zaplaven\u00e9 \u00fazemie m\u00f4\u017ee by\u0165 v\u00e4\u010d\u0161ie.",gdacsDetailNote(ev(GdacsType.Flood)))
+        assertEquals("Povode\u0148 \u2013 poloha je pribli\u017en\u00e1: ide o okolie bodu, zaplaven\u00e9 \u00fazemie m\u00f4\u017ee by\u0165 v\u00e4\u010d\u0161ie.",gdacsDetailNote(ev(GdacsType.Flood)))
         assertNull(gdacsDetailNote(ev(GdacsType.Volcano))); assertNull(gdacsDetailNote(ev(GdacsType.Cyclone)))
         val p=JSONObject(gdacsPopupJson(ev(GdacsType.Volcano,name="Mayon",country="Philippines"),"t",1,legazpi))
         assertEquals("Mayon",p.getString("title")); assertEquals("Legazpi, Filip\u00edny",p.getString("country"))

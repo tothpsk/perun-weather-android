@@ -181,5 +181,5 @@
     <string name="events_legend_world_disasters">Katastrofy GDACS sú na mape z celého sveta.</string>
     <string name="events_detail_locality">Lokalita</string>
     <string name="events_detail_wind">Max. vietor</string>
-    <string name="events_gdacs_flood_note">Poloha je približná: ide o okolie bodu, zaplavené územie môže byť väčšie.</string>
+    <string name="events_gdacs_flood_note">Povodeň – poloha je približná: ide o okolie bodu, zaplavené územie môže byť väčšie.</string>
 </resources>
