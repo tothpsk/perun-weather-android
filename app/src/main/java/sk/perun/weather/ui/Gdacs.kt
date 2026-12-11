@@ -38,6 +38,7 @@ internal data class GdacsEvent(
     val type: GdacsType,val id: String,val episode: Long,val level: GdacsLevel,val name: String,val country: String,
     val latitude: Double,val longitude: Double,val from: Instant,val to: Instant,val modified: Instant?,
     val severity: String?,val current: Boolean,val url: String?,val distanceKm: Double,val bearing: Double,
+    val severityValue: Double?=null,val severityUnit: String?=null,
 )
 
 /** Period (key gdacsDays, 3/7/14 days, default 7) and the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on); the radius is the shared area. */
@@ -111,10 +112,12 @@ internal fun parseGdacs(json: String,latitude: Double,longitude: Double): GdacsA
         val country=p.gdacsText("country").ifEmpty {
             if (affected==null) "" else (0 until affected.length()).mapNotNull { n -> affected.optJSONObject(n)?.gdacsText("countryname")?.takeIf { it.isNotEmpty() } }.distinct().joinToString(", ")
         }
+        val sev=p.optJSONObject("severitydata")
         GdacsEvent(type,type.code+":"+eventId,p.optLong("episodeid",0L),level,p.gdacsText("eventname"),country,lat,lon,from,to,
             gdacsTime(p.gdacsText("datemodified")),gdacsSeverity(p.optJSONObject("severitydata")),p.gdacsText("iscurrent").equals("true",ignoreCase=true),
             p.optJSONObject("url")?.gdacsText("report")?.takeIf { it.startsWith(GdacsSite) },
-            distanceKm(latitude,longitude,lat,lon),bearingDeg(latitude,longitude,lat,lon))
+            distanceKm(latitude,longitude,lat,lon),bearingDeg(latitude,longitude,lat,lon),
+            severityValue=sev?.optDouble("severity",Double.NaN)?.takeIf { it.isFinite() && it>0.0 },severityUnit=sev?.gdacsText("severityunit")?.ifEmpty { null })
     }
     return GdacsAnswer(events,features.length())
 }
@@ -181,25 +184,53 @@ internal fun gdacsLevelArgb(l: GdacsLevel): Long = when (l) { GdacsLevel.Green -
 internal fun gdacsIcon(t: GdacsType): EventIcon = when (t) { GdacsType.Volcano ->EventIcon.Volcano; GdacsType.Flood ->EventIcon.Flood; GdacsType.Cyclone ->EventIcon.Cyclone }
 
 /** Card title: the proper name (a volcano, a cyclone), otherwise the country, otherwise the type. */
-internal fun gdacsTitle(e: GdacsEvent): String = e.name.ifBlank { e.country.ifBlank { uiText(gdacsTypeName(e.type)) } }
-internal fun gdacsCountry(e: GdacsEvent): String? = e.country.takeIf { it.isNotBlank() && it!=gdacsTitle(e) }
+/** The locality of a flood or a volcano from its position (Nominatim, as an earthquake); a cyclone is mostly over the sea and has its name. */
+internal fun gdacsLocality(e: GdacsEvent,place: QuakePlace?): String? =
+    if (e.type==GdacsType.Cyclone) null else place?.name?.takeIf { it.isNotBlank() }?.let { withoutCountry(it,place.country) }
+/** Card title: a flood by its locality, a volcano and a cyclone by their name; then the other of the locality and the country, then the type. */
+internal fun gdacsTitle(e: GdacsEvent,place: QuakePlace?=null): String {
+    val locality=gdacsLocality(e,place)
+    val type=uiText(gdacsTypeName(e.type))
+    return if (e.type==GdacsType.Flood) locality ?: e.name.ifBlank { e.country.ifBlank { type } } else e.name.ifBlank { locality ?: e.country.ifBlank { type } }
+}
+/** The country in the language of the app when the place is known, otherwise the one of GDACS (English); null when it is the title. */
+internal fun gdacsCountry(e: GdacsEvent,place: QuakePlace?=null): String? =
+    ((if (e.type==GdacsType.Cyclone) null else place?.country?.takeIf { it.isNotBlank() }) ?: e.country).takeIf { it.isNotBlank() && it!=gdacsTitle(e,place) }
+/** What follows the distance on a card: the locality of a volcano (the title is its name) and the country. */
+internal fun gdacsPlaceLine(e: GdacsEvent,place: QuakePlace?): String? =
+    listOfNotNull(gdacsLocality(e,place)?.takeIf { e.type==GdacsType.Volcano && it!=gdacsTitle(e,place) },gdacsCountry(e,place)).joinToString(", ").ifBlank { null }
+/** The note of a flood: GDACS gives one point for an area. */
+internal fun gdacsDetailNote(e: GdacsEvent): String? = if (e.type==GdacsType.Flood) uiText(R.string.events_gdacs_flood_note) else null
+/** Locality and region of a flood or a volcano; none for a cyclone or while the place is unknown. */
+internal fun gdacsLocalityCell(e: GdacsEvent,place: QuakePlace?): EventCell? {
+    if (e.type==GdacsType.Cyclone) return null
+    val text=listOfNotNull(gdacsLocality(e,place),place?.region?.takeIf { it.isNotBlank() }).distinct().joinToString(", ")
+    return if (text.isEmpty()) null else EventCell(EventIcon.Region,uiText(R.string.events_detail_locality),text)
+}
+/** The wind speed of a cyclone from the number and the unit of GDACS, in the language of the app; the English text of GDACS for the rest. */
+internal fun gdacsSeverityCell(e: GdacsEvent): EventCell? {
+    val wind=e.severityValue?.takeIf { e.type==GdacsType.Cyclone && e.severityUnit.equals("km/h",ignoreCase=true) }
+    return if (wind!=null) EventCell(EventIcon.Level,uiText(R.string.events_detail_wind),wind.roundToInt().toString()+" km/h")
+    else e.severity?.let { EventCell(EventIcon.Level,uiText(R.string.events_detail_severity),it) }
+}
 /** Time since the start; a flood of GDACS can start in the future, then it is a forecast. */
 internal fun gdacsWhen(e: GdacsEvent,now: Instant): String = if (e.from.isAfter(now)) uiText(R.string.events_gdacs_forecast) else eventAgo(e.from,now)
 /** "Tropicky cyklon - 500 km S - pred 3 h": type (unless it is the title), distance, country (unless it is the title), time. */
-internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->String=::cardinal): String = listOfNotNull(
-    uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e) },
+internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->String=::cardinal,place: QuakePlace?=null): String = listOfNotNull(
+    uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) },
     uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
-    gdacsCountry(e),
+    gdacsPlaceLine(e,place),
     gdacsWhen(e,now),
 ).joinToString(" \u00B7 ")
 
 /** Cells of the detail: type, country, position, severity when GDACS gives one / distance, from, to. The severity text comes from GDACS in English. */
-internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal): Pair<List<EventCell>,List<EventCell>> {
+internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal,place: QuakePlace?=null): Pair<List<EventCell>,List<EventCell>> {
     val left=listOfNotNull(
         EventCell(gdacsIcon(e.type),uiText(R.string.events_detail_type),uiText(gdacsTypeName(e.type))),
-        EventCell(EventIcon.Region,uiText(R.string.events_detail_country),e.country.ifBlank { "\u2013" }),
+        EventCell(EventIcon.Region,uiText(R.string.events_detail_country),((if (e.type==GdacsType.Cyclone) null else place?.country?.takeIf { it.isNotBlank() }) ?: e.country).ifBlank { "\u2013" }),
+        gdacsLocalityCell(e,place),
         EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
-        e.severity?.let { EventCell(EventIcon.Level,uiText(R.string.events_detail_severity),it) },
+        gdacsSeverityCell(e),
     )
     val right=listOf(
         EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),

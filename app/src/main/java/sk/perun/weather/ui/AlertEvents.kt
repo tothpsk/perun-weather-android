@@ -146,6 +146,8 @@ private fun NearbyItem.placePoint(): Pair<Double,Double> = when (this) {
     is NearbyItem.Fire ->firePlacePoint(fire)
     is NearbyItem.Disaster ->event.latitude to event.longitude
 }
+/** A cyclone is mostly over the sea and has its name, so it needs no place; the other items look theirs up. */
+private fun NearbyItem.needsPlace()=(this as? NearbyItem.Disaster)?.event?.type!=GdacsType.Cyclone
 private fun NearbyItem.target(): MapTarget = when (this) {
     is NearbyItem.Quake ->MapTarget(id,event.latitude,event.longitude,quakeDotPx(event.magnitude))
     is NearbyItem.Lightning ->MapTarget(id,storm.latitude,storm.longitude,8.0)
@@ -194,7 +196,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         is NearbyItem.Quake ->quakeTitle(item.event,resolver.place(item.placePoint()))
         is NearbyItem.Lightning ->resolver.place(item.placePoint())?.let { stormTitle(it) }
         is NearbyItem.Fire ->resolver.place(item.placePoint())?.let { fireTitle(it) }
-        is NearbyItem.Disaster ->gdacsTitle(item.event)
+        is NearbyItem.Disaster ->gdacsTitle(item.event,resolver.place(item.placePoint()))
     } },collator)
     // The row behind a map point: an earthquake by its ID, the storm of a strike, a storm by its ID, the fire of a detection or a fire.
     fun itemFor(id: String): NearbyItem? = when {
@@ -216,7 +218,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         val item=itemFor(id)
         if (item!=null) {
             open(item,item.detailZoom())
-            if (items.none { it.id==item.id }) { outside=item; if (item !is NearbyItem.Disaster) resolver.want(item.placePoint()) }
+            if (items.none { it.id==item.id }) { outside=item; if (item.needsPlace()) resolver.want(item.placePoint()) }
             onFocusUsed()
         } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null) && (!firesOn || fires!=null) && (!disastersOn || disasters!=null)) onFocusUsed()
     }
@@ -244,13 +246,13 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                     val place=f.fireOf(id)?.let { resolver.place(firePlacePoint(it)) }
                     firePopupJson(d,place,uiText(R.string.events_popup_fire),DetailTime.format(d.time.atZone(f.zone)),fireNow,tapTick)
                 } }
-                else if (id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:")) disasters?.let { g -> g.event(id)?.let { e -> gdacsPopupJson(e,DetailTime.format(e.from.atZone(g.zone)),tapTick) } }
+                else if (id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:")) disasters?.let { g -> g.event(id)?.let { e -> gdacsPopupJson(e,DetailTime.format(e.from.atZone(g.zone)),tapTick,resolver.place(e.latitude to e.longitude)) } }
                 else quakes?.let { d -> d.mapEvents.firstOrNull { it.id==id }?.let { e -> quakePopupJson(e,resolver.place(e.latitude to e.longitude),DetailTime.format(e.time.atZone(d.zone)),tapTick) } }
             }
-            EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; if (item !is NearbyItem.Disaster) resolver.want(item.placePoint()) } },
+            EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; if (item.needsPlace()) resolver.want(item.placePoint()) } },
                 onOpen={ id -> itemFor(id)?.let { item ->
                     open(item,null)
-                    if (items.none { it.id==item.id }) { outside=item; if (item !is NearbyItem.Disaster) resolver.want(item.placePoint()) }
+                    if (items.none { it.id==item.id }) { outside=item; if (item.needsPlace()) resolver.want(item.placePoint()) }
                 } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
         TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,disasters?.nearby?.size,onTypes)
@@ -272,14 +274,14 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         } else groups.forEach { group -> group.type?.let { t -> key("group:"+t.name) { GroupHeading(t,group.items.size) } }; group.items.forEach { item -> key(item.id) {
             val point=item.placePoint()
             val place=resolver.place(point)
-            val shown=Modifier.onGloballyPositioned { if (item !is NearbyItem.Disaster) resolver.seen(point,it.boundsInWindow().height>0f) }
+            val shown=Modifier.onGloballyPositioned { if (item.needsPlace()) resolver.seen(point,it.boundsInWindow().height>0f) }
             Box(shown) {
                 if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) })
                 else when (item) {
                     is NearbyItem.Quake ->quakes?.let { d -> QuakeCard(item.event,place,d) { open(item,item.cardZoom()) } }
                     is NearbyItem.Lightning ->storms?.let { l -> StormCard(item.storm,place,l) { open(item,item.cardZoom()) } }
                     is NearbyItem.Fire ->fires?.let { f -> FireCard(item.fire,place,f) { open(item,item.cardZoom()) } }
-                    is NearbyItem.Disaster ->disasters?.let { d -> DisasterCard(item.event,d) { open(item,item.cardZoom()) } }
+                    is NearbyItem.Disaster ->disasters?.let { d -> DisasterCard(item.event,d,place) { open(item,item.cardZoom()) } }
                 }
             }
         } } }
@@ -306,7 +308,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         is NearbyItem.Quake ->quakes?.let { QuakeDetail(item.event,place,it,onClose,onZoom) }
         is NearbyItem.Lightning ->light?.let { StormDetail(item.storm,place,it,onClose,onZoom) }
         is NearbyItem.Fire ->fires?.let { FireDetail(item.fire,place,it,onClose,onZoom) }
-        is NearbyItem.Disaster ->disasters?.let { DisasterDetail(item.event,it,onClose,onZoom) }
+        is NearbyItem.Disaster ->disasters?.let { DisasterDetail(item.event,it,place,onClose,onZoom) }
     }
 }
 
@@ -573,16 +575,16 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 }
 
 /** A disaster: the icon of its type, the title and one line, the alert level as the label on the right, all in the colour of the level. */
-@Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,onClick: ()->Unit) {
+@Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,place: QuakePlace?,onClick: ()->Unit) {
     val color=Color(gdacsLevelArgb(e.level))
-    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e),gdacsSubtitle(e,d.fetched),uiText(gdacsLevelName(e.level)),onClick,pill=true)
+    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),uiText(gdacsLevelName(e.level)),onClick,pill=true)
 }
 
 /** The opened disaster: same layout, the level as the pill, the button to the GDACS report, GDACS as the issuer. */
-@Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,onClose: ()->Unit,onZoom: ()->Unit) {
+@Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,place: QuakePlace?,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=Color(gdacsLevelArgb(e.level))
-    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e),uiText(gdacsLevelName(e.level)),null,
-        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) }),e.url?.let { GdacsSource+" \u2197" to it },
+    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),uiText(gdacsLevelName(e.level)),gdacsDetailNote(e),
+        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place),e.url?.let { GdacsSource+" \u2197" to it },
         GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }
 
