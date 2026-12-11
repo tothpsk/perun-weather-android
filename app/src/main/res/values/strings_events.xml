@@ -177,4 +177,6 @@
     <string name="events_note_disasters">Katastrofy (sopky, povodne a tropické cyklóny) zhromažďuje GDACS, systém OSN a Európskej komisie; úroveň zelená, oranžová alebo červená určuje GDACS. Údaje sú orientačné a nenahrádzajú úradné výstrahy; riaď sa pokynmi miestnych úradov a záchranných služieb.</string>
     <string name="events_gdacs_capped">GDACS vrátil maximálny počet udalostí, niektoré môžu chýbať.</string>
     <string name="events_gdacs_missing">Niektoré katastrofy sa nepodarilo načítať: %1$s.</string>
+    <string name="events_legend_disaster">Katastrofa (farba podľa úrovne GDACS)</string>
+    <string name="events_legend_world_disasters">Katastrofy GDACS sú na mape z celého sveta.</string>
 </resources>

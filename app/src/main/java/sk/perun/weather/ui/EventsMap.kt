@@ -76,13 +76,28 @@ internal fun fireMapItems(detections: List<FireDetection>,inside: Set<String>,no
             .put("c",cssColor(fireAge(d.time,now).argb)).put("in",d.id in inside)
     }
 }
+/** Marker radius of a disaster on the map in CSS pixels: larger than the other markers so the icon of its type fits, growing a little with the alert level. */
+internal fun gdacsDotPx(l: GdacsLevel)=10.0+l.ordinal
+/** The path of the icon of a disaster type (24-unit box), the same as in the pills and cards. */
+internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD }
+/**
+ * The disasters for the page: those inside the radius in the colour of their alert level, the rest grey; drawn outside
+ * before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
+ */
+internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>): List<JSONObject> =
+    all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
+        val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
+        JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",gdacsDotPx(e.level))
+            .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
+    }
+// Disasters go first in the list below: the largest markers, under the others, so those stay visible and can be tapped.
 /** Earthquakes first, fires, then strikes: the page draws in this order, so the bolts are above the flames and the dots. */
-internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>,fires: List<JSONObject> = emptyList()): String = JSONArray(quakes+fires+strikes).toString()
+internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>,fires: List<JSONObject> = emptyList(),disasters: List<JSONObject> = emptyList()): String = JSONArray(disasters+quakes+fires+strikes).toString()
 
 /** Magnitude bands of the map legend: label and a magnitude inside the band (colour from [magnitudeArgb]). */
 internal val MagnitudeBands=listOf("< 2" to 1.0,"2–3" to 2.0,"3–4" to 3.0,"4–5" to 4.0,"5–6" to 5.0,"≥ 6" to 6.0)
 /** The legend behind the (i) on the map: symbols of the selected types with the colours really used, area, location, outside. */
-internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int,fires: Boolean=false): JSONObject {
+internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int,fires: Boolean=false,disasters: Boolean=false): JSONObject {
     val o=JSONObject().put("title",uiText(R.string.events_map_legend))
         .put("area",uiText(R.string.events_legend_area,areaKm)).put("location",uiText(R.string.events_legend_location))
         .put("outside",JSONObject().put("c",cssColor(QuakeOutsideArgb)).put("t",uiText(R.string.events_legend_outside)))
@@ -92,13 +107,17 @@ internal fun mapLegend(quakes: Boolean,lightning: Boolean,areaKm: Int,fires: Boo
         JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
     if (fires) o.put("fire",JSONObject().put("label",uiText(R.string.events_legend_fire)).put("bands",JSONArray(fireAgeLegend().map { (a,label) ->
         JSONObject().put("t",uiText(label)).put("c",cssColor(a.argb)) })))
-    worldNote(quakes,lightning,fires)?.let { o.put("world",it) }
+    // Disasters: the icons of the types and the colours of the alert levels of GDACS.
+    if (disasters) o.put("disaster",JSONObject().put("label",uiText(R.string.events_legend_disaster))
+        .put("types",JSONArray(GdacsType.values().map { t -> JSONObject().put("t",uiText(gdacsTypeName(t))).put("d",gdacsGlyphD(t)) }))
+        .put("bands",JSONArray(GdacsLevel.values().map { l -> JSONObject().put("t",uiText(gdacsLevelName(l))).put("c",cssColor(gdacsLevelArgb(l))).put("g",glyphOn(gdacsLevelArgb(l))) })))
+    worldNote(quakes,lightning,fires,disasters)?.let { o.put("world",it) }
     return o
 }
 
 /** What the World button shows: earthquakes from the whole world (USGS M 4.5+), lightning and fires only around the place. */
-internal fun worldNote(quakes: Boolean,lightning: Boolean,fires: Boolean): String? =
-    listOfNotNull(uiText(R.string.events_legend_world_quakes).takeIf { quakes },uiText(R.string.events_legend_world_near).takeIf { lightning || fires })
+internal fun worldNote(quakes: Boolean,lightning: Boolean,fires: Boolean,disasters: Boolean=false): String? =
+    listOfNotNull(uiText(R.string.events_legend_world_quakes).takeIf { quakes },uiText(R.string.events_legend_world_disasters).takeIf { disasters },uiText(R.string.events_legend_world_near).takeIf { lightning || fires })
         .joinToString(" ").ifEmpty { null }
 
 /**
@@ -145,6 +164,13 @@ internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,tim
     JSONObject().put("id",d.id).put("tick",tick).put("lat",d.latitude).put("lon",d.longitude).put("r",FlamePx)
         .put("title",fireTitle(place)).put("country",popupCountry(fireTitle(place),fireCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
         .put("c",cssColor(fireAge(d.time,now).argb)).put("icon",FireGlyphD).toString()
+
+/** The popup of a disaster: the title with the muted country, the icon of its type and the alert level in its colour, then the type (unless it is the title) and the start. */
+internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int): String =
+    JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",gdacsDotPx(e.level))
+        .put("title",gdacsTitle(e)).put("country",popupCountry(gdacsTitle(e),gdacsCountry(e))).put("mag",uiText(gdacsLevelName(e.level))).put("sep"," \u00B7 ")
+        .put("time",listOfNotNull(uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e) },time).joinToString(" \u00B7 "))
+        .put("c",cssColor(gdacsLevelArgb(e.level))).put("icon",gdacsGlyphD(e.type)).toString()
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
 internal data class MapTarget(val id: String,val latitude: Double,val longitude: Double,val r: Double)

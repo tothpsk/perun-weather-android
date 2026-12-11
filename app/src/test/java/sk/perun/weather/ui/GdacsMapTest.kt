@@ -1,0 +1,61 @@
+package sk.perun.weather.ui
+
+import sk.perun.weather.R
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+class GdacsMapTest : ResourceStringsTestBase() {
+    private val now=Instant.parse("2026-12-11T14:00:00Z")
+    private fun ev(type: GdacsType,n: Long,level: GdacsLevel,hoursAgo: Long,name: String="",country: String="")=
+        GdacsEvent(type,type.code+":"+n,1,level,name,country,10.0,20.0,now.minusSeconds(hoursAgo*3600),now,null,null,true,null,500.0,0.0)
+
+    @Test fun markers() {
+        val red=ev(GdacsType.Cyclone,1,GdacsLevel.Red,9); val green=ev(GdacsType.Flood,2,GdacsLevel.Green,1); val far=ev(GdacsType.Volcano,3,GdacsLevel.Red,2)
+        val items=gdacsMapItems(listOf(red,green,far),setOf(red.id,green.id))
+        // Outside first, then weaker before stronger: the red event of the radius is drawn on top.
+        assertEquals(listOf("VO:3","FL:2","TC:1"),items.map { it.getString("id") })
+        assertTrue(items.all { it.getString("k")=="g" })
+        assertEquals(listOf(false,true,true),items.map { it.getBoolean("in") })
+        assertEquals(listOf(cssColor(QuakeOutsideArgb),"#66BB6A","#EF5350"),items.map { it.getString("c") })
+        assertEquals(listOf(VolcanoGlyphD,FloodGlyphD,CycloneGlyphD),items.map { it.getString("d") })
+        assertEquals(listOf(12.0,10.0,12.0),items.map { it.getDouble("r") })
+        assertEquals(listOf(10.0,11.0,12.0),GdacsLevel.values().map { gdacsDotPx(it) })
+        // Larger than the largest earthquake marker, so the icon fits.
+        assertTrue(gdacsDotPx(GdacsLevel.Green)>quakeDotPx(9.0))
+        // Under the other markers.
+        val q=JSONObject().put("k","q"); val l=JSONObject().put("k","l"); val f=JSONObject().put("k","f")
+        val json=JSONArray(eventsMapJson(listOf(q),listOf(l),listOf(f),items))
+        assertEquals(listOf("g","g","g","q","f","l"),(0 until json.length()).map { json.getJSONObject(it).getString("k") })
+    }
+
+    @Test fun popup() {
+        val named=JSONObject(gdacsPopupJson(ev(GdacsType.Cyclone,1,GdacsLevel.Orange,3,"BERTRAND-27","Madagascar"),"11. 12. 11:00",4))
+        assertEquals("BERTRAND-27",named.getString("title")); assertEquals("Madagascar",named.getString("country"))
+        assertEquals(uiText(R.string.events_gdacs_level_orange),named.getString("mag")); assertEquals("#FFA726",named.getString("c"))
+        assertEquals(uiText(R.string.events_gdacs_cyclone)+" \u00B7 11. 12. 11:00",named.getString("time"))
+        assertEquals(CycloneGlyphD,named.getString("icon")); assertEquals(4,named.getInt("tick")); assertEquals("TC:1",named.getString("id"))
+        assertEquals(11.0,named.getDouble("r"),0.0)
+        // The country is the title: not repeated. No name and no country: the type is the title and is not repeated either.
+        val flood=JSONObject(gdacsPopupJson(ev(GdacsType.Flood,2,GdacsLevel.Green,3,"","Indonesia"),"t",1))
+        assertEquals("Indonesia",flood.getString("title")); assertEquals("",flood.getString("country"))
+        val bare=JSONObject(gdacsPopupJson(ev(GdacsType.Volcano,3,GdacsLevel.Red,3),"t",1))
+        assertEquals(uiText(R.string.events_gdacs_volcano),bare.getString("title")); assertEquals("t",bare.getString("time"))
+    }
+
+    @Test fun legend() {
+        val d=mapLegend(false,false,1000,false,true).getJSONObject("disaster")
+        assertEquals(3,d.getJSONArray("types").length()); assertEquals(3,d.getJSONArray("bands").length())
+        assertEquals(VolcanoGlyphD,d.getJSONArray("types").getJSONObject(0).getString("d"))
+        assertEquals(listOf("#66BB6A","#FFA726","#EF5350"),(0 until 3).map { d.getJSONArray("bands").getJSONObject(it).getString("c") })
+        assertFalse(mapLegend(true,true,1000,true).has("disaster"))
+        assertEquals(uiText(R.string.events_legend_world_disasters),worldNote(false,false,false,true))
+        assertNull(worldNote(false,false,false))
+        assertTrue(mapLegend(true,false,1000,false,true).getString("world").contains(uiText(R.string.events_legend_world_disasters)))
+    }
+}

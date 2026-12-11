@@ -150,7 +150,7 @@ private fun NearbyItem.target(): MapTarget = when (this) {
     is NearbyItem.Quake ->MapTarget(id,event.latitude,event.longitude,quakeDotPx(event.magnitude))
     is NearbyItem.Lightning ->MapTarget(id,storm.latitude,storm.longitude,8.0)
     is NearbyItem.Fire ->MapTarget(id,fire.latitude,fire.longitude,8.0)
-    is NearbyItem.Disaster ->MapTarget(id,event.latitude,event.longitude,10.0)
+    is NearbyItem.Disaster ->MapTarget(id,event.latitude,event.longitude,gdacsDotPx(event.level))
 }
 // How close a card and the zoom button fly: earthquakes in their wide radius, storms closer, fires closest.
 private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; is NearbyItem.Disaster ->5; else ->6 }
@@ -216,23 +216,24 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         val item=itemFor(id)
         if (item!=null) {
             open(item,item.detailZoom())
-            if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
+            if (items.none { it.id==item.id }) { outside=item; if (item !is NearbyItem.Disaster) resolver.want(item.placePoint()) }
             onFocusUsed()
         } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null) && (!firesOn || fires!=null) && (!disastersOn || disasters!=null)) onFocusUsed()
     }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         // Same text as the empty Sea panel.
         if (failed) Text(uiText(R.string.events_failed),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-        if (quakes!=null || storms!=null || fires!=null) {
-            val circles=listOfNotNull(quakes?.settings?.radiusKm,storms?.settings?.radiusKm,fires?.settings?.radiusKm).distinct()
+        if (quakes!=null || storms!=null || fires!=null || disasters!=null) {
+            val circles=listOfNotNull(quakes?.settings?.radiusKm,storms?.settings?.radiusKm,fires?.settings?.radiusKm,disasters?.settings?.radiusKm).distinct()
             val fit=circles.maxOrNull() ?: 100
             val now=storms?.fetched ?: java.time.Instant.now()
             val fireNow=fires?.fetched ?: now
             // Built once per load: a few thousand strikes are not turned into JSON again on every tap.
-            val model=remember(quakes,storms,fires) {
+            val model=remember(quakes,storms,fires,disasters) {
                 MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
-                    storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty(),fires?.let { fireMapItems(it.all,it.inside,fireNow) }.orEmpty()),
-                    uiText(R.string.events_map_description,fit),mapLegend(quakes!=null,storms!=null,fit,fires!=null).toString())
+                    storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty(),fires?.let { fireMapItems(it.all,it.inside,fireNow) }.orEmpty(),
+                    disasters?.let { gdacsMapItems(it.all,it.nearby.map { e -> e.id }.toSet()) }.orEmpty()),
+                    uiText(R.string.events_map_description,fit),mapLegend(quakes!=null,storms!=null,fit,fires!=null,disasters!=null).toString())
             }
             val popup=tapped?.let { id ->
                 if (id.startsWith("L:")) storms?.let { l -> l.strike(id)?.let { s ->
@@ -243,12 +244,13 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                     val place=f.fireOf(id)?.let { resolver.place(firePlacePoint(it)) }
                     firePopupJson(d,place,uiText(R.string.events_popup_fire),DetailTime.format(d.time.atZone(f.zone)),fireNow,tapTick)
                 } }
+                else if (id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:")) disasters?.let { g -> g.event(id)?.let { e -> gdacsPopupJson(e,DetailTime.format(e.from.atZone(g.zone)),tapTick) } }
                 else quakes?.let { d -> d.mapEvents.firstOrNull { it.id==id }?.let { e -> quakePopupJson(e,resolver.place(e.latitude to e.longitude),DetailTime.format(e.time.atZone(d.zone)),tapTick) } }
             }
-            EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; resolver.want(item.placePoint()) } },
+            EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; if (item !is NearbyItem.Disaster) resolver.want(item.placePoint()) } },
                 onOpen={ id -> itemFor(id)?.let { item ->
                     open(item,null)
-                    if (items.none { it.id==item.id }) { outside=item; resolver.want(item.placePoint()) }
+                    if (items.none { it.id==item.id }) { outside=item; if (item !is NearbyItem.Disaster) resolver.want(item.placePoint()) }
                 } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
         TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,disasters?.nearby?.size,onTypes)
@@ -270,7 +272,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         } else groups.forEach { group -> group.type?.let { t -> key("group:"+t.name) { GroupHeading(t,group.items.size) } }; group.items.forEach { item -> key(item.id) {
             val point=item.placePoint()
             val place=resolver.place(point)
-            val shown=Modifier.onGloballyPositioned { resolver.seen(point,it.boundsInWindow().height>0f) }
+            val shown=Modifier.onGloballyPositioned { if (item !is NearbyItem.Disaster) resolver.seen(point,it.boundsInWindow().height>0f) }
             Box(shown) {
                 if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) })
                 else when (item) {
