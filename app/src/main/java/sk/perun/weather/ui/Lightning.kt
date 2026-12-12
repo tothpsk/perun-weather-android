@@ -236,20 +236,22 @@ internal fun stormCells(s: Storm,place: QuakePlace?,time: (Instant)->String,minu
 }
 
 /** The types of the Nearby events tab, all on by default. */
-internal enum class NearbyType { Earthquake, Lightning, Fire }
-internal val EnabledTypes=setOf(NearbyType.Earthquake,NearbyType.Lightning,NearbyType.Fire)
+internal enum class NearbyType { Earthquake, Lightning, Fire, Disaster }
+internal val EnabledTypes=setOf(NearbyType.Earthquake,NearbyType.Lightning,NearbyType.Fire,NearbyType.Disaster)
 private const val QuakesKey="showEarthquakes"
 private const val LightningKey="showLightning"
 private const val FiresKey="showFires"
+private const val DisastersKey="showDisasters"
 internal fun readTypes(p: SharedPreferences): Set<NearbyType> {
     val t=buildSet {
         if (p.getBoolean(QuakesKey,true)) add(NearbyType.Earthquake); if (p.getBoolean(LightningKey,true)) add(NearbyType.Lightning)
         if (p.getBoolean(FiresKey,true)) add(NearbyType.Fire)
+        if (p.getBoolean(DisastersKey,true)) add(NearbyType.Disaster)
     }
     return t.ifEmpty { setOf(NearbyType.Earthquake) }
 }
 internal fun writeTypes(p: SharedPreferences,t: Set<NearbyType>) {
-    p.edit().putBoolean(QuakesKey,NearbyType.Earthquake in t).putBoolean(LightningKey,NearbyType.Lightning in t).putBoolean(FiresKey,NearbyType.Fire in t).apply()
+    p.edit().putBoolean(QuakesKey,NearbyType.Earthquake in t).putBoolean(LightningKey,NearbyType.Lightning in t).putBoolean(FiresKey,NearbyType.Fire in t).putBoolean(DisastersKey,NearbyType.Disaster in t).apply()
 }
 /** Spoken name of a type pill: "Zemetrasenia: 6", only the name before the count is known. */
 internal fun typeDescription(name: String,count: Int?): String = if (count==null) name else uiText(R.string.events_type_count,name,count)
@@ -273,10 +275,12 @@ internal sealed class NearbyItem {
     data class Quake(val event: NearbyEvent) : NearbyItem() { override val id get()=event.id; override val time get()=event.time }
     data class Lightning(val storm: Storm) : NearbyItem() { override val id get()=storm.id; override val time get()=storm.last }
     data class Fire(val fire: sk.perun.weather.ui.Fire) : NearbyItem() { override val id get()=fire.id; override val time get()=fire.last }
+    data class Disaster(val event: GdacsEvent) : NearbyItem() { override val id get()=event.id; override val time get()=event.from }
 }
 /** The list of the selected types, newest first. Also the number on the tab. */
-internal fun nearbyItems(quakes: List<NearbyEvent>?,storms: List<Storm>?,types: Set<NearbyType>,fires: List<Fire>?=null): List<NearbyItem> =
+internal fun nearbyItems(quakes: List<NearbyEvent>?,storms: List<Storm>?,types: Set<NearbyType>,fires: List<Fire>?=null,disasters: List<GdacsEvent>?=null): List<NearbyItem> =
     ((if (NearbyType.Earthquake in types) quakes.orEmpty().map { NearbyItem.Quake(it) } else emptyList())+
         (if (NearbyType.Lightning in types) storms.orEmpty().map { NearbyItem.Lightning(it) } else emptyList())+
-        (if (NearbyType.Fire in types) fires.orEmpty().map { NearbyItem.Fire(it) } else emptyList()))
+        (if (NearbyType.Fire in types) fires.orEmpty().map { NearbyItem.Fire(it) } else emptyList())+
+        (if (NearbyType.Disaster in types) disasters.orEmpty().map { NearbyItem.Disaster(it) } else emptyList()))
         .sortedWith(compareByDescending<NearbyItem> { it.time }.thenBy { it.id })
