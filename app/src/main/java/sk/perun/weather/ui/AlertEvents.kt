@@ -589,7 +589,7 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 /** A disaster: the icon of its type, the title and one line, the alert level as the label on the right, all in the colour of the level. */
 @Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClick: ()->Unit) {
     val color=Color(gdacsLevelArgb(e.level))
-    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),gdacsPill(e,detail,list=true),onClick,pill=true)
+    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),gdacsPill(e,detail,list=true),onClick,pill=false)
 }
 
 /** The opened disaster: same layout, the type as the pill in the colour of the level, the button to the GDACS report, GDACS as the issuer. */
