@@ -341,9 +341,9 @@ internal fun gdacsCategory(e: GdacsEvent): String? =
         k<63 ->uiText(R.string.events_tc_td); k<119 ->uiText(R.string.events_tc_ts)
         else ->uiText(R.string.events_tc_category,when { k<154 ->1; k<178 ->2; k<209 ->3; k<252 ->4; else ->5 })
     } }
-/** The pill. List: a cyclone its category, a volcano its VEI, otherwise the level. Detail: a cyclone its category, the others their type. */
+/** The pill. A cyclone its category; a volcano its VEI in the list, its type in the detail; a flood its type. */
 internal fun gdacsPill(e: GdacsEvent,detail: GdacsDetail?,list: Boolean): String = when (e.type) {
     GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(if (list) gdacsLevelName(e.level) else gdacsTypeName(e.type))
     GdacsType.Volcano ->if (list) detail?.vei?.let { "VEI $it" } ?: uiText(gdacsLevelName(e.level)) else uiText(gdacsTypeName(e.type))
-    GdacsType.Flood ->uiText(if (list) gdacsLevelName(e.level) else gdacsTypeName(e.type))
+    GdacsType.Flood ->uiText(gdacsTypeName(e.type))
 }

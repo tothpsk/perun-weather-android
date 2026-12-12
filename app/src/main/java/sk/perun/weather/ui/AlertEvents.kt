@@ -223,10 +223,10 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             onFocusUsed()
         } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null) && (!firesOn || fires!=null) && (!disastersOn || disasters!=null)) onFocusUsed()
     }
-    // The detail of GDACS is slow: the volcanoes of the radius (their VEI is the pill) and the opened disaster, one after another.
+    // The detail of GDACS is slow: the opened disaster, then the volcanoes (their VEI is the pill) and cyclones (their track) of the radius, one after another.
     LaunchedEffect(disasters,selected,outside) {
         val opened=listOfNotNull(selected?.let { disasters?.event(it) },(outside as? NearbyItem.Disaster)?.event)
-        val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano }).distinctBy { it.id }
+        val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano || it.type==GdacsType.Cyclone }).distinctBy { it.id }
         for (e in wanted) if (e.id !in gdacsDetails) withContext(Dispatchers.IO) { GdacsDetails.load(e) }?.let { gdacsDetails[e.id]=it }
     }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -323,14 +323,14 @@ private val TypeSelected=Color(0xFF254459)
 private val TypeSelectedEdge=Color(0xFF4FC3F7)
 /** (quake) 6 | (bolt) 0 | (fire) 3: three equal pills under the map, icon and count, any combination, at least one on. */
 @Composable private fun TypePills(types: Set<NearbyType>,quakes: Int?,storms: Int?,fires: Int?,disasters: Int?,onTypes: (Set<NearbyType>)->Unit) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf(
             Triple(NearbyType.Earthquake,Glyph.SetQuake,quakes),
             Triple(NearbyType.Lightning,Glyph.Bolt,storms),
             Triple(NearbyType.Fire,Glyph.Fire,fires),
             Triple(NearbyType.Disaster,Glyph.Disaster,disasters),
         ).forEach { (type,glyph,count) ->
-            TypePill(glyph,count,typeDescription(uiText(type.label()),count),type in types,type in EnabledTypes,Modifier.weight(1f)) { onTypes(toggleType(types,type)) }
+            TypePill(glyph,count,typeDescription(uiText(type.label()),count),type in types,type in EnabledTypes,Modifier.weight(1f).fillMaxHeight()) { onTypes(toggleType(types,type)) }
         }
     }
 }
