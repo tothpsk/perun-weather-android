@@ -41,23 +41,46 @@ internal data class GdacsEvent(
     val severityValue: Double?=null,val severityUnit: String?=null,
 )
 
-/** Period (key gdacsDays, 3/7/14 days, default 7) and the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on); the radius is the shared area. */
-internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true) {
+/**
+ * Period (key gdacsDays, 3/7/14 days, default 7), the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on) and
+ * per type: the minimum level (gdacsVolcanoLevel, gdacsFloodLevel, gdacsCycloneLevel; 0 green, 1 orange, 2 red; default
+ * 0), floods only ongoing ones (gdacsFloodCurrent, default off: a flood of GDACS can be a forecast), cyclones from a
+ * category (gdacsCycloneCategory, 0 all, 1-5) and their track on the map (gdacsCycloneTrack, default on: the largest
+ * request). The radius is the shared area.
+ */
+internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true,
+    val volcanoLevel: Int=0,val floodLevel: Int=0,val cycloneLevel: Int=0,val floodCurrent: Boolean=false,val cycloneCategory: Int=0,val track: Boolean=true) {
     val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone })
+    /** The filters of the type of the event. */
+    fun shows(e: GdacsEvent,now: Instant): Boolean = when (e.type) {
+        GdacsType.Volcano ->e.level.ordinal>=volcanoLevel
+        GdacsType.Flood ->e.level.ordinal>=floodLevel && (!floodCurrent || !e.from.isAfter(now))
+        GdacsType.Cyclone ->e.level.ordinal>=cycloneLevel && (cycloneCategory==0 || gdacsCategoryNumber(e)>=cycloneCategory)
+    }
     companion object {
         val Days=listOf(3,7,14)
         const val DaysKey="gdacsDays"
         const val VolcanoKey="gdacsVolcano"
         const val FloodKey="gdacsFlood"
         const val CycloneKey="gdacsCyclone"
+        const val VolcanoLevelKey="gdacsVolcanoLevel"
+        const val FloodLevelKey="gdacsFloodLevel"
+        const val CycloneLevelKey="gdacsCycloneLevel"
+        const val FloodCurrentKey="gdacsFloodCurrent"
+        const val CycloneCategoryKey="gdacsCycloneCategory"
+        const val TrackKey="gdacsCycloneTrack"
         fun read(p: SharedPreferences)=GdacsSettings(
             NearbySettings.read(p).radiusKm,
             p.getInt(DaysKey,7).takeIf { it in Days } ?: 7,
             p.getBoolean(VolcanoKey,true),p.getBoolean(FloodKey,true),p.getBoolean(CycloneKey,true),
+            p.getInt(VolcanoLevelKey,0).coerceIn(0,2),p.getInt(FloodLevelKey,0).coerceIn(0,2),p.getInt(CycloneLevelKey,0).coerceIn(0,2),
+            p.getBoolean(FloodCurrentKey,false),p.getInt(CycloneCategoryKey,0).coerceIn(0,5),p.getBoolean(TrackKey,true),
         )
         /** Only the GDACS keys: the radius is written by NearbySettings. */
         fun write(p: SharedPreferences,s: GdacsSettings) {
-            p.edit().putInt(DaysKey,s.days).putBoolean(VolcanoKey,s.volcano).putBoolean(FloodKey,s.flood).putBoolean(CycloneKey,s.cyclone).apply()
+            p.edit().putInt(DaysKey,s.days).putBoolean(VolcanoKey,s.volcano).putBoolean(FloodKey,s.flood).putBoolean(CycloneKey,s.cyclone)
+                .putInt(VolcanoLevelKey,s.volcanoLevel).putInt(FloodLevelKey,s.floodLevel).putInt(CycloneLevelKey,s.cycloneLevel)
+                .putBoolean(FloodCurrentKey,s.floodCurrent).putInt(CycloneCategoryKey,s.cycloneCategory).putBoolean(TrackKey,s.track).apply()
         }
     }
 }
@@ -70,6 +93,8 @@ internal const val GdacsQueryDays=30L
 /** One answer carries at most 100 events. */
 internal const val GdacsPageSize=100
 internal const val GdacsCacheSeconds=30*60L
+/** GDACS often answers slowly or not at all: an answer this old is shown rather than nothing. */
+internal const val GdacsStaleSeconds=6*3600L
 
 /** The list of one type, all alert levels; whole days (UTC), so the URL and its cache entry stay the same within a day. */
 internal fun gdacsUrl(type: GdacsType,now: Instant): String {
@@ -133,7 +158,7 @@ internal fun selectGdacs(events: List<GdacsEvent>,s: GdacsSettings,now: Instant)
         val old=byId[e.id]
         if (old==null || e.episode>old.episode || (e.episode==old.episode && (e.modified ?: Instant.MIN)>=(old.modified ?: Instant.MIN))) byId[e.id]=e
     }
-    return byId.values.filter { it.type in s.types && !it.to.isBefore(start) }.sortedWith(compareByDescending<GdacsEvent> { it.from }.thenBy { it.id })
+    return byId.values.filter { it.type in s.types && !it.to.isBefore(start) && s.shows(it,now) }.sortedWith(compareByDescending<GdacsEvent> { it.from }.thenBy { it.id })
 }
 
 /**
@@ -151,7 +176,9 @@ internal fun gdacsNoContent(e: Throwable): Boolean = generateSequence(e) { it.ca
 /** The cached or fetched answer; empty for a list without events. */
 private fun cachedGdacsText(url: String): String {
     NetCache.read(url,GdacsCacheSeconds,honourInvalidation=true)?.let { return String(it,Charsets.UTF_8) }
-    return try { String(fetchBytes(url),Charsets.UTF_8) } catch (e: Exception) { if (gdacsNoContent(e)) "" else throw e }
+    return try { String(fetchBytes(url),Charsets.UTF_8) } catch (e: Exception) {
+        if (gdacsNoContent(e)) "" else NetCache.read(url,GdacsStaleSeconds)?.let { String(it,Charsets.UTF_8) } ?: throw e
+    }
 }
 
 /** Network on a background thread, one request per chosen type side by side; cached for 30 minutes, a manual refresh skips the cache. Fails when no list loads. */

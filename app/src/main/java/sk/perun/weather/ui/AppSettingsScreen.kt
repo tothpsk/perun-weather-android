@@ -322,4 +322,32 @@ private fun restartApp(context:Context) {
         Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
         Switch(checked=f.hideLow,onCheckedChange=null)
     }
+        HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+        // Disasters (GDACS): the period, then each type with its own filters; the radius is the shared area.
+        val g=rememberGdacsSettings()
+        Text(stringResource(R.string.events_type_disasters),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+        SettingsChoices(stringResource(R.string.events_period),listOf(stringResource(R.string.events_gdacs_set_days_3),stringResource(R.string.events_gdacs_set_days_7),stringResource(R.string.events_gdacs_set_days_14)),GdacsSettings.Days.indexOf(g.days)) { GdacsSettings.write(prefs,g.copy(days=GdacsSettings.Days[it])) }
+        val levels=listOf(stringResource(R.string.events_gdacs_level_green),stringResource(R.string.events_gdacs_level_orange),stringResource(R.string.events_gdacs_level_red))
+        val minLevel=stringResource(R.string.events_gdacs_set_min_level)
+        GdacsSwitch(stringResource(R.string.events_gdacs_volcano),g.volcano) { GdacsSettings.write(prefs,g.copy(volcano=it)) }
+        if (g.volcano) SettingsChoices(minLevel,levels,g.volcanoLevel) { GdacsSettings.write(prefs,g.copy(volcanoLevel=it)) }
+        GdacsSwitch(stringResource(R.string.events_gdacs_flood),g.flood) { GdacsSettings.write(prefs,g.copy(flood=it)) }
+        if (g.flood) {
+            SettingsChoices(minLevel,levels,g.floodLevel) { GdacsSettings.write(prefs,g.copy(floodLevel=it)) }
+            GdacsSwitch(stringResource(R.string.events_gdacs_set_current_only),g.floodCurrent) { GdacsSettings.write(prefs,g.copy(floodCurrent=it)) }
+        }
+        GdacsSwitch(stringResource(R.string.events_gdacs_cyclone),g.cyclone) { GdacsSettings.write(prefs,g.copy(cyclone=it)) }
+        if (g.cyclone) {
+            SettingsChoices(minLevel,levels,g.cycloneLevel) { GdacsSettings.write(prefs,g.copy(cycloneLevel=it)) }
+            SettingsChoices(stringResource(R.string.events_gdacs_set_min_category),listOf(stringResource(R.string.events_gdacs_set_category_all))+(1..5).map { stringResource(R.string.events_tc_category,it) },g.cycloneCategory) { GdacsSettings.write(prefs,g.copy(cycloneCategory=it)) }
+            GdacsSwitch(stringResource(R.string.events_gdacs_set_track),g.track) { GdacsSettings.write(prefs,g.copy(track=it)) }
+        }
+}
+
+/** A switch row of the disaster settings, as the one of low-confidence fires. */
+@Composable private fun GdacsSwitch(label: String,value: Boolean,onChange: (Boolean)->Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(value=value,role=Role.Switch,onValueChange=onChange),verticalAlignment=Alignment.CenterVertically) {
+        Text(label,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+        Switch(checked=value,onCheckedChange=null)
+    }
 }

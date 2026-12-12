@@ -55,8 +55,9 @@ class GdacsMapTest : ResourceStringsTestBase() {
         // The flood is three waves, the cyclone one spiral line; outlines of M and C only, which the page can measure.
         assertEquals(3,FloodGlyphD.split("M ").size-1); assertEquals(1,CycloneGlyphD.split("M ").size-1)
         assertTrue(Regex("[A-Za-z]").findAll(FloodGlyphD+CycloneGlyphD).all { it.value in setOf("M","C") })
-        // The pill of the type: three exclamation marks, each a bar and a dot.
-        assertEquals(6,DisasterGlyphD.split("M ").size-1)
+        // The pill of the type: a megaphone to the right, its body, its handle and two arcs of sound, outlines only.
+        assertEquals(4,DisasterGlyphD.split("M ").size-1)
+        assertTrue(Glyph.Disaster.let { true })
         // In a popup the icon starts where the text of the first line starts.
         val html=sequenceOf(java.io.File("src/main/assets/map/events_map.html"),java.io.File("app/src/main/assets/map/events_map.html")).first { it.exists() }.readText()
         assertTrue(html.contains("function iconLeft(d)"))

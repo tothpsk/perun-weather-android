@@ -194,4 +194,12 @@
     <string name="nt_nb_gdacs_raised">The level or category has risen</string>
     <string name="nt_nb_gdacs_source">Indicative GDACS data, not an official warning</string>
     <string name="nt_nb_gdacs_note">Notifies a new event and again when its level or category rises. Checked in the background refresh.</string>
+    <string name="events_gdacs_set_days_3">3 days</string>
+    <string name="events_gdacs_set_days_7">7 days</string>
+    <string name="events_gdacs_set_days_14">14 days</string>
+    <string name="events_gdacs_set_min_level">Minimum level</string>
+    <string name="events_gdacs_set_current_only">Ongoing only, no forecasts</string>
+    <string name="events_gdacs_set_min_category">Minimum category</string>
+    <string name="events_gdacs_set_category_all">All</string>
+    <string name="events_gdacs_set_track">Track on the map</string>
 </resources>

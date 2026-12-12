@@ -229,7 +229,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     // The detail of GDACS is slow: the opened disaster first, then the volcanoes (their VEI is the pill) and cyclones (their track) of the radius, three at a time.
     LaunchedEffect(disasters,selected,outside) {
         val opened=listOfNotNull(selected?.let { disasters?.event(it) },(outside as? NearbyItem.Disaster)?.event)
-        val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano || it.type==GdacsType.Cyclone }).distinctBy { it.id }
+        val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano || (it.type==GdacsType.Cyclone && disasters?.settings?.track!=false) }).distinctBy { it.id }
         val gate=Semaphore(3)
         coroutineScope { wanted.filter { it.id !in gdacsDetails }.forEach { e -> launch { gate.withPermit { withContext(Dispatchers.IO) { GdacsDetails.load(e) }?.let { gdacsDetails[e.id]=it } } } } }
     }

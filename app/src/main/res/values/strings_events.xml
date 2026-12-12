@@ -200,4 +200,12 @@
     <string name="nt_nb_gdacs_raised">Úroveň alebo kategória sa zvýšila</string>
     <string name="nt_nb_gdacs_source">Orientačné údaje GDACS, nie oficiálna výstraha</string>
     <string name="nt_nb_gdacs_note">Upozorní na novú udalosť a znova, keď sa zvýši jej úroveň alebo kategória. Kontroluje sa pri obnove na pozadí.</string>
+    <string name="events_gdacs_set_days_3">3 dni</string>
+    <string name="events_gdacs_set_days_7">7 dní</string>
+    <string name="events_gdacs_set_days_14">14 dní</string>
+    <string name="events_gdacs_set_min_level">Minimálna úroveň</string>
+    <string name="events_gdacs_set_current_only">Iba prebiehajúce, bez predpovedí</string>
+    <string name="events_gdacs_set_min_category">Minimálna kategória</string>
+    <string name="events_gdacs_set_category_all">Všetky</string>
+    <string name="events_gdacs_set_track">Trasa na mape</string>
 </resources>
