@@ -249,6 +249,9 @@ internal object Notifier {
         RuleMetric(NearbyRules.Quake,K_NEARBY,G_NEARBY,1,0.0) {uiText(R.string.nt_nb_quake_title)},
         RuleMetric(NearbyRules.Lightning,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_lightning_title)},
         RuleMetric(NearbyRules.Fire,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_fire_title)},
+        RuleMetric(NearbyRules.GdacsVolcano,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.events_gdacs_volcano)},
+        RuleMetric(NearbyRules.GdacsFlood,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.events_gdacs_flood)},
+        RuleMetric(NearbyRules.GdacsCyclone,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.events_gdacs_cyclone)},
     )
     val CurrentOptions=listOf("wind","gust","rain","prob","uv","humidity","pressure","cloud","visibility","dew","feels")
     val StatusOptions=listOf("feels","precip","snow","prob","wind","gust","cloud","uv","humidity","dew","pressure","visibility","aqi","pm2_5","pm10","nitrogen_dioxide","ozone","sulphur_dioxide","carbon_monoxide","alder_pollen","birch_pollen","grass_pollen","mugwort_pollen","ragweed_pollen","olive_pollen")
@@ -586,6 +589,8 @@ internal object Notifier {
     private fun lightningStateKey(r:NotifyRule,key:String)="rule_"+r.id+"_nbl_"+key
     /** Announced fire detections ("place|D:id|epoch"), apart from the earthquakes so a big fire never pushes them out. */
     private const val NearbyFires="nearbyFires"
+    /** Announced GDACS events ("place|TC:id|level|category|epoch"). */
+    private const val NearbyGdacs="nearbyGdacs"
     private fun dangerStateKey(r:NotifyRule,key:String)="rule_"+r.id+"_nbd_"+key
     /**
      * Earthquake and lightning rules of a place, in the same background run as the other rules: each earthquake is
@@ -600,15 +605,17 @@ internal object Notifier {
         val entries=p.getStringSet(NearbyNotified,null)?.toSet() ?: emptySet()
         val states=rules.filter { it.metric==NearbyRules.Lightning }.associate { it.id to LightningRuleState.decode(p.getString(lightningStateKey(it,key),null)) }
         val fireEntries=p.getStringSet(NearbyFires,null)?.toSet() ?: emptySet()
+        val gdacsEntries=p.getStringSet(NearbyGdacs,null)?.toSet() ?: emptySet()
+        val gdacsPrev=gdacsAnnounced(gdacsEntries,key)
         val hideLow=FireSettings.read(NearbySettings.prefs(c)).hideLow
         val found=withContext(Dispatchers.IO) {
-            try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now,announcedDetections(fireEntries,key),hideLow) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
+            try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now,announcedDetections(fireEntries,key),hideLow,gdacsPrev) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
         } ?: return
         val group=nearbyGroup(key)
         fun active()=runCatching { c.getSystemService(NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
             .filter { it.notification.group==group && it.id!=nearbySummaryId(key) }
         val posted=LinkedHashMap<Int,String>()
-        if(found.quakes.isNotEmpty() || found.strikes.isNotEmpty() || found.fires.isNotEmpty()) {
+        if(found.quakes.isNotEmpty() || found.strikes.isNotEmpty() || found.fires.isNotEmpty() || found.gdacs.isNotEmpty()) {
             val language=appLocale().language
             fun place(lat:Double,lon:Double):QuakePlace? = QuakePlaces.resolve(c,lat,lon,language).second
             val shown=active().map { it.id }.toSet()
@@ -653,6 +660,19 @@ internal object Notifier {
                 }
                 ed.putStringSet(NearbyFires,trimNotified(fireEntries+found.fires.flatMap { f -> f.fresh.map { notifiedEntry(key,it,f.stamp) } },now,NearbyRules.KeepFireIds))
             }
+              // GDACS: one notification per event, again (with a sound) when its level or category rises.
+              if(found.gdacs.isNotEmpty()) {
+                  found.gdacs.forEach { g ->
+                      val id=nearbyId(key,"G|"+g.event.id)
+                      val n=withContext(Dispatchers.IO) { gdacsNotice(g,place(g.event.latitude,g.event.longitude),zone) }
+                      val color=gdacsLevelArgb(g.event.level).toInt();val icon=glyphPicture(gdacsGlyph(g.event.type),color,72,24f)
+                      show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+                          alert=NearbyFocusPrefix+g.event.id,color=color,group=group,sortKey="2"+(Long.MAX_VALUE-g.event.from.epochSecond),timeout=gdacsTimeout(g.event,now),
+                          silent=false,subText=notifyPlace(l))
+                      posted[id]=n.title
+                  }
+                  ed.putStringSet(NearbyGdacs,trimNotified(gdacsEntries+found.gdacs.map { gdacsEntry(key,it,gdacsPrev[it.event.id],now) },now))
+              }
             ed.apply()
         }
         postNearbySummary(c,l,active().associate { it.id to (it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()) }+posted)
@@ -941,6 +961,10 @@ private val DialogEdge=Color(0xFF4B586C)
     var lightKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.threshold?.roundToInt() ?: NearbyRules.DefaultLightningKm) }
     var renotify by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.extra?.roundToInt() ?: NearbyRules.DefaultRenotify) }
     var fireKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Fire }?.threshold?.roundToInt() ?: NearbyRules.DefaultFireKm) }
+    val gdacsStart=nearbyStart?.takeIf { it.metric in NearbyRules.GdacsMetrics }
+    var gdacsKm by remember { mutableStateOf(gdacsStart?.extra?.roundToInt() ?: NearbyRules.DefaultGdacsKm) }
+    var gdacsLevel by remember { mutableStateOf(gdacsStart?.let { gdacsRuleLevel(it) } ?: 1) }
+    var gdacsCat by remember { mutableStateOf(gdacsStart?.takeIf { it.metric==NearbyRules.GdacsCyclone }?.let { gdacsRuleCategory(it) } ?: NearbyRules.DefaultGdacsCategory) }
     val dangerStart=initial?.takeIf { it.metric==NearbyRules.Danger }
     var dangerClass by remember { mutableStateOf(dangerStart?.threshold?.roundToInt() ?: NearbyRules.DefaultDangerClass.ordinal) }
     var dangerDay by remember { mutableStateOf(dangerStart?.extra?.roundToInt() ?: NearbyRules.DefaultDangerDay) }
@@ -967,7 +991,16 @@ private val DialogEdge=Color(0xFF4B586C)
                         PerunChips(NearbyRules.Magnitudes.map { magnitudeText(it) },NearbyRules.Magnitudes.indexOfFirst { abs(it-quakeMag)<0.01 },{ quakeMag=NearbyRules.Magnitudes[it] })
                         Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
                         PerunChips(NearbyRules.QuakeKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.QuakeKm.indexOf(quakeKm),{ quakeKm=NearbyRules.QuakeKm[it] })
-                    } else if(metric==NearbyRules.Fire) {
+                    } else if(metric in NearbyRules.GdacsMetrics) {
+                          Text(uiText(R.string.nt_nb_gdacs_level),style=muted,color=DialogMuted)
+                          PerunChips(listOf(uiText(R.string.events_gdacs_level_orange),uiText(R.string.events_gdacs_level_red)),(gdacsLevel-1).coerceIn(0,1),{ gdacsLevel=it+1 })
+                          if(metric==NearbyRules.GdacsCyclone) {
+                              Text(uiText(R.string.nt_nb_gdacs_category),style=muted,color=DialogMuted)
+                              PerunChips(listOf(uiText(R.string.nt_nb_gdacs_category_off))+(1..5).map { uiText(R.string.events_tc_category,it) },gdacsCat.coerceIn(0,5),{ gdacsCat=it })
+                          }
+                          Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
+                          PerunChips(NearbyRules.GdacsKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.GdacsKm.indexOf(gdacsKm),{ gdacsKm=NearbyRules.GdacsKm[it] })
+} else if(metric==NearbyRules.Fire) {
                         Text(uiText(R.string.nt_nb_fire_distance),style=muted,color=DialogMuted)
                         PerunChips(NearbyRules.FireKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.FireKm.indexOf(fireKm),{ fireKm=NearbyRules.FireKm[it] })
                     } else {
@@ -976,7 +1009,7 @@ private val DialogEdge=Color(0xFF4B586C)
                         Text(uiText(R.string.nt_nb_renotify),style=muted,color=DialogMuted)
                         PerunChips(NearbyRules.RenotifyMinutes.map { uiText(R.string.nt_nb_minutes,it) },NearbyRules.RenotifyMinutes.indexOf(renotify),{ renotify=NearbyRules.RenotifyMinutes[it] })
                     }
-                    Text(uiText(when(metric) { NearbyRules.Fire->R.string.nt_nb_fire_note;else->R.string.nt_nb_note }),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
+                    Text(uiText(when(metric) { NearbyRules.Fire->R.string.nt_nb_fire_note;in NearbyRules.GdacsMetrics->R.string.nt_nb_gdacs_note;else->R.string.nt_nb_note }),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
                 } else if(danger) {
                     val muted=MaterialTheme.typography.labelLarge
                     Text(uiText(R.string.nt_nb_danger_class),style=muted,color=DialogMuted)
@@ -1008,6 +1041,7 @@ private val DialogEdge=Color(0xFF4B586C)
             if(nearby) onSave(when(metric) {
                 NearbyRules.Quake->NotifyRule(id,metric,true,quakeMag,loc,quakeKm.toDouble())
                 NearbyRules.Fire->NotifyRule(id,metric,true,fireKm.toDouble(),loc,0.0)
+                NearbyRules.GdacsVolcano,NearbyRules.GdacsFlood,NearbyRules.GdacsCyclone->NotifyRule(id,metric,true,gdacsThreshold(gdacsLevel,if(metric==NearbyRules.GdacsCyclone) gdacsCat else 0),loc,gdacsKm.toDouble())
                 else->NotifyRule(id,metric,true,lightKm.toDouble(),loc,renotify.toDouble())
             })
             else if(danger) onSave(NotifyRule(id,metric,true,dangerClass.toDouble(),loc,dangerDay.toDouble()))

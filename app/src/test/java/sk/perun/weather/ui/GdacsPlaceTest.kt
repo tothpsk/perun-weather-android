@@ -56,7 +56,7 @@ class GdacsPlaceTest : ResourceStringsTestBase() {
         assertNull(gdacsDetailNote(ev(GdacsType.Cyclone,name="X"))); assertNull(gdacsSeverityCell(ev(GdacsType.Cyclone,name="X",severity="Storm")))
         // A volcano: its name is the title, so the region starts with the locality; its severity text stays a cell.
         val volcano=gdacsCells(ev(GdacsType.Volcano,name="Mayon",country="Philippines",severity="Eruption"),{ it.toString() },letters,legazpi).first
-        assertEquals(listOf("Poloha","Regi\u00f3n","Sila"),volcano.map { it.label }); assertEquals("Legazpi, Bicol, Filip\u00edny",volcano[1].value)
+        assertEquals(listOf("Poloha","Regi\u00f3n"),volcano.map { it.label }); assertEquals("Legazpi, Bicol, Filip\u00edny",volcano[1].value)
     }
 
     @Test fun theNumberAndTheUnitAreRead() {

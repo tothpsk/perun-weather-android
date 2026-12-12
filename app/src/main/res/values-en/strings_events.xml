@@ -184,4 +184,14 @@
     <string name="events_detail_deaths">Deaths</string>
     <string name="events_detail_displaced">Displaced</string>
     <string name="events_detail_exposed_population">Exposed population</string>
+    <string name="nt_nb_gdacs_level">Minimum GDACS level</string>
+    <string name="nt_nb_gdacs_category">Or cyclone category from</string>
+    <string name="nt_nb_gdacs_category_off">Off</string>
+    <string name="nt_nb_gdacs_orange">orange and above</string>
+    <string name="nt_nb_gdacs_red">red only</string>
+    <string name="nt_nb_gdacs_or_category">or Cat. %1$d</string>
+    <string name="nt_nb_gdacs_level_line">GDACS level: %1$s</string>
+    <string name="nt_nb_gdacs_raised">The level or category has risen</string>
+    <string name="nt_nb_gdacs_source">Indicative GDACS data, not an official warning</string>
+    <string name="nt_nb_gdacs_note">Notifies a new event and again when its level or category rises. Checked in the background refresh.</string>
 </resources>

@@ -190,4 +190,14 @@
     <string name="events_detail_deaths">Obete</string>
     <string name="events_detail_displaced">Vysídlení</string>
     <string name="events_detail_exposed_population">Zasiahnuté obyvateľstvo</string>
+    <string name="nt_nb_gdacs_level">Minimálna úroveň GDACS</string>
+    <string name="nt_nb_gdacs_category">Alebo kategória cyklónu od</string>
+    <string name="nt_nb_gdacs_category_off">Vypnuté</string>
+    <string name="nt_nb_gdacs_orange">od oranžovej</string>
+    <string name="nt_nb_gdacs_red">len červená</string>
+    <string name="nt_nb_gdacs_or_category">alebo Kat. %1$d</string>
+    <string name="nt_nb_gdacs_level_line">Úroveň GDACS: %1$s</string>
+    <string name="nt_nb_gdacs_raised">Úroveň alebo kategória sa zvýšila</string>
+    <string name="nt_nb_gdacs_source">Orientačné údaje GDACS, nie oficiálna výstraha</string>
+    <string name="nt_nb_gdacs_note">Upozorní na novú udalosť a znova, keď sa zvýši jej úroveň alebo kategória. Kontroluje sa pri obnove na pozadí.</string>
 </resources>

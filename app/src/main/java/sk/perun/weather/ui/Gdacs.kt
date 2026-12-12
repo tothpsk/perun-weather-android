@@ -247,7 +247,6 @@ internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double
         detail?.deaths?.takeIf { e.type==GdacsType.Flood }?.let { EventCell(EventIcon.Deaths,uiText(R.string.events_detail_deaths),gdacsCount(it)) },
         detail?.displaced?.takeIf { e.type==GdacsType.Flood }?.let { EventCell(EventIcon.Displaced,uiText(R.string.events_detail_displaced),gdacsCount(it)) },
         detail?.exposed?.takeIf { e.type==GdacsType.Cyclone }?.let { EventCell(EventIcon.Population,uiText(R.string.events_detail_exposed_population),gdacsCount(it)) },
-        gdacsSeverityCell(e),
     )
     val right=listOf(
         EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
@@ -341,9 +340,9 @@ internal fun gdacsCategory(e: GdacsEvent): String? =
         k<63 ->uiText(R.string.events_tc_td); k<119 ->uiText(R.string.events_tc_ts)
         else ->uiText(R.string.events_tc_category,when { k<154 ->1; k<178 ->2; k<209 ->3; k<252 ->4; else ->5 })
     } }
-/** The pill. A cyclone its category; a volcano its VEI in the list, its type in the detail; a flood its type. */
+/** The pill. A cyclone its category, a volcano its VEI in the list; otherwise (and while it is not known) the type. */
 internal fun gdacsPill(e: GdacsEvent,detail: GdacsDetail?,list: Boolean): String = when (e.type) {
-    GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(if (list) gdacsLevelName(e.level) else gdacsTypeName(e.type))
-    GdacsType.Volcano ->if (list) detail?.vei?.let { "VEI $it" } ?: uiText(gdacsLevelName(e.level)) else uiText(gdacsTypeName(e.type))
+    GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(gdacsTypeName(e.type))
+    GdacsType.Volcano ->(if (list) detail?.vei?.let { "VEI $it" } else null) ?: uiText(gdacsTypeName(e.type))
     GdacsType.Flood ->uiText(gdacsTypeName(e.type))
 }

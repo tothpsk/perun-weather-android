@@ -62,7 +62,19 @@ internal object NearbyRules {
     /** Remembered announced earthquakes: a week, at most this many. */
     const val KeepNotifiedDays=7L
     const val KeepNotified=300
-    fun isNearby(metric: String)=metric==Quake || metric==Lightning || metric==Fire
+    const val GdacsVolcano="nb_gdacs_vo"
+    const val GdacsFlood="nb_gdacs_fl"
+    const val GdacsCyclone="nb_gdacs_tc"
+    val GdacsMetrics=listOf(GdacsVolcano,GdacsFlood,GdacsCyclone)
+    val GdacsKm=listOf(300,500,1000,2000)
+    const val DefaultGdacsKm=1000
+    const val DefaultGdacsCategory=3
+    /** Events that ended longer ago than this are not announced. */
+    const val GdacsWindowHours=48L
+    const val MaxGdacsPerRun=3
+    /** A GDACS notification goes away this long after the end of its event. */
+    const val GdacsKeepHours=24L
+    fun isNearby(metric: String)=metric==Quake || metric==Lightning || metric==Fire || metric in GdacsMetrics
 }
 
 /** Magnitude as shown (one decimal), so that "M 3,0" on the screen also fulfils "M at least 3,0". */
@@ -268,6 +280,7 @@ internal fun nearbyGroupTitle(placeName: String)=uiText(R.string.nt_group_nearby
 internal fun nearbyRuleLabel(r: NotifyRule): String = when (r.metric) {
     NearbyRules.Quake ->uiText(R.string.nt_nb_quake_title)+" · M ≥ "+magnitudeText(r.threshold)+" · "+uiText(R.string.nt_nb_within_km,r.extra.roundToInt())
     NearbyRules.Fire ->uiText(R.string.nt_nb_fire_title)+" · "+uiText(R.string.nt_nb_within_km,r.threshold.roundToInt())
+    NearbyRules.GdacsVolcano,NearbyRules.GdacsFlood,NearbyRules.GdacsCyclone ->gdacsRuleLabel(r)
     NearbyRules.Danger ->uiText(R.string.nt_nb_danger_title)+" · "+
         uiText(R.string.nt_nb_from_class,uiText(FireDangerClass.entries[r.threshold.roundToInt().coerceIn(0,FireDangerClass.entries.lastIndex)].label))+" · "+
         uiText(if (r.extra>=0.5) R.string.nt_nb_day_tomorrow else R.string.nt_nb_day_today)
@@ -282,9 +295,9 @@ internal fun nearbyFocus(alert: String?): String? = alert?.takeIf { it.startsWit
 
 /** One check of the nearby rules of a place; network errors leave everything for the next run. */
 internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,LightningFinding>>,
-    val fires: List<FireFinding> = emptyList())
+    val fires: List<FireFinding> = emptyList(),val gdacs: List<GdacsFinding> = emptyList())
 internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant,
-    fireAnnounced: Map<String,Instant> = emptyMap(),hideLow: Boolean=true): NearbyFindings {
+    fireAnnounced: Map<String,Instant> = emptyMap(),hideLow: Boolean=true,gdacsAnnounced: Map<String,Pair<Int,Int>> = emptyMap()): NearbyFindings {
     val quakeRules=rules.filter { it.metric==NearbyRules.Quake }
     val lightRules=rules.filter { it.metric==NearbyRules.Lightning }
     val quakes=if (quakeRules.isEmpty()) emptyList() else runCatching {
@@ -304,5 +317,77 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
         parseFires(String(fetchBytes(fireUrl(l.latitude,l.longitude,km,fireQueryStartHours(now,NearbyRules.FireWindowHours),hideLow)),Charsets.UTF_8)).detections
             .filter { !(hideLow && isLowConfidence(it)) }
     }.getOrNull()?.let { firesToNotify(it,fireRules,l.latitude,l.longitude,fireAnnounced,now) }.orEmpty()
-    return NearbyFindings(quakes,strikes,fires)
+    val gdacsRules=rules.filter { it.metric in NearbyRules.GdacsMetrics }
+    val gdacs=if (gdacsRules.isEmpty()) emptyList() else runCatching {
+        val types=gdacsRules.mapNotNull { gdacsRuleType(it.metric) }.toSet()
+        val km=gdacsRules.maxOf { it.extra.roundToInt() }.coerceAtLeast(1)
+        loadGdacs(l,GdacsSettings(km,3,GdacsType.Volcano in types,GdacsType.Flood in types,GdacsType.Cyclone in types)).all
+    }.getOrNull()?.let { gdacsToNotify(it,gdacsRules,gdacsAnnounced,now) }.orEmpty()
+    return NearbyFindings(quakes,strikes,fires,gdacs)
 }
+
+/** The type of a GDACS rule. */
+internal fun gdacsRuleType(metric: String): GdacsType? = when (metric) {
+    NearbyRules.GdacsVolcano ->GdacsType.Volcano; NearbyRules.GdacsFlood ->GdacsType.Flood; NearbyRules.GdacsCyclone ->GdacsType.Cyclone; else ->null }
+internal fun gdacsThreshold(level: Int,category: Int): Double = (level.coerceIn(1,2)+10*category.coerceIn(0,5)).toDouble()
+/** Minimum level of a rule: 1 orange, 2 red. */
+internal fun gdacsRuleLevel(r: NotifyRule): Int = (r.threshold.roundToInt()%10).coerceIn(1,2)
+/** Category of a cyclone rule, 0 when off. */
+internal fun gdacsRuleCategory(r: NotifyRule): Int = (r.threshold.roundToInt()/10).coerceIn(0,5)
+/** The category of a cyclone as a number (Saffir-Simpson from km/h), 0 below the first one or without the wind. */
+internal fun gdacsCategoryNumber(e: GdacsEvent): Int =
+    e.severityValue?.takeIf { e.type==GdacsType.Cyclone && e.severityUnit.equals("km/h",ignoreCase=true) }?.let { k ->
+        when { k<119 ->0; k<154 ->1; k<178 ->2; k<209 ->3; k<252 ->4; else ->5 } } ?: 0
+/** An event fulfils a rule: its type, within extra km, the level at least the minimum, OR (a cyclone) the category at least the one of the rule. */
+internal fun gdacsMatches(e: GdacsEvent,r: NotifyRule): Boolean {
+    if (gdacsRuleType(r.metric)!=e.type || e.distanceKm>r.extra) return false
+    if (e.level.ordinal>=gdacsRuleLevel(r)) return true
+    val cat=gdacsRuleCategory(r)
+    return e.type==GdacsType.Cyclone && cat>0 && gdacsCategoryNumber(e)>=cat
+}
+/** A GDACS event to announce: its level and category now, raised when it was announced before at a lower one. */
+internal data class GdacsFinding(val event: GdacsEvent,val rule: NotifyRule,val level: Int,val category: Int,val raised: Boolean)
+/**
+ * Events to announce: lasting into the last [NearbyRules.GdacsWindowHours], matching a rule, new or with a level or a
+ * category higher than announced before ([announced]: the highest announced level and category per event); newest first,
+ * at most [NearbyRules.MaxGdacsPerRun].
+ */
+internal fun gdacsToNotify(events: List<GdacsEvent>,rules: List<NotifyRule>,announced: Map<String,Pair<Int,Int>>,now: Instant): List<GdacsFinding> {
+    val gr=rules.filter { it.metric in NearbyRules.GdacsMetrics }
+    if (gr.isEmpty()) return emptyList()
+    val from=now.minus(Duration.ofHours(NearbyRules.GdacsWindowHours))
+    return events.distinctBy { it.id }.filter { !it.to.isBefore(from) }.mapNotNull { e ->
+        val rule=gr.firstOrNull { gdacsMatches(e,it) } ?: return@mapNotNull null
+        val level=e.level.ordinal; val cat=gdacsCategoryNumber(e)
+        val prev=announced[e.id]
+        if (prev!=null && level<=prev.first && cat<=prev.second) return@mapNotNull null
+        GdacsFinding(e,rule,level,cat,prev!=null)
+    }.sortedByDescending { it.event.from }.take(NearbyRules.MaxGdacsPerRun)
+}
+/** Entries "place|TC:123|level|category|epoch": the highest announced level and category per event of a place. */
+internal fun gdacsAnnounced(entries: Collection<String>,placeKey: String): Map<String,Pair<Int,Int>> =
+    notifiedIds(entries,placeKey).mapNotNull { s ->
+        val p=s.split('|'); if (p.size<3) return@mapNotNull null
+        val lv=p[p.size-2].toIntOrNull() ?: return@mapNotNull null; val ct=p.last().toIntOrNull() ?: return@mapNotNull null
+        p.dropLast(2).joinToString("|") to (lv to ct)
+    }.groupBy({ it.first },{ it.second }).mapValues { (_,v) -> v.maxOf { it.first } to v.maxOf { it.second } }
+internal fun gdacsEntry(placeKey: String,g: GdacsFinding,previous: Pair<Int,Int>?,now: Instant): String =
+    notifiedEntry(placeKey,g.event.id+"|"+maxOf(g.level,previous?.first ?: 0)+"|"+maxOf(g.category,previous?.second ?: 0),now)
+/** "Tropicky cyklon · od oranzovej alebo Kat. 3 · do 1000 km". */
+internal fun gdacsRuleLabel(r: NotifyRule): String {
+    val t=gdacsRuleType(r.metric) ?: return ""
+    val level=uiText(if (gdacsRuleLevel(r)>=2) R.string.nt_nb_gdacs_red else R.string.nt_nb_gdacs_orange)
+    val cat=gdacsRuleCategory(r).takeIf { it>0 && t==GdacsType.Cyclone }?.let { " "+uiText(R.string.nt_nb_gdacs_or_category,it) }.orEmpty()
+    return uiText(gdacsTypeName(t))+" · "+level+cat+" · "+uiText(R.string.nt_nb_within_km,r.extra.roundToInt())
+}
+/** "Tropicky cyklon Kat. 1 · KAANI-26"; expanded "1082 km JZ · Uroven GDACS: Oranzova · 8. 12. 06:00", raised, the source. */
+internal fun gdacsNotice(g: GdacsFinding,place: QuakePlace?,zone: ZoneId,direction: (Double)->String=::cardinal): NearbyNotice {
+    val e=g.event
+    val head=listOfNotNull(uiText(gdacsTypeName(e.type)),gdacsCategory(e)).joinToString(" ")
+    val title=head+" · "+notifyEventPlace(gdacsTitle(e,place),gdacsCountry(e,place))
+    val facts=listOf(km(e.distanceKm)+" "+direction(e.bearing),uiText(R.string.nt_nb_gdacs_level_line,uiText(gdacsLevelName(e.level))),e.from.atZone(zone).format(dayTime())).joinToString(" · ")
+    return NearbyNotice(title,listOfNotNull(facts,uiText(R.string.nt_nb_gdacs_raised).takeIf { g.raised },uiText(R.string.nt_nb_gdacs_source)).joinToString("\n"))
+}
+internal fun gdacsTimeout(e: GdacsEvent,now: Instant): Long =
+    Duration.between(now,maxOf(e.to,now).plusSeconds(NearbyRules.GdacsKeepHours*3600)).toMillis().coerceAtLeast(60_000L)
+internal fun gdacsGlyph(t: GdacsType): Glyph = when (t) { GdacsType.Volcano ->Glyph.Volcano; GdacsType.Flood ->Glyph.Flood; GdacsType.Cyclone ->Glyph.Cyclone }

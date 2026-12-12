@@ -33,7 +33,7 @@ class GdacsDetailTest : ResourceStringsTestBase() {
         assertEquals("Kat. 1",gdacsPill(ev(GdacsType.Cyclone,148.1),null,true)); assertEquals("Kat. 4",gdacsPill(ev(GdacsType.Cyclone,211.1),null,false))
         assertEquals("TB",gdacsPill(ev(GdacsType.Cyclone,90.0),null,true)); assertEquals("TD",gdacsPill(ev(GdacsType.Cyclone,50.0),null,true))
         assertEquals("VEI 6",gdacsPill(ev(GdacsType.Volcano),GdacsDetail(vei=6),true)); assertEquals("Sopka",gdacsPill(ev(GdacsType.Volcano),GdacsDetail(vei=6),false))
-        assertEquals("Oran\u017eov\u00e1",gdacsPill(ev(GdacsType.Volcano),null,true)); assertEquals("Povode\u0148",gdacsPill(ev(GdacsType.Flood),null,false))
+        assertEquals("Sopka",gdacsPill(ev(GdacsType.Volcano),null,true)); assertEquals("Povode\u0148",gdacsPill(ev(GdacsType.Flood),null,false))
         val flood=gdacsCells(ev(GdacsType.Flood),{ it.toString() },letters,null,GdacsDetail(deaths=96,displaced=15632)).first
         assertEquals(listOf("Poloha","Regi\u00f3n","Obete","Vys\u00eddlen\u00ed"),flood.map { it.label }); assertEquals("15\u00A0632",flood[3].value)
         assertEquals(listOf("Poloha","Zasiahnut\u00e9 krajiny","Zasiahnut\u00e9 obyvate\u013estvo"),gdacsCells(ev(GdacsType.Cyclone,148.0),{ it.toString() },letters,null,GdacsDetail(exposed=1528757)).first.map { it.label })
