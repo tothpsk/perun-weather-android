@@ -21,20 +21,20 @@ class GdacsTextTest : ResourceStringsTestBase() {
     @Test fun titleAndSubtitle() {
         val cyclone=ev(GdacsType.Cyclone,name="BERTRAND-27")
         assertEquals("BERTRAND-27",gdacsTitle(cyclone)); assertNull(gdacsCountry(cyclone))
-        assertEquals("Tropický cyklón · 500 km S · pred 3 h",gdacsSubtitle(cyclone,now,letters))
+        assertEquals("500 km S · pred 3 h",gdacsSubtitle(cyclone,now,letters))
         val volcano=ev(GdacsType.Volcano,name="Mayon",country="Philippines")
         assertEquals("Mayon",gdacsTitle(volcano))
-        assertEquals("Sopka · 500 km S · Philippines · pred 3 h",gdacsSubtitle(volcano,now,letters))
+        assertEquals("500 km S · Philippines · pred 3 h",gdacsSubtitle(volcano,now,letters))
         // Without a name the country is the title and is not repeated.
         val flood=ev(GdacsType.Flood,country="Indonesia")
         assertEquals("Indonesia",gdacsTitle(flood)); assertNull(gdacsCountry(flood))
-        assertEquals("Povodeň · 500 km S · pred 3 h",gdacsSubtitle(flood,now,letters))
+        assertEquals("500 km S · pred 3 h",gdacsSubtitle(flood,now,letters))
         // Without a name and a country the type is the title and is not repeated.
         val bare=ev(GdacsType.Flood)
         assertEquals("Povodeň",gdacsTitle(bare))
         assertEquals("500 km S · pred 3 h",gdacsSubtitle(bare,now,letters))
         // A flood that starts in the future is a forecast.
-        assertEquals("Povodeň · 500 km S · predpoveď",gdacsSubtitle(ev(GdacsType.Flood,country="Indonesia",hoursAgo=-20),now,letters))
+        assertEquals("500 km S · predpoveď",gdacsSubtitle(ev(GdacsType.Flood,country="Indonesia",hoursAgo=-20),now,letters))
     }
 
     @Test fun detailCells() {

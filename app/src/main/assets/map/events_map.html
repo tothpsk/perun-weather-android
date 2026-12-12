@@ -186,6 +186,8 @@ function setDots(list){
   S.dots.clearLayers();
   // The app sends disasters first, then earthquakes, fires and strikes, so the bolts are drawn above the flames and the dots.
   S.data.forEach(q=>{
+    // The track of a cyclone (segments from GDACS) goes under its marker, in the colour of the marker.
+    if(q.k==='g'&&Array.isArray(q.trk))q.trk.forEach(s=>{if(Array.isArray(s)&&s.length>1)S.dots.addLayer(L.polyline(s,{color:q.c,weight:2.5,opacity:q.in?.9:.6,interactive:false}))});
     const m=q.k==='l'&&Bolt?new Bolt([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
       :q.k==='f'&&Flame?new Flame([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
       :q.k==='g'&&Disaster?new Disaster([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',icon:q.d,weight:0,opacity:q.in?1:.7})

@@ -84,11 +84,12 @@ internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->
  * The disasters for the page: those inside the radius in the colour of their alert level, the rest grey; drawn outside
  * before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
  */
-internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>): List<JSONObject> =
+internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Map<String,GdacsDetail> = emptyMap()): List<JSONObject> =
     all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
         val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
         JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
             .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
+            .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
     }
 // Disasters go first in the list below: the largest markers, under the others, so those stay visible and can be tapped.
 /** Earthquakes first, fires, then strikes: the page draws in this order, so the bolts are above the flames and the dots. */

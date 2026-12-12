@@ -18,15 +18,15 @@ class GdacsPlaceTest : ResourceStringsTestBase() {
         val flood=ev(GdacsType.Flood,country="Philippines")
         assertEquals("Philippines",gdacsTitle(flood)); assertEquals("Legazpi",gdacsTitle(flood,legazpi))
         assertEquals("Filip\u00edny",gdacsCountry(flood,legazpi)); assertNull(gdacsCountry(flood))
-        assertEquals("Povode\u0148 \u00b7 500 km S \u00b7 Filip\u00edny \u00b7 pred 3 h",gdacsSubtitle(flood,now,letters,legazpi))
-        assertEquals("Povode\u0148 \u00b7 500 km S \u00b7 pred 3 h",gdacsSubtitle(flood,now,letters))
+        assertEquals("500 km S \u00b7 Filip\u00edny \u00b7 pred 3 h",gdacsSubtitle(flood,now,letters,legazpi))
+        assertEquals("500 km S \u00b7 pred 3 h",gdacsSubtitle(flood,now,letters))
     }
 
     @Test fun aVolcanoKeepsItsNameAndGetsTheLocality() {
         val volcano=ev(GdacsType.Volcano,name="Mayon",country="Philippines")
         assertEquals("Mayon",gdacsTitle(volcano,legazpi))
-        assertEquals("Sopka \u00b7 500 km S \u00b7 Legazpi, Filip\u00edny \u00b7 pred 3 h",gdacsSubtitle(volcano,now,letters,legazpi))
-        assertEquals("Sopka \u00b7 500 km S \u00b7 Philippines \u00b7 pred 3 h",gdacsSubtitle(volcano,now,letters))
+        assertEquals("500 km S \u00b7 Legazpi, Filip\u00edny \u00b7 pred 3 h",gdacsSubtitle(volcano,now,letters,legazpi))
+        assertEquals("500 km S \u00b7 Philippines \u00b7 pred 3 h",gdacsSubtitle(volcano,now,letters))
         // Without a name the locality is the title.
         assertEquals("Legazpi",gdacsTitle(ev(GdacsType.Volcano,country="Philippines"),legazpi))
     }
@@ -36,7 +36,7 @@ class GdacsPlaceTest : ResourceStringsTestBase() {
         assertEquals("BERTRAND-27",gdacsTitle(cyclone,legazpi)); assertNull(gdacsLocality(cyclone,legazpi))
         val exposed=gdacsRegionCell(ev(GdacsType.Cyclone,name="X",country="Madagascar, Mozambique"),legazpi)
         assertEquals("Zasiahnut\u00e9 krajiny",exposed.label); assertEquals("Madagascar, Mozambique",exposed.value)
-        assertEquals("Tropick\u00fd cykl\u00f3n \u00b7 500 km S \u00b7 pred 3 h",gdacsSubtitle(cyclone,now,letters,legazpi))
+        assertEquals("500 km S \u00b7 pred 3 h",gdacsSubtitle(cyclone,now,letters,legazpi))
     }
 
     @Test fun theDetailGetsTheLocalityAndTheWind() {

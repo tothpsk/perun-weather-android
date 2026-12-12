@@ -174,6 +174,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     val mapView=remember { BringIntoViewRequester() }; val coroutines=rememberCoroutineScope()
     val context=LocalContext.current
     val resolver=remember { PlaceResolver() }
+    val gdacsDetails=remember { mutableStateMapOf<String,GdacsDetail>() }
     LaunchedEffect(resolver) {
         val language=appLocale().language
         for ((lat,lon) in resolver.queue) {
@@ -222,6 +223,12 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             onFocusUsed()
         } else if ((!quakesOn || quakes!=null) && (!lightOn || storms!=null) && (!firesOn || fires!=null) && (!disastersOn || disasters!=null)) onFocusUsed()
     }
+    // The detail of GDACS is slow: the volcanoes of the radius (their VEI is the pill) and the opened disaster, one after another.
+    LaunchedEffect(disasters,selected,outside) {
+        val opened=listOfNotNull(selected?.let { disasters?.event(it) },(outside as? NearbyItem.Disaster)?.event)
+        val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano }).distinctBy { it.id }
+        for (e in wanted) if (e.id !in gdacsDetails) withContext(Dispatchers.IO) { GdacsDetails.load(e) }?.let { gdacsDetails[e.id]=it }
+    }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         // Same text as the empty Sea panel.
         if (failed) Text(uiText(R.string.events_failed),color=EvText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
@@ -231,10 +238,10 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             val now=storms?.fetched ?: java.time.Instant.now()
             val fireNow=fires?.fetched ?: now
             // Built once per load: a few thousand strikes are not turned into JSON again on every tap.
-            val model=remember(quakes,storms,fires,disasters) {
+            val model=remember(quakes,storms,fires,disasters,gdacsDetails.toMap()) {
                 MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
                     storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty(),fires?.let { fireMapItems(it.all,it.inside,fireNow) }.orEmpty(),
-                    disasters?.let { gdacsMapItems(it.all,it.nearby.map { e -> e.id }.toSet()) }.orEmpty()),
+                    disasters?.let { gdacsMapItems(it.all,it.nearby.map { e -> e.id }.toSet(),gdacsDetails) }.orEmpty()),
                     uiText(R.string.events_map_description,fit),mapLegend(quakes!=null,storms!=null,fit,fires!=null,disasters!=null).toString())
             }
             val popup=tapped?.let { id ->
@@ -263,7 +270,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         }
         // A point outside the radius has no card: its detail stays above the list until it is closed.
         outside?.let { item -> key("outside:"+item.id) {
-            ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) })
+            ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) },gdacsDetail=gdacsDetails[item.id])
         } }
         if (items.isEmpty()) {
             // Same text as the empty Sea panel, one sentence per selected type that has loaded.
@@ -276,12 +283,12 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             val place=resolver.place(point)
             val shown=Modifier.onGloballyPositioned { if (item.needsPlace()) resolver.seen(point,it.boundsInWindow().height>0f) }
             Box(shown) {
-                if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) })
+                if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) },gdacsDetail=gdacsDetails[item.id])
                 else when (item) {
                     is NearbyItem.Quake ->quakes?.let { d -> QuakeCard(item.event,place,d) { open(item,item.cardZoom()) } }
                     is NearbyItem.Lightning ->storms?.let { l -> StormCard(item.storm,place,l) { open(item,item.cardZoom()) } }
                     is NearbyItem.Fire ->fires?.let { f -> FireCard(item.fire,place,f) { open(item,item.cardZoom()) } }
-                    is NearbyItem.Disaster ->disasters?.let { d -> DisasterCard(item.event,d,place) { open(item,item.cardZoom()) } }
+                    is NearbyItem.Disaster ->disasters?.let { d -> DisasterCard(item.event,d,place,gdacsDetails[item.event.id]) { open(item,item.cardZoom()) } }
                 }
             }
         } } }
@@ -303,12 +310,12 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
 }
 
 /** The opened row: an earthquake or a storm, in the same layout. */
-@Composable private fun ItemDetail(item: NearbyItem,place: QuakePlace?,quakes: NearbyData?,light: LightningData?,fires: FireData?,disasters: GdacsData?,onClose: ()->Unit,onZoom: ()->Unit) {
+@Composable private fun ItemDetail(item: NearbyItem,place: QuakePlace?,quakes: NearbyData?,light: LightningData?,fires: FireData?,disasters: GdacsData?,onClose: ()->Unit,onZoom: ()->Unit,gdacsDetail: GdacsDetail?=null) {
     when (item) {
         is NearbyItem.Quake ->quakes?.let { QuakeDetail(item.event,place,it,onClose,onZoom) }
         is NearbyItem.Lightning ->light?.let { StormDetail(item.storm,place,it,onClose,onZoom) }
         is NearbyItem.Fire ->fires?.let { FireDetail(item.fire,place,it,onClose,onZoom) }
-        is NearbyItem.Disaster ->disasters?.let { DisasterDetail(item.event,it,place,onClose,onZoom) }
+        is NearbyItem.Disaster ->disasters?.let { DisasterDetail(item.event,it,place,gdacsDetail,onClose,onZoom) }
     }
 }
 
@@ -507,11 +514,12 @@ internal fun magnitudePill(e: NearbyEvent): String = "M "+magnitudeText(e.magnit
 }
 
 // Its own names for the icons, so the cells can be tested without the Glyph enum (its paths need the Android runtime).
-internal enum class EventIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami, Strikes, Fire, Volcano, Flood, Cyclone, Level }
+internal enum class EventIcon { Position, Region, Time, Distance, Depth, Magnitude, Felt, Tsunami, Strikes, Fire, Volcano, Flood, Cyclone, Level, Explosivity, Deaths, Displaced, Population }
 private val EventIcon.glyph get()=when (this) {
     EventIcon.Position ->Glyph.QuakePin; EventIcon.Region ->Glyph.QuakeRegion; EventIcon.Time ->Glyph.QuakeTime; EventIcon.Distance ->Glyph.QuakeDistance
     EventIcon.Depth ->Glyph.QuakeDepth; EventIcon.Magnitude ->Glyph.SetQuake; EventIcon.Felt ->Glyph.QuakeFelt; EventIcon.Tsunami ->Glyph.Wave; EventIcon.Strikes ->Glyph.Bolt; EventIcon.Fire ->Glyph.Fire
     EventIcon.Volcano ->Glyph.Volcano; EventIcon.Flood ->Glyph.Flood; EventIcon.Cyclone ->Glyph.Cyclone; EventIcon.Level ->Glyph.Disaster
+    EventIcon.Explosivity ->Glyph.Burst; EventIcon.Deaths ->Glyph.Memorial; EventIcon.Displaced ->Glyph.Leaving; EventIcon.Population ->Glyph.People
 }
 /** One cell of a detail grid (earthquake or storm); note: a muted line under the value. */
 internal data class EventCell(val icon: EventIcon,val label: String,val value: String,val note: String?=null)
@@ -575,16 +583,16 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 }
 
 /** A disaster: the icon of its type, the title and one line, the alert level as the label on the right, all in the colour of the level. */
-@Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,place: QuakePlace?,onClick: ()->Unit) {
+@Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClick: ()->Unit) {
     val color=Color(gdacsLevelArgb(e.level))
-    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),uiText(gdacsLevelName(e.level)),onClick,pill=true)
+    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),gdacsPill(e,detail,list=true),onClick,pill=true)
 }
 
 /** The opened disaster: same layout, the type as the pill in the colour of the level, the button to the GDACS report, GDACS as the issuer. */
-@Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,place: QuakePlace?,onClose: ()->Unit,onZoom: ()->Unit) {
+@Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClose: ()->Unit,onZoom: ()->Unit) {
     val c=Color(gdacsLevelArgb(e.level))
-    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),uiText(gdacsTypeName(e.type)),gdacsDetailNote(e),
-        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place),e.url?.let { GdacsSource+" \u2197" to it },
+    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,detail,list=false),gdacsDetailNote(e),
+        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=detail),e.url?.let { GdacsSource+" \u2197" to it },
         GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }
 

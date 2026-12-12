@@ -231,19 +231,22 @@ internal fun gdacsSeverityCell(e: GdacsEvent): EventCell? {
 }
 /** Time since the start; a flood of GDACS can start in the future, then it is a forecast. */
 internal fun gdacsWhen(e: GdacsEvent,now: Instant): String = if (e.from.isAfter(now)) uiText(R.string.events_gdacs_forecast) else eventAgo(e.from,now)
-/** "Tropicky cyklon - 500 km S - pred 3 h": type (unless it is the title), distance, country (unless it is the title), time. */
+/** "500 km S - Filipiny - pred 3 h": distance, place (unless it is the title), time; the type is the icon of the card. */
 internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->String=::cardinal,place: QuakePlace?=null): String = listOfNotNull(
-    uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) },
     uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
     gdacsPlaceLine(e,place),
     gdacsWhen(e,now),
 ).joinToString(" \u00B7 ")
 
 /** Cells of the detail: position, region (a cyclone: exposed countries), the severity text of a volcano / distance, from, to. The type is the label of the detail. */
-internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal,place: QuakePlace?=null): Pair<List<EventCell>,List<EventCell>> {
+internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal,place: QuakePlace?=null,detail: GdacsDetail?=null): Pair<List<EventCell>,List<EventCell>> {
     val left=listOfNotNull(
         EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
         gdacsRegionCell(e,place),
+        detail?.vei?.takeIf { e.type==GdacsType.Volcano }?.let { EventCell(EventIcon.Explosivity,uiText(R.string.events_detail_vei),"VEI $it") },
+        detail?.deaths?.takeIf { e.type==GdacsType.Flood }?.let { EventCell(EventIcon.Deaths,uiText(R.string.events_detail_deaths),gdacsCount(it)) },
+        detail?.displaced?.takeIf { e.type==GdacsType.Flood }?.let { EventCell(EventIcon.Displaced,uiText(R.string.events_detail_displaced),gdacsCount(it)) },
+        detail?.exposed?.takeIf { e.type==GdacsType.Cyclone }?.let { EventCell(EventIcon.Population,uiText(R.string.events_detail_exposed_population),gdacsCount(it)) },
         gdacsSeverityCell(e),
     )
     val right=listOf(
@@ -258,3 +261,89 @@ internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double
 internal const val GdacsRefreshMs=30*60_000L
 /** The publisher shown in the detail, in English as its owners word it. */
 internal const val GdacsIssuer="GDACS \u2013 Global Disaster Alert and Coordination System"
+
+private const val GdacsApi="https://www.gdacs.org/gdacsapi/api/"
+/** What the detail of an event adds; null where GDACS says nothing. track: segments of the path of a cyclone, latitude to longitude. */
+internal data class GdacsDetail(val vei: Int?=null,val deaths: Long?=null,val displaced: Long?=null,val exposed: Long?=null,
+    val track: List<List<Pair<Double,Double>>> = emptyList())
+internal class GdacsDetailAnswer(val detail: GdacsDetail,val buffer74: String?)
+/** geteventdata: additionalinfos.vei; the Sendai records added up by their name; the URL of the population in the 119 km/h buffer. */
+internal fun parseGdacsDetail(json: String): GdacsDetailAnswer {
+    val p=JSONObject(json).optJSONObject("properties") ?: JSONObject()
+    val vei=p.optJSONObject("additionalinfos")?.gdacsText("vei")?.toDoubleOrNull()?.roundToInt()?.takeIf { it in 0..8 }
+    var deaths=0L; var displaced=0L; var hasDeaths=false; var hasDisplaced=false
+    val s=p.optJSONArray("sendai")
+    if (s!=null) for (i in 0 until s.length()) {
+        val o=s.optJSONObject(i) ?: continue
+        val name=o.gdacsText("sendainame").lowercase()
+        val v=o.gdacsText("sendaivalue").toDoubleOrNull()?.toLong()?.takeIf { it>=0 } ?: continue
+        if (listOf("dead","death","killed","fatal").any { it in name }) { deaths+=v; hasDeaths=true }
+        else if ("displac" in name) { displaced+=v; hasDisplaced=true }
+    }
+    var buffer: String?=null
+    val imp=p.optJSONArray("impacts")
+    if (imp!=null) for (i in 0 until imp.length()) {
+        val u=imp.optJSONObject(i)?.optJSONObject("resource")?.gdacsText("buffer74")
+        if (!u.isNullOrEmpty()) { buffer=u; break }
+    }
+    return GdacsDetailAnswer(GdacsDetail(vei,deaths.takeIf { hasDeaths },displaced.takeIf { hasDisplaced }),buffer)
+}
+/** getimpact: the first SUMPOP scalar, the people inside the buffer. */
+internal fun parseGdacsPopulation(json: String): Long? {
+    val ds=JSONObject(json).optJSONArray("datums") ?: return null
+    for (i in 0 until ds.length()) {
+        val d=ds.optJSONObject(i)?.optJSONArray("datum") ?: continue
+        for (j in 0 until d.length()) {
+            val sc=d.optJSONObject(j)?.optJSONObject("scalars")?.optJSONArray("scalar") ?: continue
+            for (k in 0 until sc.length()) {
+                val o=sc.optJSONObject(k) ?: continue
+                if (o.gdacsText("name").startsWith("SUMPOP")) o.gdacsText("value").toDoubleOrNull()?.let { return it.toLong() }
+            }
+        }
+    }
+    return null
+}
+/** getgeometry of a cyclone: the LineString features of the classes Line_Line_N, each a segment of the track. */
+internal fun parseGdacsTrack(json: String): List<List<Pair<Double,Double>>> {
+    val fs=JSONObject(json).optJSONArray("features") ?: return emptyList()
+    return (0 until fs.length()).mapNotNull { i ->
+        val f=fs.optJSONObject(i) ?: return@mapNotNull null
+        if (!(f.optJSONObject("properties")?.gdacsText("Class") ?: "").startsWith("Line_Line")) return@mapNotNull null
+        val c=f.optJSONObject("geometry")?.takeIf { it.gdacsText("type")=="LineString" }?.optJSONArray("coordinates") ?: return@mapNotNull null
+        (0 until c.length()).mapNotNull { j -> c.optJSONArray(j)?.let { q ->
+            val lon=q.optDouble(0); val lat=q.optDouble(1)
+            if (lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) lat to lon else null
+        } }.takeIf { it.size>=2 }
+    }
+}
+/** The detail of an event, once per episode while the app runs; network, so on a background thread. null when it fails (asked again later). */
+internal object GdacsDetails {
+    private val memory=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
+    fun load(e: GdacsEvent): GdacsDetail? {
+        val key=e.id+":"+e.episode
+        memory[key]?.let { return it }
+        val num=e.id.substringAfter(':')
+        val answer=runCatching { parseGdacsDetail(String(fetchBytes(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num),Charsets.UTF_8)) }.getOrNull() ?: return null
+        var d=answer.detail
+        if (e.type==GdacsType.Cyclone) {
+            answer.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
+            runCatching { d=d.copy(track=parseGdacsTrack(String(fetchBytes(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode),Charsets.UTF_8))) }
+        }
+        memory[key]=d
+        return d
+    }
+}
+/** A count with thin groups: 15632 -> "15 632". */
+internal fun gdacsCount(n: Long): String = n.toString().reversed().chunked(3).joinToString("\u00A0").reversed()
+/** The category of a cyclone from its maximum wind (Saffir-Simpson, km/h); TD and TB below the first category. */
+internal fun gdacsCategory(e: GdacsEvent): String? =
+    e.severityValue?.takeIf { e.type==GdacsType.Cyclone && e.severityUnit.equals("km/h",ignoreCase=true) }?.let { k -> when {
+        k<63 ->uiText(R.string.events_tc_td); k<119 ->uiText(R.string.events_tc_ts)
+        else ->uiText(R.string.events_tc_category,when { k<154 ->1; k<178 ->2; k<209 ->3; k<252 ->4; else ->5 })
+    } }
+/** The pill. List: a cyclone its category, a volcano its VEI, otherwise the level. Detail: a cyclone its category, the others their type. */
+internal fun gdacsPill(e: GdacsEvent,detail: GdacsDetail?,list: Boolean): String = when (e.type) {
+    GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(if (list) gdacsLevelName(e.level) else gdacsTypeName(e.type))
+    GdacsType.Volcano ->if (list) detail?.vei?.let { "VEI $it" } ?: uiText(gdacsLevelName(e.level)) else uiText(gdacsTypeName(e.type))
+    GdacsType.Flood ->uiText(if (list) gdacsLevelName(e.level) else gdacsTypeName(e.type))
+}

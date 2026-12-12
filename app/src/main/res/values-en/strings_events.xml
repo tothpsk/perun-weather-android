@@ -177,4 +177,11 @@
     <string name="events_detail_wind">Max. wind</string>
     <string name="events_gdacs_flood_note">The position is approximate: it is the surroundings of a point, the flooded area may be larger.</string>
     <string name="events_detail_exposed_countries">Exposed countries</string>
+    <string name="events_tc_category">Cat. %1$d</string>
+    <string name="events_tc_ts">TS</string>
+    <string name="events_tc_td">TD</string>
+    <string name="events_detail_vei">Max. explosivity</string>
+    <string name="events_detail_deaths">Deaths</string>
+    <string name="events_detail_displaced">Displaced</string>
+    <string name="events_detail_exposed_population">Exposed population</string>
 </resources>
