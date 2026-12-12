@@ -35,7 +35,7 @@ class GdacsMapTest : ResourceStringsTestBase() {
     @Test fun popup() {
         val named=JSONObject(gdacsPopupJson(ev(GdacsType.Cyclone,1,GdacsLevel.Orange,3,"BERTRAND-27","Madagascar"),"11. 12. 11:00",4))
         assertEquals("BERTRAND-27",named.getString("title")); assertEquals("Madagascar",named.getString("country"))
-        assertEquals(uiText(R.string.events_gdacs_level_orange),named.getString("mag")); assertEquals("#FFA726",named.getString("c"))
+        assertEquals("",named.getString("mag")); assertEquals("",named.getString("sep")); assertEquals("#FFA726",named.getString("c"))
         assertEquals(uiText(R.string.events_gdacs_cyclone)+" \u00B7 11. 12. 11:00",named.getString("time"))
         assertEquals(CycloneGlyphD,named.getString("icon")); assertEquals(4,named.getInt("tick")); assertEquals("TC:1",named.getString("id"))
         assertEquals(GdacsPx,named.getDouble("r"),0.0)
@@ -57,7 +57,6 @@ class GdacsMapTest : ResourceStringsTestBase() {
         assertTrue(Regex("[A-Za-z]").findAll(FloodGlyphD+CycloneGlyphD).all { it.value in setOf("M","C") })
         // The pill of the type: a megaphone to the right, its body, its handle and two arcs of sound, outlines only.
         assertEquals(4,DisasterGlyphD.split("M ").size-1)
-        assertTrue(Glyph.Disaster.let { true })
         // In a popup the icon starts where the text of the first line starts.
         val html=sequenceOf(java.io.File("src/main/assets/map/events_map.html"),java.io.File("app/src/main/assets/map/events_map.html")).first { it.exists() }.readText()
         assertTrue(html.contains("function iconLeft(d)"))

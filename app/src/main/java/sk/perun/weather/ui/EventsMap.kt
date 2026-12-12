@@ -166,10 +166,10 @@ internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,tim
         .put("title",fireTitle(place)).put("country",popupCountry(fireTitle(place),fireCountry(place))).put("mag",label).put("sep"," · ").put("time",time)
         .put("c",cssColor(fireAge(d.time,now).argb)).put("icon",FireGlyphD).toString()
 
-/** The popup of a disaster: the title with the muted country, the icon of its type and the alert level in its colour, then the type (unless it is the title) and the start. */
+/** The popup of a disaster: the title with the muted country, the icon of its type in the colour of the alert level, then the type (unless it is the title) and the start. */
 internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int,place: QuakePlace?=null): String =
     JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
-        .put("title",gdacsTitle(e,place)).put("country",popupCountry(gdacsTitle(e,place),gdacsPlaceLine(e,place))).put("mag",uiText(gdacsLevelName(e.level))).put("sep"," \u00B7 ")
+        .put("title",gdacsTitle(e,place)).put("country",popupCountry(gdacsTitle(e,place),gdacsPlaceLine(e,place))).put("mag","").put("sep","")
         .put("time",listOfNotNull(uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) },time).joinToString(" \u00B7 "))
         .put("c",cssColor(gdacsLevelArgb(e.level))).put("icon",gdacsGlyphD(e.type)).toString()
 

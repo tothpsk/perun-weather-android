@@ -176,7 +176,7 @@ internal fun gdacsNoContent(e: Throwable): Boolean = generateSequence(e) { it.ca
 /** The cached or fetched answer; empty for a list without events. */
 private fun cachedGdacsText(url: String): String {
     NetCache.read(url,GdacsCacheSeconds,honourInvalidation=true)?.let { return String(it,Charsets.UTF_8) }
-    return try { String(fetchBytes(url),Charsets.UTF_8) } catch (e: Exception) {
+    return try { fetchBytes(url).also { NetCache.write(url,it) }.let { String(it,Charsets.UTF_8) } } catch (e: Exception) {
         if (gdacsNoContent(e)) "" else NetCache.read(url,GdacsStaleSeconds)?.let { String(it,Charsets.UTF_8) } ?: throw e
     }
 }
