@@ -315,21 +315,46 @@ internal fun parseGdacsTrack(json: String): List<List<Pair<Double,Double>>> {
         } }.takeIf { it.size>=2 }
     }
 }
-/** The detail of an event, once per episode while the app runs; network, so on a background thread. null when it fails (asked again later). */
+/** The detail as stored on disk: the numbers and the track as [[lat,lon],...] per segment. */
+internal fun encodeGdacsDetail(d: GdacsDetail): String = JSONObject().apply {
+    d.vei?.let { put("vei",it) }; d.deaths?.let { put("deaths",it) }; d.displaced?.let { put("displaced",it) }; d.exposed?.let { put("exposed",it) }
+    put("track",org.json.JSONArray().apply { d.track.forEach { s -> put(org.json.JSONArray().apply { s.forEach { (lat,lon) -> put(org.json.JSONArray().put(lat).put(lon)) } }) } })
+}.toString()
+internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
+    val o=JSONObject(text)
+    fun long(k: String): Long? = if (o.has(k)) o.getLong(k) else null
+    val t=o.optJSONArray("track")
+    GdacsDetail(if (o.has("vei")) o.getInt("vei") else null,long("deaths"),long("displaced"),long("exposed"),
+        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } })
+}.getOrNull()
+/**
+ * The detail of an event, once per episode: in memory while the app runs and on disk for 2 days, so a restart does not
+ * fetch it again (a new episode does). The track (getgeometry, up to 600 kB) loads side by side with eventdata.
+ * Network, so on a background thread. null when it fails (asked again later); a cyclone without its track is not stored.
+ */
 internal object GdacsDetails {
     private val memory=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
+    private const val KeepSeconds=2*86400L
+    private fun diskKey(key: String)="gdacs-detail://"+key
     fun load(e: GdacsEvent): GdacsDetail? {
         val key=e.id+":"+e.episode
         memory[key]?.let { return it }
+        NetCache.read(diskKey(key),KeepSeconds)?.let { b -> decodeGdacsDetail(String(b,Charsets.UTF_8))?.let { memory[key]=it; return it } }
         val num=e.id.substringAfter(':')
-        val answer=runCatching { parseGdacsDetail(String(fetchBytes(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num),Charsets.UTF_8)) }.getOrNull() ?: return null
-        var d=answer.detail
+        val track=if (e.type==GdacsType.Cyclone) CompletableFuture.supplyAsync<List<List<Pair<Double,Double>>>?> {
+            runCatching { parseGdacsTrack(String(fetchBytes(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode),Charsets.UTF_8)) }.getOrNull()
+        } else null
+        val answer=runCatching { parseGdacsDetail(String(fetchBytes(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num),Charsets.UTF_8)) }.getOrNull()
+        var d=answer?.detail
         if (e.type==GdacsType.Cyclone) {
-            answer.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
-            runCatching { d=d.copy(track=parseGdacsTrack(String(fetchBytes(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode),Charsets.UTF_8))) }
+            answer?.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d?.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
+            val path=runCatching { track?.join() }.getOrNull()
+            if (!path.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(track=path)
         }
-        memory[key]=d
-        return d
+        val got=d ?: return null
+        memory[key]=got
+        if (e.type!=GdacsType.Cyclone || got.track.isNotEmpty()) NetCache.write(diskKey(key),encodeGdacsDetail(got).toByteArray(Charsets.UTF_8))
+        return got
     }
 }
 /** A count with thin groups: 15632 -> "15 632". */

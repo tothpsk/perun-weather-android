@@ -179,6 +179,18 @@ function showLegend(){
   if(L0.world)h+='<div class="lw">'+esc(L0.world)+'</div>';
   el.innerHTML=h;el.setAttribute('aria-label',L0.title||'');el.hidden=false;
 }
+// Arrows along the track of a cyclone in the order of its points (GDACS: oldest first), about six per segment, in the
+// colour of the track with a thin dark outline. The angle is taken on the map (longitude shortened by the latitude).
+function arrows(s,c,alpha){
+  const step=Math.max(1,Math.floor((s.length-1)/6));
+  for(let i=0;i+1<s.length;i+=step){
+    const a=s[i],b=s[i+1];if(!Array.isArray(a)||!Array.isArray(b))continue;
+    const dx=(b[1]-a[1])*Math.cos((a[0]+b[0])/2*Math.PI/180),dy=b[0]-a[0];if((!dx&&!dy)||Math.abs(b[1]-a[1])>180)continue;
+    const deg=(-Math.atan2(dy,dx)*180/Math.PI).toFixed(0);
+    const html='<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:block;transform:rotate('+deg+'deg);opacity:'+alpha+'"><path d="M3 2 L10 6 L3 10 L5 6 Z" fill="'+esc(c)+'" stroke="rgba(16,19,26,.75)" stroke-width="1" stroke-linejoin="round"/></svg>';
+    S.dots.addLayer(L.marker([(a[0]+b[0])/2,(a[1]+b[1])/2],{icon:L.divIcon({className:'pin',iconSize:[12,12],iconAnchor:[6,6],html}),interactive:false,keyboard:false}));
+  }
+}
 function setData(list){try{setDots(list)}catch(e){show('setData: '+(e&&e.message||e))}}
 function setDots(list){
   if(!S.map)return;
@@ -187,7 +199,7 @@ function setDots(list){
   // The app sends disasters first, then earthquakes, fires and strikes, so the bolts are drawn above the flames and the dots.
   S.data.forEach(q=>{
     // The track of a cyclone (segments from GDACS) goes under its marker, in the colour of the marker.
-    if(q.k==='g'&&Array.isArray(q.trk))q.trk.forEach(s=>{if(Array.isArray(s)&&s.length>1)S.dots.addLayer(L.polyline(s,{color:q.c,weight:2.5,opacity:q.in?.9:.6,interactive:false}))});
+    if(q.k==='g'&&Array.isArray(q.trk))q.trk.forEach(s=>{if(Array.isArray(s)&&s.length>1){S.dots.addLayer(L.polyline(s,{color:q.c,weight:2.5,opacity:q.in?.9:.6,interactive:false}));arrows(s,q.c,q.in?.95:.65)}});
     const m=q.k==='l'&&Bolt?new Bolt([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
       :q.k==='f'&&Flame?new Flame([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
       :q.k==='g'&&Disaster?new Disaster([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',icon:q.d,weight:0,opacity:q.in?1:.7})
@@ -237,7 +249,7 @@ function popupContent(q){
   el.appendChild(t);
   // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
   // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
-  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode((q.sep||' \u00b7 ')+q.time));el.appendChild(l);
+  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(String(q.sep||' \u00b7 ').replace(/ /g,'\u00a0')+q.time));el.appendChild(l);
   // A tap on the bubble opens the detail in the list.
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
   return el;

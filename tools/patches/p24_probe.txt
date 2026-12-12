@@ -1,0 +1,399 @@
+
+==== app/src/main/java/sk/perun/weather/ui/Gdacs.kt 1-139 (of 374)
+    1|package sk.perun.weather.ui
+    2|
+    3|import sk.perun.weather.R
+    4|
+    5|import android.content.SharedPreferences
+    6|import org.json.JSONObject
+    7|import java.time.Duration
+    8|import java.time.Instant
+    9|import java.time.LocalDateTime
+   10|import java.time.ZoneId
+   11|import java.time.ZoneOffset
+   12|import java.util.concurrent.CompletableFuture
+   13|import kotlin.math.roundToInt
+   14|
+   15|/**
+   16| * Disasters of the Nearby events tab: volcanic eruptions, floods and tropical cyclones of GDACS (Global Disaster Alert
+   17| * and Coordination System of the United Nations and the European Commission). Earthquakes and wildfires of GDACS are
+   18| * left out, the app has them from EMSC / USGS and EFFIS. Tsunami is left out too: the event list has no tsunami field,
+   19| * only the detail of a single earthquake has, and that request is slow. Indicative information, not official warnings,
+   20| * so outside UnifiedAlert.
+   21| */
+   22|internal enum class GdacsType(val code: String) {
+   23|    Volcano("VO"), Flood("FL"), Cyclone("TC");
+   24|    companion object { fun of(code: String): GdacsType? = values().firstOrNull { it.code.equals(code.trim(),ignoreCase=true) } }
+   25|}
+   26|/** Alert levels of GDACS, weakest first, so they compare by their order. */
+   27|internal enum class GdacsLevel {
+   28|    Green, Orange, Red;
+   29|    companion object { fun of(name: String): GdacsLevel? = values().firstOrNull { it.name.equals(name.trim(),ignoreCase=true) } }
+   30|}
+   31|
+   32|/**
+   33| * One event of the list. id is the type code and the event ID of GDACS ("TC:1001353") and stays through the episodes
+   34| * (updates) of the event. name is the proper name when GDACS gives one (a volcano, a cyclone), otherwise empty.
+   35| * severity is the text of GDACS ("Intense Tropical Cyclone (maximum wind speed of 243 km/h)"), null when it says nothing.
+   36| */
+   37|internal data class GdacsEvent(
+   38|    val type: GdacsType,val id: String,val episode: Long,val level: GdacsLevel,val name: String,val country: String,
+   39|    val latitude: Double,val longitude: Double,val from: Instant,val to: Instant,val modified: Instant?,
+   40|    val severity: String?,val current: Boolean,val url: String?,val distanceKm: Double,val bearing: Double,
+   41|    val severityValue: Double?=null,val severityUnit: String?=null,
+   42|)
+   43|
+   44|/** Period (key gdacsDays, 3/7/14 days, default 7) and the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on); the radius is the shared area. */
+   45|internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true) {
+   46|    val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone })
+   47|    companion object {
+   48|        val Days=listOf(3,7,14)
+   49|        const val DaysKey="gdacsDays"
+   50|        const val VolcanoKey="gdacsVolcano"
+   51|        const val FloodKey="gdacsFlood"
+   52|        const val CycloneKey="gdacsCyclone"
+   53|        fun read(p: SharedPreferences)=GdacsSettings(
+   54|            NearbySettings.read(p).radiusKm,
+   55|            p.getInt(DaysKey,7).takeIf { it in Days } ?: 7,
+   56|            p.getBoolean(VolcanoKey,true),p.getBoolean(FloodKey,true),p.getBoolean(CycloneKey,true),
+   57|        )
+   58|        /** Only the GDACS keys: the radius is written by NearbySettings. */
+   59|        fun write(p: SharedPreferences,s: GdacsSettings) {
+   60|            p.edit().putInt(DaysKey,s.days).putBoolean(VolcanoKey,s.volcano).putBoolean(FloodKey,s.flood).putBoolean(CycloneKey,s.cyclone).apply()
+   61|        }
+   62|    }
+   63|}
+   64|
+   65|internal const val GdacsSource="GDACS"
+   66|internal const val GdacsSite="https://www.gdacs.org/"
+   67|private const val GdacsList="https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+   68|/** The request always asks for the last 30 days, the period of the settings is applied to the answer: an event that began earlier and still lasts stays in. */
+   69|internal const val GdacsQueryDays=30L
+   70|/** One answer carries at most 100 events. */
+   71|internal const val GdacsPageSize=100
+   72|internal const val GdacsCacheSeconds=30*60L
+   73|
+   74|/** The list of one type, all alert levels; whole days (UTC), so the URL and its cache entry stay the same within a day. */
+   75|internal fun gdacsUrl(type: GdacsType,now: Instant): String {
+   76|    val today=now.atOffset(ZoneOffset.UTC).toLocalDate()
+   77|    return "$GdacsList?eventlist=${type.code}&alertlevel=green;orange;red&fromdate=${today.minusDays(GdacsQueryDays)}&todate=$today"
+   78|}
+   79|
+   80|private fun JSONObject.gdacsText(k: String): String = if (isNull(k)) "" else optString(k).trim()
+   81|/** "2026-12-03T06:00:00", taken as UTC. */
+   82|private fun gdacsTime(s: String): Instant? =
+   83|    runCatching { LocalDateTime.parse(s).toInstant(ZoneOffset.UTC) }.getOrNull() ?: runCatching { Instant.parse(s) }.getOrNull()
+   84|/** The severity text, without the empty ones: volcanoes come with "", floods with "Magnitude 0 ". */
+   85|internal fun gdacsSeverity(o: JSONObject?): String? {
+   86|    if (o==null) return null
+   87|    val value=o.optDouble("severity",Double.NaN)
+   88|    val text=o.gdacsText("severitytext").split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+   89|    return text.takeIf { it.isNotEmpty() && value.isFinite() && value>0.0 }
+   90|}
+   91|
+   92|/** Events of an answer and the number of its features (the page size tells when the answer was cut). */
+   93|internal class GdacsAnswer(val events: List<GdacsEvent>,val count: Int)
+   94|/**
+   95| * Volcanoes, floods and tropical cyclones of a GDACS event list (GeoJSON); other types and events without an ID, a known
+   96| * alert level, a position or a start are left out. The level is the one of the whole event (alertlevel).
+   97| */
+   98|internal fun parseGdacs(json: String,latitude: Double,longitude: Double): GdacsAnswer {
+   99|    val features=JSONObject(json).optJSONArray("features") ?: return GdacsAnswer(emptyList(),0)
+  100|    val events=(0 until features.length()).mapNotNull { i ->
+  101|        val f=features.optJSONObject(i) ?: return@mapNotNull null
+  102|        val p=f.optJSONObject("properties") ?: return@mapNotNull null
+  103|        val type=GdacsType.of(p.gdacsText("eventtype")) ?: return@mapNotNull null
+  104|        val level=GdacsLevel.of(p.gdacsText("alertlevel")) ?: return@mapNotNull null
+  105|        val eventId=p.optLong("eventid",-1L).takeIf { it>=0 } ?: return@mapNotNull null
+  106|        val c=f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+  107|        val lon=c.optDouble(0).takeIf { it.isFinite() && it in -180.0..180.0 } ?: return@mapNotNull null
+  108|        val lat=c.optDouble(1).takeIf { it.isFinite() && it in -90.0..90.0 } ?: return@mapNotNull null
+  109|        val from=gdacsTime(p.gdacsText("fromdate")) ?: return@mapNotNull null
+  110|        val to=gdacsTime(p.gdacsText("todate"))?.takeIf { !it.isBefore(from) } ?: from
+  111|        val affected=p.optJSONArray("affectedcountries")
+  112|        val country=p.gdacsText("country").ifEmpty {
+  113|            if (affected==null) "" else (0 until affected.length()).mapNotNull { n -> affected.optJSONObject(n)?.gdacsText("countryname")?.takeIf { it.isNotEmpty() } }.distinct().joinToString(", ")
+  114|        }
+  115|        val sev=p.optJSONObject("severitydata")
+  116|        GdacsEvent(type,type.code+":"+eventId,p.optLong("episodeid",0L),level,p.gdacsText("eventname"),country,lat,lon,from,to,
+  117|            gdacsTime(p.gdacsText("datemodified")),gdacsSeverity(p.optJSONObject("severitydata")),p.gdacsText("iscurrent").equals("true",ignoreCase=true),
+  118|            p.optJSONObject("url")?.gdacsText("report")?.takeIf { it.startsWith(GdacsSite) },
+  119|            distanceKm(latitude,longitude,lat,lon),bearingDeg(latitude,longitude,lat,lon),
+  120|            severityValue=sev?.optDouble("severity",Double.NaN)?.takeIf { it.isFinite() && it>0.0 },severityUnit=sev?.gdacsText("severityunit")?.ifEmpty { null })
+  121|    }
+  122|    return GdacsAnswer(events,features.length())
+  123|}
+  124|
+  125|/**
+  126| * One item per event (the latest episode wins), of the chosen types, that lasted into the period; newest first. The
+  127| * radius is not applied: the world view of the map shows distant events too, GdacsData.nearby is the list of the radius.
+  128| */
+  129|internal fun selectGdacs(events: List<GdacsEvent>,s: GdacsSettings,now: Instant): List<GdacsEvent> {
+  130|    val start=now.minus(Duration.ofDays(s.days.toLong()))
+  131|    val byId=LinkedHashMap<String,GdacsEvent>()
+  132|    events.forEach { e ->
+  133|        val old=byId[e.id]
+  134|        if (old==null || e.episode>old.episode || (e.episode==old.episode && (e.modified ?: Instant.MIN)>=(old.modified ?: Instant.MIN))) byId[e.id]=e
+  135|    }
+  136|    return byId.values.filter { it.type in s.types && !it.to.isBefore(start) }.sortedWith(compareByDescending<GdacsEvent> { it.from }.thenBy { it.id })
+  137|}
+  138|
+  139|/**
+
+==== app/src/main/java/sk/perun/weather/ui/AlertEvents.kt /fun TypePills\(/ 326-374 (of 654)
+  326|private val TypeSelected=Color(0xFF254459)
+  327|private val TypeSelectedEdge=Color(0xFF4FC3F7)
+  328|/** (quake) 6 | (bolt) 0 | (fire) 3: three equal pills under the map, icon and count, any combination, at least one on. */
+  329|@Composable private fun TypePills(types: Set<NearbyType>,quakes: Int?,storms: Int?,fires: Int?,disasters: Int?,onTypes: (Set<NearbyType>)->Unit) {
+  330|    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+  331|        listOf(
+  332|            Triple(NearbyType.Earthquake,Glyph.SetQuake,quakes),
+  333|            Triple(NearbyType.Lightning,Glyph.Bolt,storms),
+  334|            Triple(NearbyType.Fire,Glyph.Fire,fires),
+  335|            Triple(NearbyType.Disaster,Glyph.Disaster,disasters),
+  336|        ).forEach { (type,glyph,count) ->
+  337|            TypePill(glyph,count,typeDescription(uiText(type.label()),count),type in types,type in EnabledTypes,Modifier.weight(1f).fillMaxHeight()) { onTypes(toggleType(types,type)) }
+  338|        }
+  339|    }
+  340|}
+  341|private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires; NearbyType.Disaster ->R.string.events_type_disasters }
+  342|
+  343|private fun EventSort.label()=when (this) {
+  344|    EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
+  345|    EventSort.Strength ->R.string.events_sort_strength; EventSort.Alphabetical ->R.string.events_sort_az
+  346|}
+  347|private fun EventSort.directionLabel(reversed: Boolean)=when (this) {
+  348|    EventSort.Newest ->if (reversed) R.string.events_sort_oldest_first else R.string.events_sort_newest_first
+  349|    EventSort.Nearest ->if (reversed) R.string.events_sort_farthest_first else R.string.events_sort_nearest_first
+  350|    EventSort.Strength ->if (reversed) R.string.events_sort_weakest_first else R.string.events_sort_strongest_first
+  351|    EventSort.Alphabetical ->if (reversed) R.string.events_sort_z_a else R.string.events_sort_a_z
+  352|}
+  353|private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQuake; NearbyType.Lightning ->Glyph.Bolt; NearbyType.Fire ->Glyph.Fire; NearbyType.Disaster ->Glyph.Disaster }
+  354|// A group heading names the storms, not the lightning of the type pill.
+  355|private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
+  356|
+  357|/**
+  358| * Takes no height in its row and is drawn centred on the row's middle: the touch targets keep 48 dp but the row stays
+  359| * as tall as its text. Compose hit-tests children outside the bounds of their parent, so the overhang stays tappable.
+  360| */
+  361|internal fun Modifier.withoutHeight(): Modifier = layout { measurable,constraints ->
+  362|    val p=measurable.measure(constraints.copy(minHeight=0,maxHeight=Constraints.Infinity))
+  363|    layout(p.width,0) { p.place(0,-p.height/2) }
+  364|}
+  365|
+  366|/**
+  367| * "Najblizsie - podla typu" (a tap opens the menu of sorts and grouping) and the direction icon at the end of the list
+  368| * title: each tap on the icon turns the current sort around, its arrow shows the direction (up ascending, down descending).
+  369| */
+  370|@Composable private fun SortButton(order: EventOrder,onOrder: (EventOrder)->Unit,modifier: Modifier=Modifier) {
+  371|    var open by remember { mutableStateOf(false) }
+  372|    val byType=uiText(R.string.events_sort_by_type).takeIf { order.groups }
+  373|    val summary=listOfNotNull(uiText(order.sort.label()),byType).joinToString(" \u00B7 ")
+  374|    val description=uiText(R.string.events_sort_description,summary)
+
+==== app/src/main/java/sk/perun/weather/ui/EventsMap.kt /fun gdacsGlyphD\(/ 80-94 (of 262)
+   80|internal const val GdacsPx=8.0
+   81|/** The path of the icon of a disaster type (24-unit box), the same as in the pills and cards. */
+   82|internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD }
+   83|/**
+   84| * The disasters for the page: those inside the radius in the colour of their alert level, the rest grey; drawn outside
+   85| * before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
+   86| */
+   87|internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Map<String,GdacsDetail> = emptyMap()): List<JSONObject> =
+   88|    all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
+   89|        val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
+   90|        JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
+   91|            .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
+   92|            .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
+   93|    }
+   94|// Disasters go first in the list below: the largest markers, under the others, so those stay visible and can be tapped.
+
+==== app/src/main/java/sk/perun/weather/ui/AlertEvents.kt /object FireSettings|fun rememberFireSettings/ 83-115 (of 654)
+   83|@Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
+   84|/** Period and the low confidence filter of fires (Settings > Nearby events), the radius is the shared area. */
+   85|@Composable internal fun rememberFireSettings(): FireSettings = rememberEventsPref { FireSettings.read(it) }
+   86|/** Period and types of disasters (Settings > Nearby events), the radius is the shared area. */
+   87|@Composable internal fun rememberGdacsSettings(): GdacsSettings = rememberEventsPref { GdacsSettings.read(it) }
+   88|/** The tab of the Alerts screen, saved in perun_events; PerunApp holds it above the key(location) of the screen. */
+   89|@Composable internal fun rememberAlertsTab(): Pair<Int,(Int)->Unit> {
+   90|    val context=LocalContext.current
+   91|    val tab=rememberEventsPref { readAlertsTab(it) }
+   92|    return tab to { t: Int -> writeAlertsTab(NearbySettings.prefs(context),t) }
+   93|}
+   94|/** The selected types of the tab, saved in perun_events. */
+   95|@Composable internal fun rememberNearbyTypes(): Pair<Set<NearbyType>,(Set<NearbyType>)->Unit> {
+   96|    val context=LocalContext.current
+   97|    val types=rememberEventsPref { readTypes(it) }
+   98|    return types to { t: Set<NearbyType> -> writeTypes(NearbySettings.prefs(context),t) }
+   99|}
+  100|
+  101|/** The sort and grouping of the list, saved in perun_events (and so in the settings backup). */
+  102|@Composable internal fun rememberEventOrder(): Pair<EventOrder,(EventOrder)->Unit> {
+  103|    val context=LocalContext.current
+  104|    val order=rememberEventsPref { readEventOrder(it) }
+  105|    return order to { o: EventOrder -> writeEventOrder(NearbySettings.prefs(context),o) }
+  106|}
+  107|
+  108|@Composable private fun EventPanel(content: @Composable ColumnScope.()->Unit) {
+  109|    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),colors=CardDefaults.outlinedCardColors(containerColor=EvPanel,contentColor=EvText),border=BorderStroke(1.dp,EvEdge)) {
+  110|        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
+  111|    }
+  112|}
+  113|
+  114|/**
+  115| * Place names of the cards on the screen: a card asks while it is visible, one worker looks them up one by one (cache
+
+==== app/src/main/java/sk/perun/weather/ui/AlertHazards.kt /enum class Glyph\b|Glyph\.Cyclone ->|Cyclone *\(/ 69-85 (of 176)
+   69|    Dust("M 3.88,7.85 l 9.6,0 M 3.88,11.35 l 13.1,0 M 3.88,14.84 l 7.86,0 M 16.45,7.85 a 0.52,0.52 0 1,0 1.05,0 a 0.52,0.52 0 1,0 -1.05,0 M 19.07,11.35 a 0.52,0.52 0 1,0 1.05,0 a 0.52,0.52 0 1,0 -1.05,0 M 14.27,14.84 a 0.52,0.52 0 0,0 1.05,0 a 0.52,0.52 0 1,0 -1.05,0 M 17.76,16.15 a 0.52,0.52 0 1,0 1.05,0 a 0.52,0.52 0 1,0 -1.05,0"),
+   70|    // Tropická cyklóna (KDE, LibreWXR)
+   71|    Cyclone("M 9.6,12 a 2.4,2.4 0 0,0 4.8,0 a 2.4,2.4 0 0,0 -4.8,0 M 12,9.6 C 12,6.8 14,4.8 17.6,4.8 M 12,14.4 C 12,17.2 10,19.2 6.4,19.2"),
+   72|    // Tornádo (KDE, LibreWXR)
+   73|    Tornado("M 5.18,5.94 l 13.63,0 M 7.08,8.97 l 9.85,0 M 8.97,12 l 6.06,0 M 10.49,15.03 l 3.41,0 M 11.62,18.06 l 1.51,0"),
+   74|    // Zemetrasenie (KDE, LibreWXR)
+   75|    Earthquake("M 2.98,13.35 l 3.16,0 l 1.8,-5.41 l 2.7,10.82 l 2.7,-13.52 l 2.7,9.92 l 1.8,-1.8 L 21.02,13.35"),
+   76|    // Cunami (KDE, LibreWXR)
+   77|    Tsunami("M 4.7,17.47 c 0,-6.57 4.38,-10.95 9.49,-10.95 c 2.19,0 4.01,0.73 5.11,1.82 c -2.55,-0.73 -5.47,0.36 -5.47,3.28 c 0,2.19 2.19,3.28 5.47,3.28 M 4.7,17.47 l 14.6,0"),
+   78|    // Zosuvy, prúdy bahna (KDE, LibreWXR)
+   79|    Landslide("M 4.99,6.16 l 0,11.68 l 14.01,0 M 4.99,6.16 c 2.34,1.56 5.45,6.23 7.4,11.68 M 13.48,11.22 a 1.25,1.25 0 0,0 2.49,0 a 1.25,1.25 0 1,0 -2.49,0 M 16.44,13.95 a 1.01,1.01 0 0,0 2.02,0 a 1.01,1.01 0 0,0 -2.02,0 M 14.72,15.89 a 0.78,0.78 0 0,0 1.56,0 a 0.78,0.78 0 0,0 -1.56,0"),
+   80|    // Sopka (KDE, LibreWXR)
+   81|    Volcano("M 5.55,18.45 l 3.94,-7.16 l 5.01,0 L 18.45,18.45 Z M 10.57,11.28 l 1.43,-1.79 l 1.43,1.79 M 12,7.34 L 12,5.55 M 9.49,7.34 L 8.63,6.27 M 14.51,7.34 L 15.37,6.27"),
+   82|    // Kvalita ovzdušia, dym (KDE, LibreWXR)
+   83|    Air("M 5.64,18.54 l 0,-5.88 l 3.67,2.2 l 0,-2.2 l 3.67,2.2 L 12.99,9.72 l 2.94,0 l 0,8.82 Z M 13.73,7.15 a 1.1,1.1 0 0,0 2.2,0 a 1.1,1.1 0 0,0 -2.2,0 M 16.89,6.2 a 0.73,0.73 0 0,0 1.47,0 a 0.73,0.73 0 0,0 -1.47,0"),
+   84|    // Iná výstraha (ostatné)
+   85|    Generic("M 12,6.09 L 18.95,17.91 L 5.05,17.91 Z M 12,10.96 l 0,2.78 M 12,15.82 l 0,0.01"),
+
+==== app/src/main/java/sk/perun/weather/ui/Gdacs.kt /enum class Glyph\b|Glyph\.Cyclone ->|Cyclone *\(/ 21-37 (of 374)
+   21| */
+   22|internal enum class GdacsType(val code: String) {
+   23|    Volcano("VO"), Flood("FL"), Cyclone("TC");
+   24|    companion object { fun of(code: String): GdacsType? = values().firstOrNull { it.code.equals(code.trim(),ignoreCase=true) } }
+   25|}
+   26|/** Alert levels of GDACS, weakest first, so they compare by their order. */
+   27|internal enum class GdacsLevel {
+   28|    Green, Orange, Red;
+   29|    companion object { fun of(name: String): GdacsLevel? = values().firstOrNull { it.name.equals(name.trim(),ignoreCase=true) } }
+   30|}
+   31|
+   32|/**
+   33| * One event of the list. id is the type code and the event ID of GDACS ("TC:1001353") and stays through the episodes
+   34| * (updates) of the event. name is the proper name when GDACS gives one (a volcano, a cyclone), otherwise empty.
+   35| * severity is the text of GDACS ("Intense Tropical Cyclone (maximum wind speed of 243 km/h)"), null when it says nothing.
+   36| */
+   37|internal data class GdacsEvent(
+
+==== app/src/main/java/sk/perun/weather/ui/Gdacs.kt /enum class Glyph\b|Glyph\.Cyclone ->|Cyclone *\(/ 33-49 (of 374)
+   33| * One event of the list. id is the type code and the event ID of GDACS ("TC:1001353") and stays through the episodes
+   34| * (updates) of the event. name is the proper name when GDACS gives one (a volcano, a cyclone), otherwise empty.
+   35| * severity is the text of GDACS ("Intense Tropical Cyclone (maximum wind speed of 243 km/h)"), null when it says nothing.
+   36| */
+   37|internal data class GdacsEvent(
+   38|    val type: GdacsType,val id: String,val episode: Long,val level: GdacsLevel,val name: String,val country: String,
+   39|    val latitude: Double,val longitude: Double,val from: Instant,val to: Instant,val modified: Instant?,
+   40|    val severity: String?,val current: Boolean,val url: String?,val distanceKm: Double,val bearing: Double,
+   41|    val severityValue: Double?=null,val severityUnit: String?=null,
+   42|)
+   43|
+   44|/** Period (key gdacsDays, 3/7/14 days, default 7) and the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on); the radius is the shared area. */
+   45|internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true) {
+   46|    val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone })
+   47|    companion object {
+   48|        val Days=listOf(3,7,14)
+   49|        const val DaysKey="gdacsDays"
+
+==== app/src/main/java/sk/perun/weather/ui/PerunGlyphs.kt /enum class Glyph\b|Glyph\.Cyclone ->|Cyclone *\(/ 49-65 (of 158)
+   49|internal const val DisasterGlyphD="M 3.9,5.6 C 3.9,4.5 4.8,3.6 5.9,3.6 C 7,3.6 7.9,4.5 7.9,5.6 L 7.9,12.6 C 7.9,13.7 7,14.6 5.9,14.6 C 4.8,14.6 3.9,13.7 3.9,12.6 Z M 3.9,18.6 C 3.9,17.5 4.8,16.6 5.9,16.6 C 7,16.6 7.9,17.5 7.9,18.6 C 7.9,19.7 7,20.6 5.9,20.6 C 4.8,20.6 3.9,19.7 3.9,18.6 Z M 10,5.6 C 10,4.5 10.9,3.6 12,3.6 C 13.1,3.6 14,4.5 14,5.6 L 14,12.6 C 14,13.7 13.1,14.6 12,14.6 C 10.9,14.6 10,13.7 10,12.6 Z M 10,18.6 C 10,17.5 10.9,16.6 12,16.6 C 13.1,16.6 14,17.5 14,18.6 C 14,19.7 13.1,20.6 12,20.6 C 10.9,20.6 10,19.7 10,18.6 Z M 16.1,5.6 C 16.1,4.5 17,3.6 18.1,3.6 C 19.2,3.6 20.1,4.5 20.1,5.6 L 20.1,12.6 C 20.1,13.7 19.2,14.6 18.1,14.6 C 17,14.6 16.1,13.7 16.1,12.6 Z M 16.1,18.6 C 16.1,17.5 17,16.6 18.1,16.6 C 19.2,16.6 20.1,17.5 20.1,18.6 C 20.1,19.7 19.2,20.6 18.1,20.6 C 17,20.6 16.1,19.7 16.1,18.6 Z"
+   50|
+   51|internal enum class Glyph(val line:Float,private val make:()->List<GlyphLayer>) {
+   52|    Temp(1f,{ listOf(L("M 10.03,4.85 a 1.97,1.97 0 0,1 3.95,0 l 0,8.88 a 3.95,3.95 0 1,1 -3.95,0 Z")) }),
+   53|    Rain(1f,{ listOf(L("M 12,2.88 C 12,2.88 5.61,10.18 5.61,14.74 a 6.39,6.39 0 0,0 12.78,0 C 18.39,10.18 12,2.88 12,2.88 Z")) }),
+   54|    Snow(1f,{ listOf(L("M 12,3.88 l 0,16.25 M 4.96,7.94 l 14.08,8.12 M 4.96,16.06 l 14.08,-8.12")) }),
+   55|    Wind(1f,{ listOf(L("M 3.88,9.29 l 9.93,0 a 2.71,2.71 0 1,0 -2.71,-2.71 M 3.88,14.71 l 13.54,0 a 2.71,2.71 0 1,1 -2.71,2.71 M 3.88,12 l 6.32,0")) }),
+   56|    Uv(1f,{ listOf(L("M 12,2.79 l 0,1.14 M 6.82,7.96 l 1.14,0 M 16.04,7.96 l 1.14,0 M 8.34,4.31 l 0.81,0.81 M 15.66,4.31 l -0.81,0.81 M 8.34,11.62 l 0.81,-0.81 M 15.66,11.62 l -0.81,-0.81M 9.89,7.96 A 2.11,2.11 0 1,0 14.11,7.96 A 2.11,2.11 0 1,0 9.89,7.96 ZM 6.3,14.46 l 0,4.47 a 2.19,2.19 0 0,0 4.39,0 l 0,-4.47 M 12.88,14.46 l 2.41,6.67 l 2.41,-6.67")) }),
+   57|    Humidity(1f,{ listOf(L("M 12,2.88 C 12,2.88 5.61,10.18 5.61,14.74 a 6.39,6.39 0 0,0 12.78,0 C 18.39,10.18 12,2.88 12,2.88 Z"),L("M 8.49,12.73 A 1.14,1.14 0 0,0 10.77,12.73 A 1.14,1.14 0 0,0 8.49,12.73 ZM 13.23,17.11 A 1.14,1.14 0 0,0 15.51,17.11 A 1.14,1.14 0 0,0 13.23,17.11 Z",0.75f),L("M 9.72,17.57 L 14.28,12.27")) }),
+   58|    Dew(1f,{ listOf(L("M 6.61,14.09 L 6.61,5.07 A 1.93,1.93 0 0,1 10.46,5.07 L 10.46,14.09 A 3.66,3.66 0 1,1 6.61,14.09 ZM 8.53,17.2 L 8.53,10.36"),L("M 6.9,17.2 A 1.64,1.64 0 1,0 10.17,17.2 A 1.64,1.64 0 1,0 6.9,17.2 ZM 16.72,4.59 C 16.72,4.59 13.54,8.15 13.54,10.84 A 3.18,3.18 0 0,0 19.9,10.84 C 19.9,8.15 16.72,4.59 16.72,4.59 Z",fill=true)) }),
+   59|    Gust(1f,{ listOf(L("M 3.88,9.64 L 12.12,9.64 C 15.81,9.64 15.81,4.54 12.82,4.54 C 11.25,4.54 10.55,5.72 10.55,6.82 M 6.23,12 L 17.06,12 C 20.99,12 20.99,6.66 17.77,6.66 C 16.44,6.66 15.81,7.76 15.81,8.86 M 3.88,14.36 L 16.67,14.36 C 20.75,14.36 20.75,19.46 17.61,19.46 C 16.12,19.46 15.34,18.28 15.34,17.18")) }),
+   60|    Cloud(1f,{ listOf(L("M 6.03,17.95 C 1.82,17.95 1.82,11.22 6.03,11.22 C 6.03,4.49 15.28,4.49 16.12,10.38 C 22.01,9.54 22.85,17.95 17.8,17.95 Z")) }),
+   61|    Visibility(1f,{ listOf(L("M 2.88,12 C 7.44,2.88 16.56,2.88 21.12,12 C 16.56,21.12 7.44,21.12 2.88,12 Z"),L("M 8.81,12 A 3.19,3.19 0 0,0 15.19,12 A 3.19,3.19 0 0,0 8.81,12 Z",fill=true)) }),
+   62|    Pressure(1f,{ listOf(L("M 2.83,12 A 9.17,9.17 0 0,0 21.17,12 A 9.17,9.17 0 0,0 2.83,12 ZM 12,12 L 16.4,7.6"),L("M 10.44,12 A 1.56,1.56 0 1,0 13.56,12 A 1.56,1.56 0 1,0 10.44,12 Z",fill=true)) }),
+   63|    Umbrella(1f,{ listOf(L("M 3.02,12.14 a 8.98,8.98 0 0,1 17.95,0 Z",fill=true),L("M 12,12.14 l 0,5.86 a 1.98,1.98 0 0,1 -3.97,0")) }),
+   64|    Trend(1f,{ listOf(L("M 2.61,12 A 9.39,9.39 0 0,0 21.39,12 A 9.39,9.39 0 0,0 2.61,12 Z",0.75f,muted=true),L("M 5.74,12 l 12.52,0 M 13.79,7.53 l 4.47,4.47 l -4.47,4.47",turns=true)) }),
+   65|    EyeTile(1f,{ listOf(L("M 3.09,12 C 5.77,6.66 9.33,4.88 12,4.88 s 6.23,1.78 8.91,7.12 c -2.67,5.34 -6.23,7.12 -8.91,7.12 s -6.23,-1.78 -8.91,-7.12 Z",muted=true),L("M 8.44,12 A 3.56,3.56 0 0,0 15.56,12 A 3.56,3.56 0 0,0 8.44,12 Z",fill=true)) }),
+
+==== app/src/main/java/sk/perun/weather/ui/PerunGlyphs.kt /enum class Glyph\b|Glyph\.Cyclone ->|Cyclone *\(/ 109-125 (of 158)
+  109|    Volcano(1f,{ listOf(L(VolcanoGlyphD)) }),
+  110|    Flood(1f,{ listOf(L(FloodGlyphD)) }),
+  111|    Cyclone(1f,{ listOf(L(CycloneGlyphD)) }),
+  112|    Disaster(1f,{ listOf(L(DisasterGlyphD,fill=true)) }),
+  113|    Burst(1f,{ listOf(L("M 12,2.9 L 12,6.6 M 12,17.4 L 12,21.1 M 2.9,12 L 6.6,12 M 17.4,12 L 21.1,12 M 5.6,5.6 L 8.2,8.2 M 15.8,15.8 L 18.4,18.4 M 18.4,5.6 L 15.8,8.2 M 8.2,15.8 L 5.6,18.4"),L("M 9.7,12 A 2.3,2.3 0 1,0 14.3,12 A 2.3,2.3 0 1,0 9.7,12 Z",fill=true)) }),
+  114|    Memorial(1f,{ listOf(L("M 12,3 L 12,21 M 6.8,8.4 L 17.2,8.4")) }),
+  115|    Leaving(1f,{ listOf(L("M 6.6,6.8 A 2.6,2.6 0 1,0 11.8,6.8 A 2.6,2.6 0 1,0 6.6,6.8 Z M 3.4,20 C 3.4,15.8 5.9,12.9 9.2,12.9 C 12.5,12.9 15,15.8 15,20"),L("M 15.2,11.4 L 21,11.4 M 18.4,8.8 L 21,11.4 L 18.4,14")) }),
+  116|    People(1f,{ listOf(L("M 5.9,8.3 A 2.6,2.6 0 1,0 11.1,8.3 A 2.6,2.6 0 1,0 5.9,8.3 Z M 2.9,19.6 C 2.9,15.9 5.3,13.6 8.5,13.6 C 11.7,13.6 14.1,15.9 14.1,19.6 M 13.6,6.4 A 2.4,2.4 0 1,0 18.4,6.4 A 2.4,2.4 0 1,0 13.6,6.4 Z M 16.6,11.4 C 19.3,11.6 21.1,13.6 21.1,16.9")) }),
+  117|    SetNotifications(1f,{ listOf(L("M 4.76,16.78 L 7.47,13.15 L 7.47,8.63 C 7.47,2.29 16.53,2.29 16.53,8.63 L 16.53,13.15 L 19.24,16.78 Z"),L("M 10.64,19.49 A 1.36,1.36 0 0,0 13.36,19.49 A 1.36,1.36 0 0,0 10.64,19.49 Z",fill=true)) }),
+  118|    SetWidgets(1f,{ listOf(L("M 5.68,3.88 L 18.32,3.88 A 1.81,1.81 0 0,1 20.12,5.68 L 20.12,8.39 A 1.81,1.81 0 0,1 18.32,10.19 L 5.68,10.19 A 1.81,1.81 0 0,1 3.88,8.39 L 3.88,5.68 A 1.81,1.81 0 0,1 5.68,3.88 ZM 5.68,12.9 L 9.29,12.9 A 1.81,1.81 0 0,1 11.1,14.71 L 11.1,18.32 A 1.81,1.81 0 0,1 9.29,20.12 L 5.68,20.12 A 1.81,1.81 0 0,1 3.88,18.32 L 3.88,14.71 A 1.81,1.81 0 0,1 5.68,12.9 ZM 14.71,12.9 L 18.32,12.9 A 1.81,1.81 0 0,1 20.12,14.71 L 20.12,18.32 A 1.81,1.81 0 0,1 18.32,20.12 L 14.71,20.12 A 1.81,1.81 0 0,1 12.9,18.32 L 12.9,14.71 A 1.81,1.81 0 0,1 14.71,12.9 Z")) }),
+  119|    SetAbout(1f,{ listOf(L("M 2.88,12 A 9.12,9.12 0 0,0 21.12,12 A 9.12,9.12 0 0,0 2.88,12 ZM 12,10.99 L 12,17.07"),L("M 10.99,7.44 A 1.01,1.01 0 0,0 13.01,7.44 A 1.01,1.01 0 0,0 10.99,7.44 Z",fill=true)) }),
+  120|    SetBackup(1f,{ listOf(L("M 4.78,14.71 L 4.78,20.12M 4.78,20.12 L 19.22,20.12M 19.22,20.12 L 19.22,14.71M 12,3.88 L 12,15.61M 7.49,11.1 L 12,15.61M 12,15.61 L 16.51,11.1")) }),
+  121|    ;
+  122|    val layers:List<GlyphLayer> by lazy { make() }
+  123|}
+  124|
+  125|internal const val GlyphLine=1.75f
+
+==== app/src/main/java/sk/perun/weather/ui/AlertEvents.kt /"!!!"|Exclaim|Glyph\.Disaster|NearbyType\.Disaster ->/ 333-345 (of 654)
+  333|            Triple(NearbyType.Lightning,Glyph.Bolt,storms),
+  334|            Triple(NearbyType.Fire,Glyph.Fire,fires),
+  335|            Triple(NearbyType.Disaster,Glyph.Disaster,disasters),
+  336|        ).forEach { (type,glyph,count) ->
+  337|            TypePill(glyph,count,typeDescription(uiText(type.label()),count),type in types,type in EnabledTypes,Modifier.weight(1f).fillMaxHeight()) { onTypes(toggleType(types,type)) }
+  338|        }
+  339|    }
+  340|}
+  341|private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires; NearbyType.Disaster ->R.string.events_type_disasters }
+  342|
+  343|private fun EventSort.label()=when (this) {
+  344|    EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
+  345|    EventSort.Strength ->R.string.events_sort_strength; EventSort.Alphabetical ->R.string.events_sort_az
+
+==== app/src/main/java/sk/perun/weather/ui/AlertEvents.kt /"!!!"|Exclaim|Glyph\.Disaster|NearbyType\.Disaster ->/ 339-351 (of 654)
+  339|    }
+  340|}
+  341|private fun NearbyType.label()=when (this) { NearbyType.Earthquake ->R.string.events_type_quakes; NearbyType.Lightning ->R.string.events_type_lightning; NearbyType.Fire ->R.string.events_type_fires; NearbyType.Disaster ->R.string.events_type_disasters }
+  342|
+  343|private fun EventSort.label()=when (this) {
+  344|    EventSort.Newest ->R.string.events_sort_newest; EventSort.Nearest ->R.string.events_sort_nearest
+  345|    EventSort.Strength ->R.string.events_sort_strength; EventSort.Alphabetical ->R.string.events_sort_az
+  346|}
+  347|private fun EventSort.directionLabel(reversed: Boolean)=when (this) {
+  348|    EventSort.Newest ->if (reversed) R.string.events_sort_oldest_first else R.string.events_sort_newest_first
+  349|    EventSort.Nearest ->if (reversed) R.string.events_sort_farthest_first else R.string.events_sort_nearest_first
+  350|    EventSort.Strength ->if (reversed) R.string.events_sort_weakest_first else R.string.events_sort_strongest_first
+  351|    EventSort.Alphabetical ->if (reversed) R.string.events_sort_z_a else R.string.events_sort_a_z
+
+==== app/src/main/java/sk/perun/weather/ui/AlertEvents.kt /"!!!"|Exclaim|Glyph\.Disaster|NearbyType\.Disaster ->/ 351-363 (of 654)
+  351|    EventSort.Alphabetical ->if (reversed) R.string.events_sort_z_a else R.string.events_sort_a_z
+  352|}
+  353|private fun NearbyType.glyph()=when (this) { NearbyType.Earthquake ->Glyph.SetQuake; NearbyType.Lightning ->Glyph.Bolt; NearbyType.Fire ->Glyph.Fire; NearbyType.Disaster ->Glyph.Disaster }
+  354|// A group heading names the storms, not the lightning of the type pill.
+  355|private fun NearbyType.groupLabel()=when (this) { NearbyType.Lightning ->R.string.events_group_storms; else ->label() }
+  356|
+  357|/**
+  358| * Takes no height in its row and is drawn centred on the row's middle: the touch targets keep 48 dp but the row stays
+  359| * as tall as its text. Compose hit-tests children outside the bounds of their parent, so the overhang stays tappable.
+  360| */
+  361|internal fun Modifier.withoutHeight(): Modifier = layout { measurable,constraints ->
+  362|    val p=measurable.measure(constraints.copy(minHeight=0,maxHeight=Constraints.Infinity))
+  363|    layout(p.width,0) { p.place(0,-p.height/2) }
+
+==== app/src/main/java/sk/perun/weather/ui/AlertEvents.kt /"!!!"|Exclaim|Glyph\.Disaster|NearbyType\.Disaster ->/ 523-535 (of 654)
+  523|    EventIcon.Position ->Glyph.QuakePin; EventIcon.Region ->Glyph.QuakeRegion; EventIcon.Time ->Glyph.QuakeTime; EventIcon.Distance ->Glyph.QuakeDistance
+  524|    EventIcon.Depth ->Glyph.QuakeDepth; EventIcon.Magnitude ->Glyph.SetQuake; EventIcon.Felt ->Glyph.QuakeFelt; EventIcon.Tsunami ->Glyph.Wave; EventIcon.Strikes ->Glyph.Bolt; EventIcon.Fire ->Glyph.Fire
+  525|    EventIcon.Volcano ->Glyph.Volcano; EventIcon.Flood ->Glyph.Flood; EventIcon.Cyclone ->Glyph.Cyclone; EventIcon.Level ->Glyph.Disaster
+  526|    EventIcon.Explosivity ->Glyph.Burst; EventIcon.Deaths ->Glyph.Memorial; EventIcon.Displaced ->Glyph.Leaving; EventIcon.Population ->Glyph.People
+  527|}
+  528|/** One cell of a detail grid (earthquake or storm); note: a muted line under the value. */
+  529|internal data class EventCell(val icon: EventIcon,val label: String,val value: String,val note: String?=null)
+  530|/** The cells of the earthquake detail, left column first: position, region, time / distance, depth, magnitude; felt and tsunami when given. */
+  531|internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction: (Double)->String=::cardinal): Pair<List<EventCell>,List<EventCell>> {
+  532|    val left=listOf(
+  533|        EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
+  534|        EventCell(EventIcon.Region,uiText(R.string.events_detail_region),placeArea(place) ?: e.title.ifBlank { "–" }),
+  535|        EventCell(EventIcon.Time,uiText(R.string.events_detail_time),time),
