@@ -184,19 +184,30 @@ function showLegend(){
 // Arrows along the track of a cyclone in the order of its points (GDACS: oldest first): one about every ArrowKm along
 // the whole track (acc carries the distance over the segments), the first half way, in the colour of the track with a
 // thin dark outline. The angle is taken on the map (longitude shortened by the latitude).
+// An arrow of a cyclone track on the canvas, like the markers: the icon of the cyclone is added after the tracks, so it
+// is drawn above the line and the arrows and a tap on both goes to the icon. 12 px, turned along the track (deg).
+const ArrowPath=window.Path2D?new Path2D('M3 2 L10 6 L3 10 L5 6 Z'):null;
+const Arrow=window.L&&ArrowPath?L.CircleMarker.extend({_updatePath(){
+  const r=this._renderer;if(!r||!r._drawing||this._empty())return;
+  const p=this._point,ctx=r._ctx,o=this.options;
+  clean(ctx,o.opacity);ctx.translate(p.x,p.y);ctx.rotate(o.deg*Math.PI/180);ctx.translate(-6,-6);
+  ctx.fillStyle=o.color;ctx.fill(ArrowPath);
+  ctx.lineWidth=1;ctx.strokeStyle='rgba(16,19,26,.75)';ctx.stroke(ArrowPath);ctx.restore();
+}}):null;
+function arrowAt(lat,lon,deg,c,alpha,tap){
+  if(!Arrow)return;
+  const m=new Arrow([lat,lon],{radius:6,color:c,deg:deg,weight:0,opacity:alpha,interactive:!!tap});
+  if(tap)m.on('click',tap);
+  S.dots.addLayer(m);
+}
 const ArrowKm=600;
 function arrows(s,c,alpha,acc){
   for(let i=0;i+1<s.length;i++){
     const a=s[i],b=s[i+1];if(!Array.isArray(a)||!Array.isArray(b)||Math.abs(b[1]-a[1])>180)continue;
     const k=Math.cos((a[0]+b[0])/2*Math.PI/180),dx=(b[1]-a[1])*k,dy=b[0]-a[0],len=Math.hypot(dx,dy)*111.2;if(!len)continue;
-    const deg=(-Math.atan2(dy,dx)*180/Math.PI).toFixed(0);
+    const deg=-Math.atan2(dy,dx)*180/Math.PI;
     let at=ArrowKm-acc.d;
-    while(at<=len){
-      const t=at/len;
-      const html='<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:block;transform:rotate('+deg+'deg);opacity:'+alpha+'"><path d="M3 2 L10 6 L3 10 L5 6 Z" fill="'+esc(c)+'" stroke="rgba(16,19,26,.75)" stroke-width="1" stroke-linejoin="round"/></svg>';
-      S.dots.addLayer(L.marker([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],{icon:L.divIcon({className:'pin',iconSize:[12,12],iconAnchor:[6,6],html}),interactive:false,keyboard:false}));
-      at+=ArrowKm;
-    }
+    while(at<=len){const t=at/len;arrowAt(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,deg,c,alpha,null);at+=ArrowKm}
     acc.d=(acc.d+len)%ArrowKm;
   }
 }
@@ -210,7 +221,6 @@ function tpTime(sec,dayOnly){
   catch(e){return new Date(sec*1000).toLocaleString()}
 }
 function tpCat(w){const c=(S.labels||{}).cats||[];if(!(w>0)||c.length<7)return '';return w<63?c[0]:w<119?c[1]:w<154?c[2]:w<178?c[3]:w<209?c[4]:w<252?c[5]:c[6]}
-function arrowSvg(deg,c,alpha){return '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:block;transform:rotate('+deg+'deg);opacity:'+alpha+'"><path d="M3 2 L10 6 L3 10 L5 6 Z" fill="'+esc(c)+'" stroke="rgba(16,19,26,.75)" stroke-width="1" stroke-linejoin="round"/></svg>'}
 function trackPopup(q,p){
   if(!S.map)return;
   const L0=S.labels||{},now=Date.now()/1000,el=div('qp');el.setAttribute('role','button');
@@ -218,9 +228,10 @@ function trackPopup(q,p){
   let when=tpTime(p.t);
   if(p.fc)when+=' \u00b7 '+(L0.forecast||'')+(p.t<now&&q.iss?' ('+tpTime(q.iss,true)+')':'');
   el.appendChild(div('ql',when));
-  if(p.w>0){const l=div('ql'),b=document.createElement('b');b.textContent=tpCat(p.w);b.style.color=q.c;l.appendChild(b);
-    l.appendChild(document.createTextNode('\u00a0\u00b7 '+Math.round(p.w)+' km/h'+(p.g>0?' \u00b7 \u2191'+Math.round(p.g)+' km/h':'')));el.appendChild(l)}
-  const x=[];if(p.pr>0)x.push(p.pr+' hPa');if(p.dec)x.push('\u2198');
+  // The state in words (tropical depression, tropical storm, category) in the colour of the level, the wind and the gusts.
+  if(p.w>0){const l=div('ql'),b=document.createElement('b');l.style.display='block';b.textContent=tpCat(p.w);b.style.color=q.c;l.appendChild(b);
+    l.appendChild(document.createTextNode(' \u00b7 '+Math.round(p.w)+' km/h'+(p.g>0?' \u00b7 '+(L0.gusts?L0.gusts+' ':'')+Math.round(p.g)+' km/h':'')));el.appendChild(l)}
+  const x=[];if(p.pr>0)x.push(p.pr+' hPa');
   if(p.pop>0)x.push((L0.people||'')+': '+String(p.pop).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0'));
   if(x.length)el.appendChild(div('ql',x.join(' \u00b7 ')));
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
@@ -229,14 +240,12 @@ function trackPopup(q,p){
 }
 function arrowsOn(a,b,q,alpha,acc){
   const k=Math.cos((a.lat+b.lat)/2*Math.PI/180),dx=(b.lon-a.lon)*k,dy=b.lat-a.lat,len=Math.hypot(dx,dy)*111.2;if(!len)return;
-  const deg=(-Math.atan2(dy,dx)*180/Math.PI).toFixed(0);
+  const deg=-Math.atan2(dy,dx)*180/Math.PI;
   let at=ArrowKm-acc.d;
   while(at<=len){
     const t=at/len,n=t<.5?a:b;
     const p={lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t,t:Math.round((a.t+(b.t-a.t)*t)/3600)*3600,fc:b.fc,w:n.w,g:n.g,pr:n.fc?0:n.pr,dec:n.dec,pop:n.fc?0:n.pop};
-    const m=L.marker([p.lat,p.lon],{icon:L.divIcon({className:'pin',iconSize:[32,32],iconAnchor:[16,16],html:'<div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center">'+arrowSvg(deg,q.c,alpha)+'</div>'}),keyboard:false});
-    m.on('click',()=>{try{trackPopup(q,p)}catch(e){show('track: '+(e&&e.message||e))}});
-    S.dots.addLayer(m);
+    arrowAt(p.lat,p.lon,deg,q.c,alpha,()=>{try{trackPopup(q,p)}catch(e){show('track: '+(e&&e.message||e))}});
     at+=ArrowKm;
   }
   acc.d=(acc.d+len)%ArrowKm;
@@ -262,6 +271,9 @@ function setDots(list){
     // The track of a cyclone (segments from GDACS) goes under its marker, in the colour of the marker.
     if(q.k==='g'&&Array.isArray(q.tp)&&q.tp.length>1)trackPoints(q);
     else if(q.k==='g'&&Array.isArray(q.trk)){const acc={d:ArrowKm/2};q.trk.forEach(s=>{if(Array.isArray(s)&&s.length>1){S.dots.addLayer(L.polyline(s,{color:q.c,weight:2.5,opacity:q.in?.9:.6,interactive:false}));arrows(s,q.c,q.in?.95:.65,acc)}})}
+  });
+  // Then the markers, above every track: the icon of a cyclone is never under a line or an arrow.
+  S.data.forEach(q=>{
     const m=q.k==='l'&&Bolt?new Bolt([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
       :q.k==='f'&&Flame?new Flame([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
       :q.k==='g'&&Disaster?new Disaster([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',icon:q.d,weight:0,opacity:q.in?1:.7})

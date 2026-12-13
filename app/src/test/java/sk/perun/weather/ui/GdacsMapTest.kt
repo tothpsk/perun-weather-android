@@ -35,15 +35,15 @@ class GdacsMapTest : ResourceStringsTestBase() {
     @Test fun popup() {
         val named=JSONObject(gdacsPopupJson(ev(GdacsType.Cyclone,1,GdacsLevel.Orange,3,"BERTRAND-27","Madagascar"),"11. 12. 11:00",4))
         assertEquals("BERTRAND-27",named.getString("title")); assertEquals("Madagascar",named.getString("country"))
-        assertEquals("",named.getString("mag")); assertEquals("",named.getString("sep")); assertEquals("#FFA726",named.getString("c"))
-        assertEquals(uiText(R.string.events_gdacs_cyclone)+" \u00B7 11. 12. 11:00",named.getString("time"))
+        assertEquals(uiText(R.string.events_gdacs_cyclone),named.getString("mag")); assertEquals(" \u00B7 ",named.getString("sep")); assertEquals("#FFA726",named.getString("c"))
+        assertEquals("11. 12. 11:00",named.getString("time"))
         assertEquals(CycloneGlyphD,named.getString("icon")); assertEquals(4,named.getInt("tick")); assertEquals("TC:1",named.getString("id"))
         assertEquals(GdacsPx,named.getDouble("r"),0.0)
         // The country is the title: not repeated. No name and no country: the type is the title and is not repeated either.
         val flood=JSONObject(gdacsPopupJson(ev(GdacsType.Flood,2,GdacsLevel.Green,3,"","Indonesia"),"t",1))
         assertEquals("Indonesia",flood.getString("title")); assertEquals("",flood.getString("country"))
         val bare=JSONObject(gdacsPopupJson(ev(GdacsType.Volcano,3,GdacsLevel.Red,3),"t",1))
-        assertEquals(uiText(R.string.events_gdacs_volcano),bare.getString("title")); assertEquals("t",bare.getString("time"))
+        assertEquals(uiText(R.string.events_gdacs_volcano),bare.getString("title")); assertEquals("t",bare.getString("time")); assertEquals("",bare.getString("mag")); assertEquals("",bare.getString("sep"))
     }
 
     @Test fun oneSizeAndThePill() {

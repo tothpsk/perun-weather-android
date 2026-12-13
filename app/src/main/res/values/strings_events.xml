@@ -208,4 +208,7 @@
     <string name="events_gdacs_set_min_category">Minimálna kategória</string>
     <string name="events_gdacs_set_category_all">Všetky</string>
     <string name="events_gdacs_set_track">Trasa na mape</string>
+    <string name="events_tc_td_full">Tropická depresia</string>
+    <string name="events_tc_ts_full">Tropická búrka</string>
+    <string name="events_tc_gusts">nárazy</string>
 </resources>

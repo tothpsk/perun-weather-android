@@ -202,4 +202,7 @@
     <string name="events_gdacs_set_min_category">Minimum category</string>
     <string name="events_gdacs_set_category_all">All</string>
     <string name="events_gdacs_set_track">Track on the map</string>
+    <string name="events_tc_td_full">Tropical depression</string>
+    <string name="events_tc_ts_full">Tropical storm</string>
+    <string name="events_tc_gusts">gusts</string>
 </resources>

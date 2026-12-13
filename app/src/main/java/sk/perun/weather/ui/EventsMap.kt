@@ -172,11 +172,14 @@ internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,tim
         .put("c",cssColor(fireAge(d.time,now).argb)).put("icon",FireGlyphD).toString()
 
 /** The popup of a disaster: the title with the muted country, the icon of its type in the colour of the alert level, then the type (unless it is the title) and the start. */
-internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int,place: QuakePlace?=null): String =
-    JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
-        .put("title",gdacsTitle(e,place)).put("country",popupCountry(gdacsTitle(e,place),gdacsPlaceLine(e,place))).put("mag","").put("sep","")
-        .put("time",listOfNotNull(uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) },time).joinToString(" \u00B7 "))
+internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int,place: QuakePlace?=null): String {
+    // The type in the colour of the alert level, as "fire" in the colour of its age; left out when it is the title.
+    val type=uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) }
+    return JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
+        .put("title",gdacsTitle(e,place)).put("country",popupCountry(gdacsTitle(e,place),gdacsPlaceLine(e,place)))
+        .put("mag",type ?: "").put("sep",if (type==null) "" else " \u00B7 ").put("time",time)
         .put("c",cssColor(gdacsLevelArgb(e.level))).put("icon",gdacsGlyphD(e.type)).toString()
+}
 
 /** A point to highlight (and fly to): an earthquake, or the centroid of a storm. */
 internal data class MapTarget(val id: String,val latitude: Double,val longitude: Double,val r: Double)
@@ -246,8 +249,8 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
         .put("refresh",uiText(R.string.events_map_refresh)).put("legend",uiText(R.string.events_map_legend))
         // The bubble of an arrow on the track of a cyclone: time in the zone of the place, the categories, the forecast.
         .put("lang",appLocale().toLanguageTag()).put("tz",(runCatching { java.time.ZoneId.of(location.timezone) }.getOrNull() ?: java.time.ZoneId.systemDefault()).id)
-        .put("forecast",uiText(R.string.events_gdacs_forecast)).put("people",uiText(R.string.events_detail_exposed_population))
-        .put("cats",JSONArray(listOf(uiText(R.string.events_tc_td),uiText(R.string.events_tc_ts))+(1..5).map { uiText(R.string.events_tc_category,it) }))
+        .put("forecast",uiText(R.string.events_gdacs_forecast)).put("people",uiText(R.string.events_detail_exposed_population)).put("gusts",uiText(R.string.events_tc_gusts))
+        .put("cats",JSONArray(listOf(uiText(R.string.events_tc_td_full),uiText(R.string.events_tc_ts_full))+(1..5).map { uiText(R.string.events_tc_category,it) }))
     LaunchedEffect(ready,location,model) {
         val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",model.fitKm).put("circles",JSONArray(model.circles))
             .put("name",location.name).put("labels",labels).put("height",heightDp)
