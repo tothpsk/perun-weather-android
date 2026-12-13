@@ -8,6 +8,12 @@ Plans for Perun Weather for Android after 1.6.0. Nothing here is a promise or ha
 
 ## Later
 
+### Nearby events on Now
+
+- A row of chips on the Now screen with the counts of nearby events (earthquakes, lightning, fires, disasters) within the area, shown only when a count is not zero; a tap opens Nearby events.
+- Off by default, a switch in the Nearby events settings; the counts come from the cache, so Now never waits for the network.
+- Open: where on Now it goes (next to or under the alert chip of the main card, or elsewhere).
+
 ### Widgets for alerts and nearby events
 
 - Home screen widgets for current alerts and for nearby events (earthquakes, lightning, fires), in the style of the existing widgets.

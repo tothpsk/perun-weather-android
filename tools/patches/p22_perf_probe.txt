@@ -1,0 +1,833 @@
+== 1. GDACS timing (CI runner, not the phone)
+VO run1  19.69s  0 B  204
+VO run2  1.83s  0 B  204
+FL run1  2.04s  56166 B  200
+FL run2  40.62s  0 B  TimeoutError('The read operation timed out')
+TC run1  1.45s  10846 B  200
+TC run2  1.19s  10846 B  200
+FL features 43
+  FL:1104310 ep1 eventdata  0.97s  3818 B  200
+  FL:1104310 ep1 geometry  1.22s  127890 B  200
+  FL:1104239 ep11 eventdata  40.27s  0 B  TimeoutError('The read operation timed out')
+  FL:1104239 ep11 geometry  40.30s  0 B  TimeoutError('The read operation timed out')
+TC features 8
+  TC:1001353 ep42 eventdata  40.74s  0 B  TimeoutError('The read operation timed out')
+  TC:1001353 ep42 geometry  34.85s  602278 B  200
+    geo Point [70.44, -13.14] keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Point_Centroid', 'polygonlabel': 'Centroid', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[83.13, -28.738], [83.1834, -28.7372], [83.2367, -28.7347], [83.2899, -28.7306], [83.3428, -28.7248], [83.3956, -28.71 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Green', 'polygonlabel': '60 km/h', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[74.97, -25.41], [74.9931, -25.4096], [75.0161, -25.4085], [75.0391, -25.4067], [75.062, -25.4042], [75.0848, -25.4009 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Orange', 'polygonlabel': '90 km/h', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[69.49, -23.673], [69.5087, -23.6727], [69.5274, -23.6718], [69.5461, -23.6703], [69.5646, -23.6682], [69.5831, -23.66 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Red', 'polygonlabel': '120 km/h', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[70.44, -11.8908], [70.44, -11.8908], [70.4176, -11.891], [70.3952, -11.8916], [70.3729, -11.8926], [70.3505, -11.8939 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Green', 'polygonlabel': '12/12 18:00', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[70.44, -12.3072], [70.44, -12.3072], [70.4251, -12.3074], [70.4102, -12.3077], [70.3952, -12.3084], [70.3803, -12.309 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Orange', 'polygonlabel': '12/12 18:00', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[70.44, -12.5571], [70.44, -12.6403], [70.431, -12.6404], [70.4221, -12.6406], [70.4131, -12.641], [70.4042, -12.6416] keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Red', 'polygonlabel': '12/12 18:00', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+    geo Polygon [[[68.88, -12.951], [68.88, -13.2008], [68.8575, -13.201], [68.835, -13.2016], [68.8125, -13.2026], [68.79, -13.2039], [ keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Green', 'polygonlabel': '13/12 06:00', 'todate': '2026-12-12T18:00:00', 'fromdate': '2026-12-03T06:00:00', 'name': 'Tropical Cyclone BERTRAND-27'}
+  TC:1001356 ep2 eventdata  10.31s  11457 B  200
+  TC:1001356 ep2 geometry  6.93s  316205 B  200
+    geo Point [-170.3, -7.8] keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Point_Centroid', 'polygonlabel': 'Centroid', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-165.8, -13.601], [-165.7464, -13.6001], [-165.6929, -13.5973], [-165.6395, -13.5928], [-165.5864, -13.5864], [-165.5 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Green', 'polygonlabel': '60 km/h', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-165.7, -12.633], [-165.6881, -12.6328], [-165.6762, -12.6322], [-165.6644, -12.6312], [-165.6526, -12.6298], [-165.6 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Orange', 'polygonlabel': '90 km/h', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-165.7, -12.597], [-165.6894, -12.5968], [-165.6788, -12.5963], [-165.6682, -12.5954], [-165.6577, -12.5941], [-165.6 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Red', 'polygonlabel': '120 km/h', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-170.3, -6.0512], [-170.3, -6.3843], [-170.3249, -6.3845], [-170.3499, -6.3852], [-170.3748, -6.3862], [-170.3997, -6 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Green', 'polygonlabel': '12/12 06:00', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170. keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Orange', 'polygonlabel': '12/12 06:00', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170.3, -7.8], [-170. keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Red', 'polygonlabel': '12/12 06:00', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+    geo Polygon [[[-168.8, -6.3679], [-168.8, -7.0341], [-168.8206, -7.0343], [-168.8411, -7.0348], [-168.8616, -7.0357], [-168.8822, -7 keys=['Class', 'affectedcountries', 'alertlevel', 'alertscore', 'country', 'countryonland', 'datemodified', 'description', 'episodealertlevel', 'episodealertscore', 'episodeid', 'eventid', 'eventname', 'eventtype'] {'Class': 'Poly_Green', 'polygonlabel': '12/12 18:00', 'todate': '2026-12-12T06:00:00', 'fromdate': '2026-12-11T18:00:00', 'name': 'Tropical Cyclone YANI-26'}
+
+== 2. URLs in the code
+About.kt:22 private const val RepoUrl="https://github.com/tothpsk/perun-weather-android"
+About.kt:23 private const val ProfileUrl="https://github.com/tothpsk"
+AirQualityData.kt:37 val url="https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${location.latitude}&longitude=${location.longitude}&timezone=$tz&timeformat=unixtime&forecast_days=5&hourly="+variables.joinToString(",")
+AlertEvents.kt:61 private val SourceSites=mapOf(EmscSource to "https://www.emsc-csem.org/",UsgsSource to "https://earthquake.usgs.gov/",LibreWxrSource to LibreWxrSite,
+AlertSources.kt:61 val root=JSONObject(String(fetchBytes("https://api.librewxr.net/v2/alerts?$where"),Charsets.UTF_8))
+AlertSources.kt:70 val cap=if (uri!=null && uri.startsWith("https://")) fetchCap(uri,budget) else CapFetch.Failed
+AlertsScreen.kt:108 val url="https://api.open-meteo.com/v1/forecast?latitude=${l.latitude}&longitude=${l.longitude}&timezone=$tz$elevation&timeformat=unixtime&forecast_days=5&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=m
+AlertsScreen.kt:590 Text(linkText(a.issuer,a.web.takeIf { it.startsWith("https://") || it.startsWith("http://") }),fontSize=14.sp)
+AttributionFooter.kt:24 internal const val EffisLicence="https://forest-fire.emergency.copernicus.eu/about-effis/data-license"
+AttributionFooter.kt:31 FooterSource("Open-Meteo","https://open-meteo.com/").takeIf { openMeteo },
+AttributionFooter.kt:32 FooterSource("MeteoAlarm","https://meteoalarm.org/en/live/").takeIf { meteoAlarm },
+AttributionFooter.kt:71 SourceEntry(uiText(R.string.ui_aktualne_pocasie_e2638e4d),"Open-Meteo (CC BY 4.0)","https://open-meteo.com/")
+AttributionFooter.kt:72 SourceEntry(uiText(R.string.ui_predpoved_20fdfd9d),"Open-Meteo (CC BY 4.0)","https://open-meteo.com/")
+AttributionFooter.kt:73 SourceEntry(uiText(R.string.ui_kvalita_ovzdusia_08946dda),"Open-Meteo · CAMS/Copernicus","https://open-meteo.com/en/docs/air-quality-api")
+AttributionFooter.kt:74 SourceEntry(uiText(R.string.ui_pel_ca4a713f),"Open-Meteo · CAMS/Copernicus","https://open-meteo.com/en/docs/air-quality-api")
+AttributionFooter.kt:75 SourceEntry(uiText(R.string.ui_nowcast_zrazok_753057c8),uiText(R.string.ui_librewxr_zaloha_open_meteo_91902c11),"https://librewxr.net/")
+AttributionFooter.kt:76 SourceEntry(uiText(R.string.ui_burkove_bunky_a_blesky_cc129d3b),"LibreWXR","https://librewxr.net/")
+AttributionFooter.kt:77 SourceEntry(uiText(R.string.ui_vystrahy_d88f15ec),"EUMETNET – MeteoAlarm","https://meteoalarm.org/en/live/")
+AttributionFooter.kt:79 SourceEntry(uiText(R.string.sources_alert_areas),uiText(R.string.sources_alert_areas_credit),"https://github.com/NiklasJordan/meteoalarm")
+AttributionFooter.kt:80 SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_foss_predvoleny_96081ceb),"KDE FOSS Public Alert Server","https://alerts.kde.org/")
+AttributionFooter.kt:81 SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_volitelny_9b32d6b9),"LibreWXR","https://librewxr.net/")
+AttributionFooter.kt:90 SourceEntry(uiText(R.string.ui_licencia_udajov_open_meteo_5b91d58f),"Creative Commons Attribution 4.0","https://creativecommons.org/licenses/by/4.0/")
+DayWidget.kt:149 fun request(extra:String):JSONObject = JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$q$extra"),Charsets.UTF_8))
+EventsMap.kt:27 private const val EventsPage="https://appassets.androidplatform.net/assets/map/events_map.html"
+EventsMap.kt:215 userAgentString="$userAgentString PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)"
+FireDanger.kt:50 private const val GwisWms="https://maps.effis.emergency.copernicus.eu/gwis"
+Fires.kt:44 internal const val EffisSite="https://forest-fire.emergency.copernicus.eu/"
+Fires.kt:45 internal const val FirmsSite="https://firms.modaps.eosdis.nasa.gov/"
+Fires.kt:48 private const val GwisBase="https://maps.effis.emergency.copernicus.eu/gwis"
+Fires.kt:240 "(https://earthdata.nasa.gov/firms), part of NASA's Land, Atmosphere Near real-time Capability for Earth observations (LANCE) "+
+Fires.kt:241 "(https://earthdata.nasa.gov/lance) and NASA's Earth Science Data and Information System (ESDIS). The information presented through LANCE, "+
+ForecastScreen.kt:115 fun request(extra:String)=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$q$extra"),Charsets.UTF_8))
+Gdacs.kt:66 internal const val GdacsSite="https://www.gdacs.org/"
+Gdacs.kt:67 private const val GdacsList="https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+Gdacs.kt:264 private const val GdacsApi="https://www.gdacs.org/gdacsapi/api/"
+Geocoding.kt:49 val url = "https://nominatim.openstreetmap.org/reverse?lat=$lat&lon=$lon&format=jsonv2&zoom=10&addressdetails=1&accept-language=en"
+Geocoding.kt:70 val url = "https://geocoding-api.open-meteo.com/v1/search?name=" + URLEncoder.encode(query.trim(), "UTF-8") + "&count=8&language=en&format=json"
+Lightning.kt:43 internal const val LibreWxrSite="https://librewxr.net/"
+Lightning.kt:44 private const val LightningBase="https://api.librewxr.net/v2/lightning"
+LocationModelAvailability.kt:28 val base=if(ensemble) "https://ensemble-api.open-meteo.com/v1/ensemble" else "https://api.open-meteo.com/v1/forecast"
+LongEnsembleData.kt:106 val url="https://ensemble-api.open-meteo.com/v1/ensemble?$query&models="+URLEncoder.encode(model,"UTF-8")+"&hourly="+URLEncoder.encode(metric.key,"UTF-8")
+LongForecastScreen.kt:146 suspend fun request(modelId:String,vars:List<String>)=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$base"+(if(modelId=="best_match") "" else "&models="+URLEncoder.encode(modelId,"UTF-8"))+"&hourly
+MapsScreen.kt:34 private const val MapPage = "https://appassets.androidplatform.net/assets/map/librewxr_map.html"
+MapsScreen.kt:227 userAgentString = "$userAgentString PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)"
+MarineData.kt:51 val url="https://marine-api.open-meteo.com/v1/marine?latitude=${l.latitude}&longitude=${l.longitude}&timezone=$tz&timeformat=unixtime&cell_selection=sea&length_unit=metric&forecast_days=$days&hourly="+MarineKeys.joinToSt
+MeteogramChart.kt:73 val base="https://api.open-meteo.com/v1/forecast?latitude=${l.latitude}&longitude=${l.longitude}&timezone=$tz$elevation&forecast_hours=50&hourly="+(MeteoExtraKeys.values+MeteoPrecipKinds).joinToString(",")
+NearbyEvents.kt:54 internal fun emscEventUrl(unid: String)="https://www.seismicportal.eu/eventdetails.html?unid="+java.net.URLEncoder.encode(unid,"UTF-8")
+NearbyEvents.kt:70 return if (source==EmscSource) "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&lat=$lat&lon=$lon&maxradius="+String.format(Locale.ROOT,"%.3f",s.radiusKm/111.2)+"&minmag=$mag&starttime=$start&limit=200"
+NearbyEvents.kt:71 else "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=$lat&longitude=$lon&maxradiuskm=${s.radiusKm}&minmagnitude=$mag&starttime=$start&orderby=time&limit=200"
+NearbyEvents.kt:75 "https://www.seismicportal.eu/fdsnws/event/1/query?format=json&minlat=27&maxlat=72&minlon=-25&maxlon=45&minmag="+String.format(Locale.ROOT,"%.1f",s.minMagnitude)+"&starttime="+QueryTime.format(quakeQueryStart(now,s.days)
+NearbyEvents.kt:77 internal const val WorldUrl="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson"
+NearbyEvents.kt:117 url=p.optString("url").takeIf { it.startsWith("https://") })
+Notifications.kt:422 val root=JSONObject(String(fetchBytes("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${l.latitude}&longitude=${l.longitude}&timezone=$tz&current="+AirKeys.joinToString(",")),Charsets.UTF_8))
+OverviewAlerts.kt:22 private const val KDE_AREA_URL = "https://alerts.kde.org/alert/area"
+OverviewAlerts.kt:76 if (link.getAttribute("type") == "application/cap+xml") return link.getAttribute("href").takeIf { it.startsWith("https://") }?.substringBefore('?')
+OverviewAlerts.kt:90 val doc = parseXml(fetchBytes("https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-$slug"))
+OverviewAlerts.kt:201 val detail="https://alerts.kde.org/alert/"+URLEncoder.encode(uuid,"UTF-8")
+OverviewData.kt:73 connection.setRequestProperty("User-Agent", "PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)")
+OverviewData.kt:128 val root = fetchJson("https://air-quality-api.open-meteo.com/v1/air-quality?$where&forecast_days=5&current=european_aqi,pm2_5,pm10,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&hourly=
+OverviewData.kt:155 val root = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$modelQuery$forecastQuery")
+OverviewData.kt:165 val fb = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$forecastQuery")
+OverviewExtra.kt:57 val root=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$query$modelQuery"),Charsets.UTF_8))
+OverviewExtra.kt:66 val fb=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$query"),Charsets.UTF_8))
+OverviewNowcast.kt:51 private const val NcBase="https://api.librewxr.net"
+OverviewNowcast.kt:127 val m=ncJson("https://api.open-meteo.com/v1/forecast?latitude=${l.latitude}&longitude=${l.longitude}&minutely_15=precipitation&forecast_minutely_15=10&past_minutely_15=1&timeformat=unixtime&timezone=GMT").getJSONObject("
+OverviewNowcast.kt:138 val m=ncJson("https://api.open-meteo.com/v1/forecast?latitude=${l.latitude}&longitude=${l.longitude}&minutely_15=precipitation&forecast_minutely_15=8&past_minutely_15=1&timeformat=unixtime&timezone=GMT").getJSONObject("m
+QuakePlaces.kt:18 "https://nominatim.openstreetmap.org/reverse?lat="+String.format(Locale.ROOT,"%.4f",lat)+"&lon="+String.format(Locale.ROOT,"%.4f",lon)+"&format=jsonv2&zoom=10&addressdetails=1&accept-language="+language
+RuleForecast.kt:41 if(weather.isNotEmpty()) out.putAll(ruleHourly("https://api.open-meteo.com/v1/forecast?$where$elevation$modelQuery&hourly="+weather.values.distinct().joinToString(","),weather))
+RuleForecast.kt:42 if(air.isNotEmpty()) out.putAll(ruleHourly("https://air-quality-api.open-meteo.com/v1/air-quality?$where&hourly="+air.values.distinct().joinToString(","),air))
+SixDayWidget.kt:113 val root=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$q$extra"),Charsets.UTF_8))
+
+== 3. loading: timeouts, parallel, waiting for all
+-- java/sk/perun/weather/ui/AlertsScreen.kt:126
+  122  private class AlertsData(val alerts: List<UnifiedAlert>,val reports: List<SourceReport>,val localOk: Boolean,val zone: ZoneId,val now: Instant)
+  123  private suspend fun loadAlerts(l: Location,source: String,model: String): AlertsData=withContext(Dispatchers.IO) { coroutineScope {
+  124      val tasks=mutableListOf<Deferred<SourceReport>>()
+  125      val chosen=alertSourceSet(source); val budget=CapBudget()
+  126      if ("meteo" in chosen && hasMeteoAlarm(l.countryCode)) tasks+=async { meteoReport(l,budget) }
+  127      if ("libre" in chosen) tasks+=async { libreReport(l,budget) }
+  128      if ("kde" in chosen) tasks+=async { kdeReport(l,budget) }
+  129      val hourlyTask=async { if ("local" !in chosen) null else try { loadHourly(l,model) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
+  130      val reports=tasks.awaitAll(); val h=hourlyTask.await(); val now=Instant.now()
+-- java/sk/perun/weather/ui/AlertsScreen.kt:127
+  123  private suspend fun loadAlerts(l: Location,source: String,model: String): AlertsData=withContext(Dispatchers.IO) { coroutineScope {
+  124      val tasks=mutableListOf<Deferred<SourceReport>>()
+  125      val chosen=alertSourceSet(source); val budget=CapBudget()
+  126      if ("meteo" in chosen && hasMeteoAlarm(l.countryCode)) tasks+=async { meteoReport(l,budget) }
+  127      if ("libre" in chosen) tasks+=async { libreReport(l,budget) }
+  128      if ("kde" in chosen) tasks+=async { kdeReport(l,budget) }
+  129      val hourlyTask=async { if ("local" !in chosen) null else try { loadHourly(l,model) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
+  130      val reports=tasks.awaitAll(); val h=hourlyTask.await(); val now=Instant.now()
+  131      // One warning for all sources: the same CAP message from MeteoAlarm, LibreWXR and FOSS is one warning.
+-- java/sk/perun/weather/ui/AlertsScreen.kt:128
+  124      val tasks=mutableListOf<Deferred<SourceReport>>()
+  125      val chosen=alertSourceSet(source); val budget=CapBudget()
+  126      if ("meteo" in chosen && hasMeteoAlarm(l.countryCode)) tasks+=async { meteoReport(l,budget) }
+  127      if ("libre" in chosen) tasks+=async { libreReport(l,budget) }
+  128      if ("kde" in chosen) tasks+=async { kdeReport(l,budget) }
+  129      val hourlyTask=async { if ("local" !in chosen) null else try { loadHourly(l,model) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
+  130      val reports=tasks.awaitAll(); val h=hourlyTask.await(); val now=Instant.now()
+  131      // One warning for all sources: the same CAP message from MeteoAlarm, LibreWXR and FOSS is one warning.
+  132      val official=mergeUnified(reports.flatMap { it.alerts }).filter { it.end.isAfter(now) }
+-- java/sk/perun/weather/ui/AlertsScreen.kt:129
+  125      val chosen=alertSourceSet(source); val budget=CapBudget()
+  126      if ("meteo" in chosen && hasMeteoAlarm(l.countryCode)) tasks+=async { meteoReport(l,budget) }
+  127      if ("libre" in chosen) tasks+=async { libreReport(l,budget) }
+  128      if ("kde" in chosen) tasks+=async { kdeReport(l,budget) }
+  129      val hourlyTask=async { if ("local" !in chosen) null else try { loadHourly(l,model) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
+  130      val reports=tasks.awaitAll(); val h=hourlyTask.await(); val now=Instant.now()
+  131      // One warning for all sources: the same CAP message from MeteoAlarm, LibreWXR and FOSS is one warning.
+  132      val official=mergeUnified(reports.flatMap { it.alerts }).filter { it.end.isAfter(now) }
+  133      val local=if (h!=null) localEstimates(h,now) else emptyList()
+-- java/sk/perun/weather/ui/AlertsScreen.kt:130
+  126      if ("meteo" in chosen && hasMeteoAlarm(l.countryCode)) tasks+=async { meteoReport(l,budget) }
+  127      if ("libre" in chosen) tasks+=async { libreReport(l,budget) }
+  128      if ("kde" in chosen) tasks+=async { kdeReport(l,budget) }
+  129      val hourlyTask=async { if ("local" !in chosen) null else try { loadHourly(l,model) } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
+  130      val reports=tasks.awaitAll(); val h=hourlyTask.await(); val now=Instant.now()
+  131      // One warning for all sources: the same CAP message from MeteoAlarm, LibreWXR and FOSS is one warning.
+  132      val official=mergeUnified(reports.flatMap { it.alerts }).filter { it.end.isAfter(now) }
+  133      val local=if (h!=null) localEstimates(h,now) else emptyList()
+  134      val order=alertOrder(now)
+-- java/sk/perun/weather/ui/CurrentLocation.kt:28
+   24  import kotlinx.coroutines.suspendCancellableCoroutine
+   25  import kotlinx.coroutines.sync.Mutex
+   26  import kotlinx.coroutines.sync.withLock
+   27  import kotlinx.coroutines.withContext
+   28  import kotlinx.coroutines.withTimeoutOrNull
+   29  import java.time.Instant
+   30  import java.time.ZoneId
+   31  import java.time.format.DateTimeFormatter
+   32  import kotlin.coroutines.resume
+-- java/sk/perun/weather/ui/CurrentLocation.kt:105
+  101          if (!manager.isLocationEnabled) return null
+  102          val quality = if (precise && precise(c)) LocationRequest.QUALITY_HIGH_ACCURACY else LocationRequest.QUALITY_BALANCED_POWER_ACCURACY
+  103          val wait = if (quality == LocationRequest.QUALITY_HIGH_ACCURACY) PreciseWaitMs else BalancedWaitMs
+  104          val request = LocationRequest.Builder(0L).setQuality(quality).setDurationMillis(wait).build()
+  105          val fresh = withTimeoutOrNull(wait + 1_000L) {
+  106              suspendCancellableCoroutine<android.location.Location?> { cont ->
+  107                  val signal = CancellationSignal()
+  108                  cont.invokeOnCancellation { signal.cancel() }
+  109                  try {
+-- java/sk/perun/weather/ui/Gdacs.kt:158
+  154      return try { String(fetchBytes(url),Charsets.UTF_8) } catch (e: Exception) { if (gdacsNoContent(e)) "" else throw e }
+  155  }
+  156  
+  157  /** Network on a background thread, one request per chosen type side by side; cached for 30 minutes, a manual refresh skips the cache. Fails when no list loads. */
+  158  internal fun loadGdacs(l: Location,s: GdacsSettings): GdacsData {
+  159      val now=Instant.now()
+  160      val types=GdacsType.values().filter { it in s.types }
+  161      val pending=types.map { t ->
+  162          t to CompletableFuture.supplyAsync<GdacsAnswer?> {
+-- java/sk/perun/weather/ui/Gdacs.kt:211
+  207      val speed=e.severityValue?.roundToInt()?.toString()
+  208      return listOfNotNull(text,gdacsWindText(e)?.takeIf { text==null || speed==null || !text.contains(speed) }).joinToString(" \u00B7 ").ifBlank { null }
+  209  }
+  210  /** The line under the title of the detail: a flood says its position is a point in an area, a cyclone gives its severity and wind. */
+  211  internal fun gdacsDetailNote(e: GdacsEvent): String? = when (e.type) {
+  212      GdacsType.Flood ->uiText(R.string.events_gdacs_flood_note)
+  213      GdacsType.Cyclone ->gdacsCycloneLine(e)
+  214      GdacsType.Volcano ->null
+  215  }
+-- java/sk/perun/weather/ui/LongEnsembleData.kt:8
+    4  
+    5  import kotlinx.coroutines.CancellationException
+    6  import kotlinx.coroutines.Dispatchers
+    7  import kotlinx.coroutines.async
+    8  import kotlinx.coroutines.awaitAll
+    9  import kotlinx.coroutines.coroutineScope
+   10  import kotlinx.coroutines.sync.Semaphore
+   11  import kotlinx.coroutines.sync.withPermit
+   12  import kotlinx.coroutines.withContext
+-- java/sk/perun/weather/ui/LongEnsembleData.kt:97
+   93      val timezone=URLEncoder.encode(location.timezone.ifBlank {"auto"},"UTF-8")
+   94      val query="latitude=${location.latitude}&longitude=${location.longitude}&timezone=$timezone&timeformat=unixtime&forecast_days=16&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm"+(location.elevation?.let {"&elevation=$it"} ?: "")
+   95      val metrics=LongMetric.entries.filter {it!=LongMetric.Prob}
+   96      val results=coroutineScope {
+   97          metrics.map {metric->async {
+   98              LongEnsembleRequests.withPermit {
+   99                  val cacheKey=LongEnsembleCacheKey(query,model,percentiles.lower,percentiles.upper,refreshKey,metric.key)
+  100                  val cached=synchronized(LongEnsembleCache) {
+  101                      val now=System.currentTimeMillis()
+-- java/sk/perun/weather/ui/LongEnsembleData.kt:118
+  114                  } catch(e:CancellationException) {throw e} catch(e:Exception) {
+  115                      LongEnsembleVariableResult(metric.key,emptyMap(),true)
+  116                  }
+  117              }
+  118          }}.awaitAll()
+  119      }
+  120      val bands=results.flatMap {it.bands.entries}.associate {it.key to it.value}
+  121      val errors=results.filter {it.failed}.map {it.key}.toSet()
+  122      val missing=metrics.filter {it.key !in bands && it.key !in errors}.joinToString(", ") {it.label}
+-- java/sk/perun/weather/ui/Overview.kt:40
+   36  import kotlinx.coroutines.coroutineScope
+   37  import kotlinx.coroutines.delay
+   38  import kotlinx.coroutines.flow.first
+   39  import kotlinx.coroutines.isActive
+   40  import kotlinx.coroutines.withTimeoutOrNull
+   41  import java.time.Instant
+   42  import java.time.ZoneId
+   43  import java.time.format.DateTimeFormatter
+   44  import kotlin.math.*
+-- java/sk/perun/weather/ui/Overview.kt:112
+  108          loading=true
+  109          failed=false
+  110          try {
+  111              coroutineScope {
+  112                  val more=async { loadOverviewExtra(location,model=model) }
+  113                  val weather=loadOverview(location,alertSource=alertSource,model=model)
+  114                  val details=more.await()
+  115                  if(data==null) withTimeoutOrNull(MarineWaitMillis) { snapshotFlow { marinePending }.first { !it } }
+  116                  data=weather
+-- java/sk/perun/weather/ui/Overview.kt:115
+  111              coroutineScope {
+  112                  val more=async { loadOverviewExtra(location,model=model) }
+  113                  val weather=loadOverview(location,alertSource=alertSource,model=model)
+  114                  val details=more.await()
+  115                  if(data==null) withTimeoutOrNull(MarineWaitMillis) { snapshotFlow { marinePending }.first { !it } }
+  116                  data=weather
+  117                  extra=details
+  118                  loadedAt=System.currentTimeMillis()
+  119                  failed=false
+-- java/sk/perun/weather/ui/OverviewData.kt:71
+   67  
+   68  private fun fetchNetwork(url: String): ByteArray {
+   69      val connection = URL(url).openConnection() as HttpURLConnection
+   70      try {
+   71          connection.connectTimeout = 15000
+   72          connection.readTimeout = 15000
+   73          connection.setRequestProperty("User-Agent", "PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)")
+   74          check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
+   75          return connection.inputStream.use { it.readBytes() }
+-- java/sk/perun/weather/ui/OverviewData.kt:72
+   68  private fun fetchNetwork(url: String): ByteArray {
+   69      val connection = URL(url).openConnection() as HttpURLConnection
+   70      try {
+   71          connection.connectTimeout = 15000
+   72          connection.readTimeout = 15000
+   73          connection.setRequestProperty("User-Agent", "PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)")
+   74          check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
+   75          return connection.inputStream.use { it.readBytes() }
+   76      } finally {
+-- java/sk/perun/weather/ui/OverviewData.kt:126
+  122          val where = "latitude=${location.latitude}&longitude=${location.longitude}&timezone=" +
+  123              URLEncoder.encode(location.timezone.ifBlank { "auto" }, "UTF-8")
+  124          val elevation = location.elevation?.let { "&elevation=$it" } ?: ""
+  125          val modelQuery = if (model == "best_match") "" else "&models=" + URLEncoder.encode(model, "UTF-8")
+  126          val airTask = async {
+  127              try {
+  128                  val root = fetchJson("https://air-quality-api.open-meteo.com/v1/air-quality?$where&forecast_days=5&current=european_aqi,pm2_5,pm10,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&hourly=european_aqi")
+  129                  val c = root.getJSONObject("current")
+  130                  val pollen = HashMap<String, Double>()
+-- java/sk/perun/weather/ui/OverviewData.kt:152
+  148              } catch (e: Exception) {
+  149                  null
+  150              }
+  151          }
+  152          val alertTask = async { fetchOfficialAlerts(location, alertSource) }
+  153          val forecastQuery = "&forecast_days=5&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm" +
+  154              "&current=" + CURRENT_KEYS.joinToString(",") + "&hourly=" + HOURLY_KEYS.joinToString(",") + "&daily=sunrise,sunset"
+  155          val root = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$modelQuery$forecastQuery")
+  156          // Values the selected model does not provide are taken from best_match; the footer lists them.
+-- java/sk/perun/weather/ui/OverviewNowcast.kt:39
+   35  import androidx.compose.ui.unit.sp
+   36  import kotlinx.coroutines.CancellationException
+   37  import kotlinx.coroutines.Dispatchers
+   38  import kotlinx.coroutines.async
+   39  import kotlinx.coroutines.awaitAll
+   40  import kotlinx.coroutines.coroutineScope
+   41  import kotlinx.coroutines.withContext
+   42  import org.json.JSONArray
+   43  import org.json.JSONObject
+-- java/sk/perun/weather/ui/OverviewNowcast.kt:116
+  112      check(past.length()>0 && future.length()>0)
+  113      val last=past.getJSONObject(past.length()-1);val base=last.getLong("time");val now=Instant.now();check(now.epochSecond-base<=1200) { "Stale radar" }
+  114      val frames=listOf(last)+(0 until min(6,future.length())).map { future.getJSONObject(it) }
+  115      val points=frames.map { f->
+  116          async {
+  117              val d=ncSample(f.getString("path"),l)
+  118              NcPoint(if(f===last) 0 else max(0,((f.getLong("time")-now.epochSecond)/60.0).roundToInt()),if(d>=10) (10.0.pow(d/10.0)/200).pow(1/1.6) else 0.0,d)
+  119          }
+  120      }.awaitAll().sortedBy { it.min }
+-- java/sk/perun/weather/ui/OverviewNowcast.kt:120
+  116          async {
+  117              val d=ncSample(f.getString("path"),l)
+  118              NcPoint(if(f===last) 0 else max(0,((f.getLong("time")-now.epochSecond)/60.0).roundToInt()),if(d>=10) (10.0.pow(d/10.0)/200).pow(1/1.6) else 0.0,d)
+  119          }
+  120      }.awaitAll().sortedBy { it.min }
+  121      check(points.last().min>=30) { "Incomplete radar horizon" }
+  122      now to points
+  123  }
+  124  
+-- java/sk/perun/weather/ui/OverviewNowcast.kt:156
+  152  }
+  153  
+  154  private suspend fun ncStorm(l:Location):NcStorm = coroutineScope {
+  155      val q="lat=${l.latitude}&lon=${l.longitude}&radius_km=100"
+  156      val cells=async {
+  157          ncTry {
+  158              val a=ncJson("$NcBase/v2/storm-cells?$q").getJSONArray("features")
+  159              (0 until a.length()).mapNotNull { i->
+  160                  val f=a.getJSONObject(i)
+-- java/sk/perun/weather/ui/OverviewNowcast.kt:170
+  166                  NcCell(dx,dy,p.optDouble("max_dbz",Double.NaN),speed,heading,eta)
+  167              }.sortedWith(compareBy<NcCell> { it.eta ?: 1000000 }.thenBy { it.dist })
+  168          }
+  169      }
+  170      val strikes=async {
+  171          ncTry {
+  172              val a=ncJson("$NcBase/v2/lightning?$q&limit=500").getJSONArray("features")
+  173              (0 until a.length()).mapNotNull { i->
+  174                  val c=a.getJSONObject(i).optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
+-- java/sk/perun/weather/ui/OverviewNowcast.kt:185
+  181  
+  182  // source "libre": LibreWXR radar tiles, Open-Meteo minutely_15 only as fallback; "openmeteo": the model directly (as Breezy Weather).
+  183  internal suspend fun ncLoad(l:Location,source:String="libre"):NcNow = withContext(Dispatchers.IO) {
+  184      coroutineScope {
+  185          val storm=async { ncStorm(l) }
+  186          val radar=if(source=="openmeteo") null else ncTry { ncRadar(l) }
+  187          val result=radar ?: ncTry { ncModel(l) }
+  188          NcNow(result?.second ?: emptyList(),if(radar!=null) "radar" else "openmeteo",radar==null && source!="openmeteo",result?.first ?: Instant.now(),storm.await())
+  189      }
+
+== 4. map popup / track in the assets
+-- assets/map/events_map.html:190
+  187    // The app sends disasters first, then earthquakes, fires and strikes, so the bolts are drawn above the flames and the dots.
+  188    S.data.forEach(q=>{
+  189      // The track of a cyclone (segments from GDACS) goes under its marker, in the colour of the marker.
+  190      if(q.k==='g'&&Array.isArray(q.trk))q.trk.forEach(s=>{if(Array.isArray(s)&&s.length>1)S.dots.addLayer(L.polyline(s,{color:q.c,weight:2.5,opacity:q.in?.9:.6,interactive:false}))});
+  191      const m=q.k==='l'&&Bolt?new Bolt([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
+  192        :q.k==='f'&&Flame?new Flame([q.lat,q.lon],{radius:q.r,color:q.c,weight:0,opacity:q.in?1:.6})
+  193        :q.k==='g'&&Disaster?new Disaster([q.lat,q.lon],{radius:q.r,color:q.c,glyph:q.g||'#10131A',icon:q.d,weight:0,opacity:q.in?1:.7})
+-- assets/map/events_map.html:236
+  233  function popupContent(q){
+  234    const el=div('qp');el.setAttribute('role','button');
+  235    // Place and country on one line, the country muted as in the second line of the card.
+  236    const t=div('qt',q.title);if(q.country){const c=document.createElement('span');c.className='qc';c.textContent=' \u00b7 '+q.country;t.appendChild(c)}
+  237    el.appendChild(t);
+  238    // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
+  239    // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
+-- assets/map/events_map.html:240
+  237    el.appendChild(t);
+  238    // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
+  239    // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
+  240    const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode((q.sep||' \u00b7 ')+q.time));el.appendChild(l);
+  241    // A tap on the bubble opens the detail in the list.
+  242    el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
+  243    return el;
+-- assets/map/librewxr_map.html:154
+  151    const q=[];if(opt('arrows'))q.push('arrows=light');if(opt('cells'))q.push('cells=light');if(opt('lightning'))q.push('lightning=dots');
+  152    return BASE+fr.path+'/256/{z}/{x}/{y}/'+COLOR+'/1_0.png'+(q.length?'?'+q.join('&'):'');
+  153  }
+  154  const attr=fr=>'Weather data via <a href="https://librewxr.net/">LibreWXR</a> (librewxr.net)'+(fr.kind==='satellite'?' · NOAA GMGSI':'');
+  155  function label(i){
+  156    const fr=S.frames[i];if(!fr)return '–';
+  157    const clock=new Date(fr.time).toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'});
+
+== 5. chips separator in kotlin map items
+-- java/sk/perun/weather/ui/AlertEvents.kt:244
+  238              val now=storms?.fetched ?: java.time.Instant.now()
+  239              val fireNow=fires?.fetched ?: now
+  240              // Built once per load: a few thousand strikes are not turned into JSON again on every tap.
+  241              val model=remember(quakes,storms,fires,disasters,gdacsDetails.toMap()) {
+  242                  MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
+  243                      storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty(),fires?.let { fireMapItems(it.all,it.inside,fireNow) }.orEmpty(),
+  244                      disasters?.let { gdacsMapItems(it.all,it.nearby.map { e -> e.id }.toSet(),gdacsDetails) }.orEmpty()),
+  245                      uiText(R.string.events_map_description,fit),mapLegend(quakes!=null,storms!=null,fit,fires!=null,disasters!=null).toString())
+  246              }
+  247              val popup=tapped?.let { id ->
+  248                  if (id.startsWith("L:")) storms?.let { l -> l.strike(id)?.let { s ->
+  249                      val place=l.stormOf(id)?.let { resolver.place(stormPlacePoint(it)) }
+  250                      strikePopupJson(s,place,uiText(R.string.events_popup_lightning),DetailTime.format(s.time.atZone(l.zone)),now,tapTick)
+-- java/sk/perun/weather/ui/EventsMap.kt:87
+   81  /** The path of the icon of a disaster type (24-unit box), the same as in the pills and cards. */
+   82  internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD }
+   83  /**
+   84   * The disasters for the page: those inside the radius in the colour of their alert level, the rest grey; drawn outside
+   85   * before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
+   86   */
+   87  internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Map<String,GdacsDetail> = emptyMap()): List<JSONObject> =
+   88      all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
+   89          val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
+   90          JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
+   91              .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
+   92              .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
+   93      }
+
+== 6. events settings screen
+-- java/sk/perun/weather/ui/AlertEvents.kt:78
+   73          onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+   74      }
+   75      return value
+   76  }
+   77  /** Area and earthquake settings of the Nearby events tab (Settings > Nearby events). */
+   78  @Composable internal fun rememberNearbySettings(): NearbySettings = rememberEventsPref { NearbySettings.read(it) }
+   79  /** Radius (the shared area) and period of lightning, Settings > Nearby events. */
+   80  @Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
+   81  /** Period and the low confidence filter of fires (Settings > Nearby events), the radius is the shared area. */
+   82  @Composable internal fun rememberFireSettings(): FireSettings = rememberEventsPref { FireSettings.read(it) }
+   83  /** Period and types of disasters (Settings > Nearby events), the radius is the shared area. */
+-- java/sk/perun/weather/ui/AlertEvents.kt:82
+   77  /** Area and earthquake settings of the Nearby events tab (Settings > Nearby events). */
+   78  @Composable internal fun rememberNearbySettings(): NearbySettings = rememberEventsPref { NearbySettings.read(it) }
+   79  /** Radius (the shared area) and period of lightning, Settings > Nearby events. */
+   80  @Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
+   81  /** Period and the low confidence filter of fires (Settings > Nearby events), the radius is the shared area. */
+   82  @Composable internal fun rememberFireSettings(): FireSettings = rememberEventsPref { FireSettings.read(it) }
+   83  /** Period and types of disasters (Settings > Nearby events), the radius is the shared area. */
+   84  @Composable internal fun rememberGdacsSettings(): GdacsSettings = rememberEventsPref { GdacsSettings.read(it) }
+   85  /** The tab of the Alerts screen, saved in perun_events; PerunApp holds it above the key(location) of the screen. */
+   86  @Composable internal fun rememberAlertsTab(): Pair<Int,(Int)->Unit> {
+   87      val context=LocalContext.current
+-- java/sk/perun/weather/ui/AlertEvents.kt:84
+   79  /** Radius (the shared area) and period of lightning, Settings > Nearby events. */
+   80  @Composable internal fun rememberLightningSettings(): LightningSettings = rememberEventsPref { LightningSettings.read(it) }
+   81  /** Period and the low confidence filter of fires (Settings > Nearby events), the radius is the shared area. */
+   82  @Composable internal fun rememberFireSettings(): FireSettings = rememberEventsPref { FireSettings.read(it) }
+   83  /** Period and types of disasters (Settings > Nearby events), the radius is the shared area. */
+   84  @Composable internal fun rememberGdacsSettings(): GdacsSettings = rememberEventsPref { GdacsSettings.read(it) }
+   85  /** The tab of the Alerts screen, saved in perun_events; PerunApp holds it above the key(location) of the screen. */
+   86  @Composable internal fun rememberAlertsTab(): Pair<Int,(Int)->Unit> {
+   87      val context=LocalContext.current
+   88      val tab=rememberEventsPref { readAlertsTab(it) }
+   89      return tab to { t: Int -> writeAlertsTab(NearbySettings.prefs(context),t) }
+-- java/sk/perun/weather/ui/AlertsScreen.kt:181
+  176      }
+  177      // Two tabs: the official warnings as before, and events that have already happened nearby (earthquakes).
+  178      // The tab is kept by PerunApp (rememberAlertsTab), so a new location or a visit elsewhere does not reset it.
+  179      // An entry point picks the tab itself (PerunApp, AlertsNavigation.kt); the screen only opens the item.
+  180      // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
+  181      val eventSettings=rememberNearbySettings()
+  182      val lightSettings=rememberLightningSettings()
+  183      val fireSettings=rememberFireSettings()
+  184      val gdacsSettings=rememberGdacsSettings()
+  185      val (types,setTypes)=rememberNearbyTypes()
+  186      val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types; val disastersOn=NearbyType.Disaster in types
+-- java/sk/perun/weather/ui/AlertsScreen.kt:184
+  179      // An entry point picks the tab itself (PerunApp, AlertsNavigation.kt); the screen only opens the item.
+  180      // Settings > Nearby events: one area for all types, magnitude and days of earthquakes, minutes of lightning. A change reloads.
+  181      val eventSettings=rememberNearbySettings()
+  182      val lightSettings=rememberLightningSettings()
+  183      val fireSettings=rememberFireSettings()
+  184      val gdacsSettings=rememberGdacsSettings()
+  185      val (types,setTypes)=rememberNearbyTypes()
+  186      val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types; val disastersOn=NearbyType.Disaster in types
+  187      var events by remember(location) { mutableStateOf<NearbyData?>(null) }
+  188      var eventsLoading by remember(location) { mutableStateOf(false) }
+  189      var eventsFailed by remember(location) { mutableStateOf(false) }
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:74
+   69                                      SettingsPage.Background->backgroundSummary(bgRefresh)
+   70                                      SettingsPage.Language->languageSummary()
+   71                                      SettingsPage.Units->stringResource(R.string.settings_units_summary,s.units.temperature.symbol,s.units.wind.symbol,s.units.pressure.symbol,air.scale.label)
+   72                                      SettingsPage.Overview->stringResource(R.string.tiles_summary_v2,tiles.count {it!=OverviewTileId.Alerts},OverviewTileId.entries.size-1)
+   73                                      SettingsPage.Forecast->stringResource(R.string.settings_envelope_summary,envelope.lower,envelope.upper)
+   74                                      SettingsPage.NearbyEvents->{val n=rememberNearbySettings();val l=rememberLightningSettings();stringResource(R.string.events_summary,n.radiusKm,magnitudeText(n.minMagnitude),periodName(n.days),stringResource(R.string.events_minutes,l.minutes))}
+   75                                      SettingsPage.Notifications->notificationSummary(rememberNotificationSettings())
+   76                                      SettingsPage.Widgets->widgetSummary()
+   77                                      SettingsPage.Backup->stringResource(R.string.settings_backup_summary)
+   78                                      SettingsPage.About->stringResource(R.string.settings_about_summary)
+   79                                  }
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:305
+  300  // Nearby events tab: one area for all event types, then earthquakes and lightning. Same "perun_events" keys as before
+  301  // (radius_km is the earthquake radius of earlier builds and now the shared area); the open tab reloads on a change.
+  302  @Composable private fun NearbyEventsSettings() {
+  303      val context=LocalContext.current
+  304      val prefs=remember(context) {NearbySettings.prefs(context)}
+  305      val s=rememberNearbySettings()
+  306      val l=rememberLightningSettings()
+  307      SettingsChoices(stringResource(R.string.events_area),NearbySettings.Radii.map {stringResource(R.string.ui_value_km_d66a9de4,it)},NearbySettings.Radii.indexOf(s.radiusKm)) {NearbySettings.write(prefs,s.copy(radiusKm=NearbySettings.Radii[it]))}
+  308      HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+  309      Text(stringResource(R.string.events_type_quakes),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  310      SettingsChoices(stringResource(R.string.events_min_magnitude),NearbySettings.Magnitudes.map {magnitudeText(it)},NearbySettings.Magnitudes.indexOf(s.minMagnitude)) {NearbySettings.write(prefs,s.copy(minMagnitude=NearbySettings.Magnitudes[it]))}
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:319
+  314      SettingsChoices(stringResource(R.string.events_period),LightningSettings.Minutes.map {stringResource(R.string.events_minutes,it)},LightningSettings.Minutes.indexOf(l.minutes)) {LightningSettings.write(prefs,l.copy(minutes=LightningSettings.Minutes[it]))}
+  315      HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+  316      // Fires: period of the detections and the low confidence filter (on by default: fewer false alarms).
+  317      val f=rememberFireSettings()
+  318      Text(stringResource(R.string.events_type_fires),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  319      SettingsChoices(stringResource(R.string.events_period),FireSettings.Days.map {periodName(it)},FireSettings.Days.indexOf(f.days)) {FireSettings.write(prefs,f.copy(days=FireSettings.Days[it]))}
+  320      val hideLow=stringResource(R.string.events_fire_hide_low)
+  321      Row(Modifier.fillMaxWidth().toggleable(value=f.hideLow,role=Role.Switch,onValueChange={FireSettings.write(prefs,f.copy(hideLow=it))}),verticalAlignment=Alignment.CenterVertically) {
+  322          Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+  323          Switch(checked=f.hideLow,onCheckedChange=null)
+  324      }
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:320
+  315      HorizontalDivider(color=MaterialTheme.colorScheme.outline.copy(alpha=.5f))
+  316      // Fires: period of the detections and the low confidence filter (on by default: fewer false alarms).
+  317      val f=rememberFireSettings()
+  318      Text(stringResource(R.string.events_type_fires),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  319      SettingsChoices(stringResource(R.string.events_period),FireSettings.Days.map {periodName(it)},FireSettings.Days.indexOf(f.days)) {FireSettings.write(prefs,f.copy(days=FireSettings.Days[it]))}
+  320      val hideLow=stringResource(R.string.events_fire_hide_low)
+  321      Row(Modifier.fillMaxWidth().toggleable(value=f.hideLow,role=Role.Switch,onValueChange={FireSettings.write(prefs,f.copy(hideLow=it))}),verticalAlignment=Alignment.CenterVertically) {
+  322          Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+  323          Switch(checked=f.hideLow,onCheckedChange=null)
+  324      }
+  325  }
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:321
+  316      // Fires: period of the detections and the low confidence filter (on by default: fewer false alarms).
+  317      val f=rememberFireSettings()
+  318      Text(stringResource(R.string.events_type_fires),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  319      SettingsChoices(stringResource(R.string.events_period),FireSettings.Days.map {periodName(it)},FireSettings.Days.indexOf(f.days)) {FireSettings.write(prefs,f.copy(days=FireSettings.Days[it]))}
+  320      val hideLow=stringResource(R.string.events_fire_hide_low)
+  321      Row(Modifier.fillMaxWidth().toggleable(value=f.hideLow,role=Role.Switch,onValueChange={FireSettings.write(prefs,f.copy(hideLow=it))}),verticalAlignment=Alignment.CenterVertically) {
+  322          Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+  323          Switch(checked=f.hideLow,onCheckedChange=null)
+  324      }
+  325  }
+  326  
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:322
+  317      val f=rememberFireSettings()
+  318      Text(stringResource(R.string.events_type_fires),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  319      SettingsChoices(stringResource(R.string.events_period),FireSettings.Days.map {periodName(it)},FireSettings.Days.indexOf(f.days)) {FireSettings.write(prefs,f.copy(days=FireSettings.Days[it]))}
+  320      val hideLow=stringResource(R.string.events_fire_hide_low)
+  321      Row(Modifier.fillMaxWidth().toggleable(value=f.hideLow,role=Role.Switch,onValueChange={FireSettings.write(prefs,f.copy(hideLow=it))}),verticalAlignment=Alignment.CenterVertically) {
+  322          Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+  323          Switch(checked=f.hideLow,onCheckedChange=null)
+  324      }
+  325  }
+  326  
+-- java/sk/perun/weather/ui/AppSettingsScreen.kt:323
+  318      Text(stringResource(R.string.events_type_fires),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold)
+  319      SettingsChoices(stringResource(R.string.events_period),FireSettings.Days.map {periodName(it)},FireSettings.Days.indexOf(f.days)) {FireSettings.write(prefs,f.copy(days=FireSettings.Days[it]))}
+  320      val hideLow=stringResource(R.string.events_fire_hide_low)
+  321      Row(Modifier.fillMaxWidth().toggleable(value=f.hideLow,role=Role.Switch,onValueChange={FireSettings.write(prefs,f.copy(hideLow=it))}),verticalAlignment=Alignment.CenterVertically) {
+  322          Text(hideLow,Modifier.weight(1f),style=MaterialTheme.typography.bodyLarge)
+  323          Switch(checked=f.hideLow,onCheckedChange=null)
+  324      }
+  325  }
+  326  
+-- java/sk/perun/weather/ui/Fires.kt:27
+   22   */
+   23  internal data class FireDetection(val id: String,val time: Instant,val latitude: Double,val longitude: Double,val frp: Double?,
+   24      val confidence: String,val satellite: String)
+   25  
+   26  /** Period (key fireDays, 1/3/7 days, default 3) and the low confidence filter (key fireHideLow, default on); the radius is the shared area. */
+   27  internal data class FireSettings(val radiusKm: Int=1000,val days: Int=3,val hideLow: Boolean=true) {
+   28      companion object {
+   29          val Days=listOf(1,3,7)
+   30          const val DaysKey="fireDays"
+   31          const val HideLowKey="fireHideLow"
+   32          fun read(p: SharedPreferences)=FireSettings(
+-- java/sk/perun/weather/ui/Fires.kt:38
+   33              NearbySettings.read(p).radiusKm,
+   34              p.getInt(DaysKey,3).takeIf { it in Days } ?: 3,
+   35              p.getBoolean(HideLowKey,true),
+   36          )
+   37          /** Only the fire keys: the radius is written by NearbySettings. */
+   38          fun write(p: SharedPreferences,s: FireSettings) { p.edit().putInt(DaysKey,s.days).putBoolean(HideLowKey,s.hideLow).apply() }
+   39      }
+   40  }
+   41  
+   42  internal const val EffisSource="EFFIS/GWIS"
+   43  internal const val FirmsSource="NASA FIRMS"
+-- java/sk/perun/weather/ui/Fires.kt:72
+   67      return doubleArrayOf((latitude-dLat).coerceAtLeast(-90.0),(longitude-dLon).coerceAtLeast(-180.0),(latitude+dLat).coerceAtMost(90.0),(longitude+dLon).coerceAtMost(180.0))
+   68  }
+   69  
+   70  /**
+   71   * The FES 2.0 filter of the request: the box (EPSG:4326, latitude first), detections since [start] (acq_at is UTC,
+   72   * "yyyy-MM-dd HH:mm:ss"), and without low confidence when [hideLow].
+   73   */
+   74  internal fun fireFilter(box: DoubleArray,start: Instant,hideLow: Boolean): String {
+   75      fun n(x: Double)=String.format(Locale.ROOT,"%.4f",x)
+   76      val low=if (hideLow) "<fes:PropertyIsNotEqualTo><fes:ValueReference>confidence</fes:ValueReference><fes:Literal>Low</fes:Literal></fes:PropertyIsNotEqualTo>" else ""
+   77      return "<fes:Filter xmlns:fes=\"http://www.opengis.net/fes/2.0\" xmlns:gml=\"http://www.opengis.net/gml/3.2\"><fes:And>"+
+-- java/sk/perun/weather/ui/Fires.kt:74
+   69  
+   70  /**
+   71   * The FES 2.0 filter of the request: the box (EPSG:4326, latitude first), detections since [start] (acq_at is UTC,
+   72   * "yyyy-MM-dd HH:mm:ss"), and without low confidence when [hideLow].
+   73   */
+   74  internal fun fireFilter(box: DoubleArray,start: Instant,hideLow: Boolean): String {
+   75      fun n(x: Double)=String.format(Locale.ROOT,"%.4f",x)
+   76      val low=if (hideLow) "<fes:PropertyIsNotEqualTo><fes:ValueReference>confidence</fes:ValueReference><fes:Literal>Low</fes:Literal></fes:PropertyIsNotEqualTo>" else ""
+   77      return "<fes:Filter xmlns:fes=\"http://www.opengis.net/fes/2.0\" xmlns:gml=\"http://www.opengis.net/gml/3.2\"><fes:And>"+
+   78          "<fes:BBOX><fes:ValueReference>msGeometry</fes:ValueReference><gml:Envelope srsName=\"urn:ogc:def:crs:EPSG::4326\">"+
+   79          "<gml:lowerCorner>${n(box[0])} ${n(box[1])}</gml:lowerCorner><gml:upperCorner>${n(box[2])} ${n(box[3])}</gml:upperCorner></gml:Envelope></fes:BBOX>"+
+-- java/sk/perun/weather/ui/Fires.kt:76
+   71   * The FES 2.0 filter of the request: the box (EPSG:4326, latitude first), detections since [start] (acq_at is UTC,
+   72   * "yyyy-MM-dd HH:mm:ss"), and without low confidence when [hideLow].
+   73   */
+   74  internal fun fireFilter(box: DoubleArray,start: Instant,hideLow: Boolean): String {
+   75      fun n(x: Double)=String.format(Locale.ROOT,"%.4f",x)
+   76      val low=if (hideLow) "<fes:PropertyIsNotEqualTo><fes:ValueReference>confidence</fes:ValueReference><fes:Literal>Low</fes:Literal></fes:PropertyIsNotEqualTo>" else ""
+   77      return "<fes:Filter xmlns:fes=\"http://www.opengis.net/fes/2.0\" xmlns:gml=\"http://www.opengis.net/gml/3.2\"><fes:And>"+
+   78          "<fes:BBOX><fes:ValueReference>msGeometry</fes:ValueReference><gml:Envelope srsName=\"urn:ogc:def:crs:EPSG::4326\">"+
+   79          "<gml:lowerCorner>${n(box[0])} ${n(box[1])}</gml:lowerCorner><gml:upperCorner>${n(box[2])} ${n(box[3])}</gml:upperCorner></gml:Envelope></fes:BBOX>"+
+   80          "<fes:PropertyIsGreaterThanOrEqualTo><fes:ValueReference>acq_at</fes:ValueReference><fes:Literal>"+AcqTime.format(start.atOffset(ZoneOffset.UTC))+
+   81          "</fes:Literal></fes:PropertyIsGreaterThanOrEqualTo>"+low+"</fes:And></fes:Filter>"
+-- java/sk/perun/weather/ui/Fires.kt:85
+   80          "<fes:PropertyIsGreaterThanOrEqualTo><fes:ValueReference>acq_at</fes:ValueReference><fes:Literal>"+AcqTime.format(start.atOffset(ZoneOffset.UTC))+
+   81          "</fes:Literal></fes:PropertyIsGreaterThanOrEqualTo>"+low+"</fes:And></fes:Filter>"
+   82  }
+   83  
+   84  /** GetFeature of GWIS: GeoJSON, only the fields the app uses (propertyName keeps the answer about 3 times smaller), newest first. */
+   85  internal fun fireUrl(latitude: Double,longitude: Double,radiusKm: Int,start: Instant,hideLow: Boolean,limit: Int=FireLimit): String =
+   86      "$GwisBase?service=WFS&version=2.0.0&request=GetFeature&typeNames=ms:all.hs.query&count=$limit&outputFormat=geojson"+
+   87          "&propertyName=id,acq_at,frp,confidence,satellite&sortBy=acq_at%20DESC&filter="+
+   88          URLEncoder.encode(fireFilter(fireBox(latitude,longitude,radiusKm),start,hideLow),"UTF-8").replace("+","%20")
+   89  
+   90  private fun parseAcq(s: String): Instant? = runCatching { LocalDateTime.parse(s.trim(),AcqTime).toInstant(ZoneOffset.UTC) }.getOrNull()
+-- java/sk/perun/weather/ui/Fires.kt:88
+   83  
+   84  /** GetFeature of GWIS: GeoJSON, only the fields the app uses (propertyName keeps the answer about 3 times smaller), newest first. */
+   85  internal fun fireUrl(latitude: Double,longitude: Double,radiusKm: Int,start: Instant,hideLow: Boolean,limit: Int=FireLimit): String =
+   86      "$GwisBase?service=WFS&version=2.0.0&request=GetFeature&typeNames=ms:all.hs.query&count=$limit&outputFormat=geojson"+
+   87          "&propertyName=id,acq_at,frp,confidence,satellite&sortBy=acq_at%20DESC&filter="+
+   88          URLEncoder.encode(fireFilter(fireBox(latitude,longitude,radiusKm),start,hideLow),"UTF-8").replace("+","%20")
+   89  
+   90  private fun parseAcq(s: String): Instant? = runCatching { LocalDateTime.parse(s.trim(),AcqTime).toInstant(ZoneOffset.UTC) }.getOrNull()
+   91  
+   92  /** Detections of a GWIS GeoJSON answer and numberMatched (null when absent); points without an ID, time or position are left out. */
+   93  internal class FireAnswer(val detections: List<FireDetection>,val matched: Int?)
+-- java/sk/perun/weather/ui/Fires.kt:182
+  177  }
+  178  
+  179  /** Detections of the period (and without low confidence when asked; the server filters too, the cache may be older than a change). */
+  180  internal fun selectDetections(all: List<FireDetection>,s: FireSettings,now: Instant): List<FireDetection> {
+  181      val from=now.minus(Duration.ofDays(s.days.toLong()))
+  182      return all.distinctBy { it.id }.filter { !it.time.isBefore(from) && !it.time.isAfter(now.plusSeconds(3600)) && !(s.hideLow && isLowConfidence(it)) }
+  183  }
+  184  
+  185  private fun cachedFireText(url: String,seconds: Long): String = String(NetCache.read(url,seconds,honourInvalidation=true) ?: fetchBytes(url),Charsets.UTF_8)
+  186  
+  187  /** Network on a background thread; the answer is cached for 30 minutes (the URL changes every hour), a manual refresh skips it. */
+-- java/sk/perun/weather/ui/Fires.kt:190
+  185  private fun cachedFireText(url: String,seconds: Long): String = String(NetCache.read(url,seconds,honourInvalidation=true) ?: fetchBytes(url),Charsets.UTF_8)
+  186  
+  187  /** Network on a background thread; the answer is cached for 30 minutes (the URL changes every hour), a manual refresh skips it. */
+  188  internal fun loadFires(l: Location,s: FireSettings): FireData {
+  189      val now=Instant.now()
+  190      val answer=parseFires(cachedFireText(fireUrl(l.latitude,l.longitude,s.radiusKm,fireQueryStart(now,s.days),s.hideLow),FireCacheSeconds))
+  191      val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
+  192      val capped=(answer.matched ?: 0)>answer.detections.size || answer.detections.size>=FireLimit
+  193      return FireData(selectDetections(answer.detections,s,now),s,now,l.latitude,l.longitude,zone,capped)
+  194  }
+  195  
+-- java/sk/perun/weather/ui/Gdacs.kt:45
+   40      val severity: String?,val current: Boolean,val url: String?,val distanceKm: Double,val bearing: Double,
+   41      val severityValue: Double?=null,val severityUnit: String?=null,
+   42  )
+   43  
+   44  /** Period (key gdacsDays, 3/7/14 days, default 7) and the types (keys gdacsVolcano, gdacsFlood, gdacsCyclone, default on); the radius is the shared area. */
+   45  internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true) {
+   46      val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone })
+   47      companion object {
+   48          val Days=listOf(3,7,14)
+   49          const val DaysKey="gdacsDays"
+   50          const val VolcanoKey="gdacsVolcano"
+-- java/sk/perun/weather/ui/Gdacs.kt:53
+   48          val Days=listOf(3,7,14)
+   49          const val DaysKey="gdacsDays"
+   50          const val VolcanoKey="gdacsVolcano"
+   51          const val FloodKey="gdacsFlood"
+   52          const val CycloneKey="gdacsCyclone"
+   53          fun read(p: SharedPreferences)=GdacsSettings(
+   54              NearbySettings.read(p).radiusKm,
+   55              p.getInt(DaysKey,7).takeIf { it in Days } ?: 7,
+   56              p.getBoolean(VolcanoKey,true),p.getBoolean(FloodKey,true),p.getBoolean(CycloneKey,true),
+   57          )
+   58          /** Only the GDACS keys: the radius is written by NearbySettings. */
+-- java/sk/perun/weather/ui/NearbyEvents.kt:35
+   30  )
+   31  /**
+   32   * Settings > Nearby events. The radius (key "radius_km", the earthquake radius of 1.6.0 builds, so an earlier choice
+   33   * carries over) is the one area of all event types: earthquakes, lightning and later fires. 2000 km is the LibreWXR limit.
+   34   */
+   35  internal data class NearbySettings(val radiusKm: Int=1000, val minMagnitude: Double=2.5, val days: Int=7) {
+   36      companion object {
+   37          val Radii=listOf(100,300,500,1000,2000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
+   38          private const val Store="perun_events"
+   39          fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(Store,Context.MODE_PRIVATE)
+   40          fun read(p: SharedPreferences)=NearbySettings(
+-- java/sk/perun/weather/ui/NearbyEvents.kt:40
+   35  internal data class NearbySettings(val radiusKm: Int=1000, val minMagnitude: Double=2.5, val days: Int=7) {
+   36      companion object {
+   37          val Radii=listOf(100,300,500,1000,2000); val Magnitudes=listOf(2.0,2.5,3.0,3.5,4.0,5.0); val Days=listOf(1,3,7)
+   38          private const val Store="perun_events"
+   39          fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences(Store,Context.MODE_PRIVATE)
+   40          fun read(p: SharedPreferences)=NearbySettings(
+   41              p.getInt("radius_km",1000).takeIf { it in Radii } ?: 1000,
+   42              p.getFloat("min_magnitude",2.5f).toDouble().let { m -> Magnitudes.firstOrNull { abs(it-m)<.01 } } ?: 2.5,
+   43              p.getInt("days",7).takeIf { it in Days } ?: 7,
+   44          )
+   45          fun write(p: SharedPreferences,s: NearbySettings) { p.edit().putInt("radius_km",s.radiusKm).putFloat("min_magnitude",s.minMagnitude.toFloat()).putInt("days",s.days).apply() }
+-- java/sk/perun/weather/ui/NearbyEvents.kt:140
+  135  internal enum class QuakeScope { Radius, Europe, World }
+  136  /** The list of one scope chip: the radius of the settings, Europe (box, settings' magnitude and period) or the world feed as it comes. */
+  137  internal fun selectScope(events: List<NearbyEvent>,scope: QuakeScope,s: NearbySettings,now: Instant): List<NearbyEvent> = when (scope) {
+  138      QuakeScope.Radius ->selectEvents(events,s,now)
+  139      QuakeScope.Europe ->selectEvents(events.filter { inEurope(it.latitude,it.longitude) },s.copy(radiusKm=Int.MAX_VALUE),now)
+  140      QuakeScope.World ->selectEvents(events,NearbySettings(Int.MAX_VALUE,WorldMinMagnitude,7),now)
+  141  }
+  142  /**
+  143   * All loaded earthquakes once for the map: the first list wins for an ID, and a USGS event that is the same earthquake
+  144   * as an EMSC one (within 90 s and 100 km) is left out, so a strong European earthquake is not drawn twice.
+  145   */
+-- java/sk/perun/weather/ui/NearbyNotify.kt:300
+  295  
+  296  /** One check of the nearby rules of a place; network errors leave everything for the next run. */
+  297  internal class NearbyFindings(val quakes: List<Pair<NearbyEvent,NotifyRule>>,val strikes: List<Pair<NotifyRule,LightningFinding>>,
+  298      val fires: List<FireFinding> = emptyList(),val gdacs: List<GdacsFinding> = emptyList())
+  299  internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant,
+  300      fireAnnounced: Map<String,Instant> = emptyMap(),hideLow: Boolean=true,gdacsAnnounced: Map<String,Pair<Int,Int>> = emptyMap()): NearbyFindings {
+  301      val quakeRules=rules.filter { it.metric==NearbyRules.Quake }
+  302      val lightRules=rules.filter { it.metric==NearbyRules.Lightning }
+  303      val quakes=if (quakeRules.isEmpty()) emptyList() else runCatching {
+  304          val s=NearbySettings(quakeRules.maxOf { it.extra.roundToInt() }.coerceAtLeast(1),quakeRules.minOf { it.threshold },1)
+  305          val source=quakeSourceFor(l.latitude,l.longitude)
+-- java/sk/perun/weather/ui/NearbyNotify.kt:304
+  299  internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,notified: Set<String>,states: Map<String,LightningRuleState?>,now: Instant,
+  300      fireAnnounced: Map<String,Instant> = emptyMap(),hideLow: Boolean=true,gdacsAnnounced: Map<String,Pair<Int,Int>> = emptyMap()): NearbyFindings {
+  301      val quakeRules=rules.filter { it.metric==NearbyRules.Quake }
+  302      val lightRules=rules.filter { it.metric==NearbyRules.Lightning }
+  303      val quakes=if (quakeRules.isEmpty()) emptyList() else runCatching {
+  304          val s=NearbySettings(quakeRules.maxOf { it.extra.roundToInt() }.coerceAtLeast(1),quakeRules.minOf { it.threshold },1)
+  305          val source=quakeSourceFor(l.latitude,l.longitude)
+  306          val body=String(fetchBytes(quakeUrl(source,l.latitude,l.longitude,s,now)),Charsets.UTF_8)
+  307          if (body.isBlank()) emptyList() else if (source==EmscSource) parseEmsc(body,l.latitude,l.longitude) else parseUsgs(body,l.latitude,l.longitude)
+  308      }.getOrNull()?.let { quakesToNotify(it,quakeRules,notified,now) }.orEmpty()
+  309      val strikes=if (lightRules.isEmpty()) emptyList() else runCatching {
+-- java/sk/perun/weather/ui/NearbyNotify.kt:317
+  312      }.getOrNull()?.let { all -> lightRules.mapNotNull { r -> lightningCheck(all,r,l.latitude,l.longitude,states[r.id],now)?.let { r to it } } }.orEmpty()
+  313      val fireRules=rules.filter { it.metric==NearbyRules.Fire }
+  314      val fires=if (fireRules.isEmpty()) emptyList() else runCatching {
+  315          // A few km more than the largest rule, so a fire at the edge is clustered whole.
+  316          val km=fireRules.maxOf { it.threshold.roundToInt() }.coerceAtLeast(1)+5
+  317          parseFires(String(fetchBytes(fireUrl(l.latitude,l.longitude,km,fireQueryStartHours(now,NearbyRules.FireWindowHours),hideLow)),Charsets.UTF_8)).detections
+  318              .filter { !(hideLow && isLowConfidence(it)) }
+  319      }.getOrNull()?.let { firesToNotify(it,fireRules,l.latitude,l.longitude,fireAnnounced,now) }.orEmpty()
+  320      val gdacsRules=rules.filter { it.metric in NearbyRules.GdacsMetrics }
+  321      val gdacs=if (gdacsRules.isEmpty()) emptyList() else runCatching {
+  322          val types=gdacsRules.mapNotNull { gdacsRuleType(it.metric) }.toSet()
+-- java/sk/perun/weather/ui/NearbyNotify.kt:318
+  313      val fireRules=rules.filter { it.metric==NearbyRules.Fire }
+  314      val fires=if (fireRules.isEmpty()) emptyList() else runCatching {
+  315          // A few km more than the largest rule, so a fire at the edge is clustered whole.
+  316          val km=fireRules.maxOf { it.threshold.roundToInt() }.coerceAtLeast(1)+5
+  317          parseFires(String(fetchBytes(fireUrl(l.latitude,l.longitude,km,fireQueryStartHours(now,NearbyRules.FireWindowHours),hideLow)),Charsets.UTF_8)).detections
+  318              .filter { !(hideLow && isLowConfidence(it)) }
+  319      }.getOrNull()?.let { firesToNotify(it,fireRules,l.latitude,l.longitude,fireAnnounced,now) }.orEmpty()
+  320      val gdacsRules=rules.filter { it.metric in NearbyRules.GdacsMetrics }
+  321      val gdacs=if (gdacsRules.isEmpty()) emptyList() else runCatching {
+  322          val types=gdacsRules.mapNotNull { gdacsRuleType(it.metric) }.toSet()
+  323          val km=gdacsRules.maxOf { it.extra.roundToInt() }.coerceAtLeast(1)
+...more
+
+== 7. Now screen alerts / events chips
+-- java/sk/perun/weather/ui/Overview.kt:226
+  222                  Text(overviewCondition(w.code),Modifier.clickable { navigation.openForecast("temperature") },style=MaterialTheme.typography.headlineSmall)
+  223                  FeelsRow(w.apparent,w.temperature,u,{ navigation.openForecast("temperature") },onHelp)
+  224              }
+  225          }
+  226          if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts(groups.first().items.firstOrNull()?.let { alertRef(it) } ?: WarningsTabFocus) },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
+  227      }
+  228  }
+  229  
+  230  @Composable private fun AlertChips(groups:List<AlertDisplayGroup>,onOpen:()->Unit,modifier:Modifier) {
+-- java/sk/perun/weather/ui/Overview.kt:230
+  226          if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts(groups.first().items.firstOrNull()?.let { alertRef(it) } ?: WarningsTabFocus) },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
+  227      }
+  228  }
+  229  
+  230  @Composable private fun AlertChips(groups:List<AlertDisplayGroup>,onOpen:()->Unit,modifier:Modifier) {
+  231      val rest=groups.drop(1)
+  232      val restRank=if(rest.isEmpty()) 0 else rest.maxOf { g -> AlertRank[g.level] ?: 0 }
+  233      Column(modifier) {
+  234          AlertChip(groups.first(),onOpen,rest.size,AlertColors[AlertLevels[restRank.coerceIn(0,3)]] ?: Grey)
+-- java/sk/perun/weather/ui/Overview.kt:234
+  230  @Composable private fun AlertChips(groups:List<AlertDisplayGroup>,onOpen:()->Unit,modifier:Modifier) {
+  231      val rest=groups.drop(1)
+  232      val restRank=if(rest.isEmpty()) 0 else rest.maxOf { g -> AlertRank[g.level] ?: 0 }
+  233      Column(modifier) {
+  234          AlertChip(groups.first(),onOpen,rest.size,AlertColors[AlertLevels[restRank.coerceIn(0,3)]] ?: Grey)
+  235      }
+  236  }
+  237  
+  238  @Composable private fun AlertChip(g:AlertDisplayGroup,onOpen:()->Unit,more:Int,moreColor:Color) {
+-- java/sk/perun/weather/ui/Overview.kt:238
+  234          AlertChip(groups.first(),onOpen,rest.size,AlertColors[AlertLevels[restRank.coerceIn(0,3)]] ?: Grey)
+  235      }
+  236  }
+  237  
+  238  @Composable private fun AlertChip(g:AlertDisplayGroup,onOpen:()->Unit,more:Int,moreColor:Color) {
+  239      val level=g.level
+  240      val color=AlertColors[level] ?: Grey
+  241      val surface=AlertSurface[level]
+  242      val shape=RoundedCornerShape(12.dp)
+
+== 8. notification small icon
+-- java/sk/perun/weather/ui/Notifications.kt:376
+  373          }
+  374          val pending=launch?.let { PendingIntent.getActivity(c,id,it,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
+  375          val b=NotificationCompat.Builder(c,channel)
+  376          if(icon!=null) b.setSmallIcon(icon) else b.setSmallIcon(R.drawable.ic_notification)
+  377          b.setContentTitle(title).setContentText(text).setColor(color)
+  378              .setContentIntent(pending).setOngoing(ongoing).setOnlyAlertOnce(ongoing).setAutoCancel(!ongoing)
+  379          if(group!=null) b.setGroup(group)

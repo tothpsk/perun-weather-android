@@ -1,0 +1,222 @@
+== VO list 2026-09 https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=VO&alertlevel=green;orange;red&fromdate=2026-09-01&todate=2026-09-10
+   bbox = null
+   features = [{"type": "Feature", "bbox": [105.4233, -6.1009, 105.4233, -6.1009], "geometry": {"type": "Point", "coordinates": [105.4233, -6.1009]}, "properties": {"eventtype": "VO", "eventid": 1000148, "episodeid": 2, "eventname": "Krakatau", "glide": "VO-2026-000171-IDN", "name": "Eruption  Krakatau", "description": "Eruption  Krakatau", "htmldescription": "Orange Eruption Krakatau in Indonesia at: 05 Sep 2026 14:30.", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/VO.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/VO.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=VO&eventid=1000148&episodeid=2", "report": "https://www.gdacs.org/report.aspx?eventid=1000148&episodeid=2&eventtype=VO", "details": "https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=VO&eventid=1000148"}, "alertlevel": "Orange", "alertscore": 2, "episodealertlevel": "Orange", "episodealertscore": 1.5, "istemporary": "false", "iscurrent": "false", "country": "Indonesia", "fromdate": "2026-09-04T21:00:00", "todate": "2026-09-05T14:30:00", "datemodified": "2026-11-26T10:26:03.81", "iso3": "IDN", "source": "DARWIN", "sourceid": "", "polygonlabel": "Centroid", "Class": "Point_Centroid", "affectedcountries": [{"iso2": "ID", "iso3": "IDN", "countryname": "Indonesia"}], "severitydata": {"severity": 0.0, "severitytext": "", "severityunit": ""}}}, {"type": "Feature", "bbox": [98.392, 3.17, 98.392, 3.17], "geometry": {"type": "Point", " ...[2779]
+   type = "FeatureCollection"
+== VO detail https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=VO&eventid=1000148
+   Class = "Point_Centroid"
+   additionalinfos = {"weeklydescription": "\nThe Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG) reported ongoing eruptive activity at Krakatau during 20-26 August. Daily ash-and-gas plumes that were a mixture of white, gray, and black colors rose 100-400 m above the summit and drifted mainly NW, W, and SW. Several webcam images showed incandescent material being ejected above the crater. The Alert Level remained at 3 (on a scale of 1-4) and the public was advised to stay 3 km away from summit.\nSource: Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG, also known as CVGHM)\n", "alertscore": "1.5", "oidvolcano": "262000", "pop100": "7767253", "pei": "4", "vei": "6", "dateweekly": "27 Aug 2026 09:30", "eruptiondetails": "Volcanic ash to flight level 500 (15000m) move w, volcanic ash to flight level 200 (6000m) move s, volcanic ash         to flight level 180 (5400m) move ese. ", "estimatedvei": "1.33"}
+   affectedcountries = [{"iso2": "ID", "iso3": "IDN", "countryname": "Indonesia"}]
+   alertlevel = "Orange"
+   alertscore = 2
+   country = "Indonesia"
+   datemodified = "2026-11-26T10:26:03.81"
+   description = "Eruption  Krakatau"
+   documents = {}
+   episodealertlevel = "Orange"
+   episodealertscore = 1.5
+   episodeid = 2
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=VO&eventid=1000148&episodeid=1"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=VO&eventid=1000148&episodeid=2"}]
+   eventid = 1000148
+   eventname = "Krakatau"
+   eventtype = "VO"
+   fromdate = "2026-09-04T21:00:00"
+   glide = "VO-2026-000171-IDN"
+   htmldescription = "Orange Eruption Krakatau in Indonesia at: 05 Sep 2026 14:30."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Orange/VO.png"
+   iconoverall = null
+   images = {"aster_images": "https://ava.jpl.nasa.gov/volcano.asp?vnum={identifiers.value:identifierid='gvp_id'}", "overviewmap": "https://www.gdacs.org/contentdata/resources/{eventtype}/{eventid}/vo{eventname|~0,4}_2.png", "overview_map_cached": "https://www.gdacs.org/contentdata/resources/VO/1000148/voKrak_1.png", "thumbnailmap_cached": "https://www.gdacs.org/contentdata/resources/VO/1000148/voKrak_1.png", "meteoimages": "https://www.gdacs.org/contentdata/resources/VO/1000148/meteo/", "mslpimages": "https://www.gdacs.org/contentdata/img/mslp/", "event_icon_map": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/VO.png", "event_icon": "https://www.gdacs.org/images/gdacs_icons/big/Orange/VO.png", "tsunami_maxheight": "https://www.gdacs.org/contentdata/resources/VO/{eventid}/tsunami/{identifiers.value:identifierid='tsoutputpath'}/P1_MAXHEIGHT_END.jpg", "tsunami_propagation": "https://www.gdacs.org/contentdata/resources/VO/{eventid}/tsunami/{identifiers.value:identifierid='tsoutputpath'}/TTT/Image.png", "thumbnailmap": "https://www.gdacs.org/contentdata/resources/VO/1000148/voKrak_1.png", "npp_icon": "https://www.gdacs.org/images/gdacs_icons/iconmap/Nuclear.png"}
+   impacts = [{"source": "DARWIN", "resource": {"impact": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=793154"}}]
+   iscurrent = "false"
+   iso3 = "IDN"
+   istemporary = "false"
+   name = "Eruption  Krakatau"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 0.0, "severitytext": "", "severityunit": ""}
+   source = "DARWIN"
+   sourceid = ""
+   todate = "2026-09-05T14:30:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=VO&eventid=1000148&episodeid=2", "report": "https://www.gdacs.org/report.aspx?eventid=1000148&episodeid=2&eventtype=VO", "media": "https://www.gdacs.org/gdacsapi/api/emm/getemmnewsbykey?eventtype=VO&eventid=1000148", "eventnews": "https://www.gdacs.org/gdacsapi/api/news/getnewsbygdacskey?eventtype=VO&eventid=1000148"}
+== VO episode https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=VO&eventid=1000148&episodeid=2
+   Class = "Point_Centroid"
+   additionalinfos = {"weeklydescription": "\nThe Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG) reported ongoing eruptive activity at Krakatau during 20-26 August. Daily ash-and-gas plumes that were a mixture of white, gray, and black colors rose 100-400 m above the summit and drifted mainly NW, W, and SW. Several webcam images showed incandescent material being ejected above the crater. The Alert Level remained at 3 (on a scale of 1-4) and the public was advised to stay 3 km away from summit.\nSource: Pusat Vulkanologi dan Mitigasi Bencana Geologi (PVMBG, also known as CVGHM)\n", "alertscore": "1.5", "oidvolcano": "262000", "pop100": "7767253", "pei": "4", "vei": "6", "dateweekly": "27 Aug 2026 09:30", "eruptiondetails": "Volcanic ash to flight level 500 (15000m) move w, volcanic ash to flight level 200 (6000m) move s, volcanic ash         to flight level 180 (5400m) move ese. ", "estimatedvei": "1.33"}
+   affectedcountries = [{"iso2": "ID", "iso3": "IDN", "countryname": "Indonesia"}]
+   alertlevel = "Orange"
+   alertscore = 2
+   country = "Indonesia"
+   datemodified = "2026-11-26T10:26:03.81"
+   description = "Eruption  Krakatau"
+   documents = {}
+   episodealertlevel = "Orange"
+   episodealertscore = 1.5
+   episodeid = 2
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=VO&eventid=1000148&episodeid=1"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=VO&eventid=1000148&episodeid=2"}]
+   eventid = 1000148
+   eventname = "Krakatau"
+   eventtype = "VO"
+   fromdate = "2026-09-04T21:00:00"
+   glide = "VO-2026-000171-IDN"
+   htmldescription = "Orange Eruption Krakatau in Indonesia at: 05 Sep 2026 14:30."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Orange/VO.png"
+   iconoverall = null
+   images = {"aster_images": "https://ava.jpl.nasa.gov/volcano.asp?vnum={identifiers.value:identifierid='gvp_id'}", "overviewmap": "https://www.gdacs.org/contentdata/resources/{eventtype}/{eventid}/vo{eventname|~0,4}_2.png", "overview_map_cached": "https://www.gdacs.org/contentdata/resources/VO/1000148/voKrak_1.png", "thumbnailmap_cached": "https://www.gdacs.org/contentdata/resources/VO/1000148/voKrak_1.png", "meteoimages": "https://www.gdacs.org/contentdata/resources/VO/1000148/meteo/", "mslpimages": "https://www.gdacs.org/contentdata/img/mslp/", "event_icon_map": "https://www.gdacs.org/images/gdacs_icons/maps/Orange/VO.png", "event_icon": "https://www.gdacs.org/images/gdacs_icons/big/Orange/VO.png", "tsunami_maxheight": "https://www.gdacs.org/contentdata/resources/VO/{eventid}/tsunami/{identifiers.value:identifierid='tsoutputpath'}/P1_MAXHEIGHT_END.jpg", "tsunami_propagation": "https://www.gdacs.org/contentdata/resources/VO/{eventid}/tsunami/{identifiers.value:identifierid='tsoutputpath'}/TTT/Image.png", "thumbnailmap": "https://www.gdacs.org/contentdata/resources/VO/1000148/voKrak_1.png", "npp_icon": "https://www.gdacs.org/images/gdacs_icons/iconmap/Nuclear.png"}
+   impacts = [{"source": "DARWIN", "resource": {"impact": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=793154"}}]
+   iscurrent = "false"
+   iso3 = "IDN"
+   istemporary = "false"
+   name = "Eruption  Krakatau"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 0.0, "severitytext": "", "severityunit": ""}
+   source = "DARWIN"
+   sourceid = ""
+   todate = "2026-09-05T14:30:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=VO&eventid=1000148&episodeid=2", "report": "https://www.gdacs.org/report.aspx?eventid=1000148&episodeid=2&eventtype=VO", "media": "https://www.gdacs.org/gdacsapi/api/emm/getemmnewsbykey?eventtype=VO&eventid=1000148", "eventnews": "https://www.gdacs.org/gdacsapi/api/news/getnewsbygdacskey?eventtype=VO&eventid=1000148"}
+== FL detail https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=FL&eventid=1103757
+   Class = "Point_Centroid"
+   additionalinfos = {}
+   affectedcountries = [{"iso2": "BR", "iso3": "BRA", "countryname": "Brazil"}]
+   alertlevel = "Orange"
+   alertscore = 2
+   country = "Brazil"
+   datemodified = "2026-07-31T17:10:19"
+   description = "Flood in Brazil"
+   documents = {}
+   episodealertlevel = "Green"
+   episodealertscore = 0.5
+   episodeid = 25
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=1"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=2"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=3"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=4"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=5"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=6"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=7"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=8"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=9"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=10"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=11"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=12"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=13"}, {"details": " ...[2866]
+   eventid = 1103757
+   eventname = ""
+   eventtype = "FL"
+   fromdate = "2026-02-03T01:00:00"
+   glide = "FL-2026-000028-BRA"
+   htmldescription = "Orange Flood in Brazil from: 03 Feb 2026 01 to: 31 Mar 2026 01."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png"
+   iconoverall = null
+   images = {"populationmap": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757/2rest.png", "floodmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757/7rest.png", "thumbnailmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757.png", "rainmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/6rest.png", "overviewmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/flood_overview_1103757.png", "overviewmap": "https://www.gdacs.org/contentdata/resources/FL/1103757/flood_overview_1103757.png", "rainimage": "https://www.gdacs.org/rainimage/2026/03/3B42RT.2026033100.7.7day.tif", "meteoimages": "https://www.gdacs.org/contentdata/resources/FL/1103757/meteo/", "mslpimages": "https://www.gdacs.org/contentdata/img/mslp/", "event_icon_map": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "event_icon": "https://www.gdacs.org/images/gdacs_icons/big/Orange/FL.png", "thumbnailmap": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757.png", "npp_icon": "https://www.gdacs.org/images/gdacs_icons/iconmap/Nuclear.png"}
+   impacts = []
+   iscurrent = "false"
+   iso3 = "BRA"
+   istemporary = "false"
+   name = "Flood in Brazil"
+   polygonlabel = "Centroid"
+   sendai = [{"latest": false, "sendaitype": "C", "sendainame": "houses damaged", "sendaivalue": "1", "country": "Brazil", "region": "Minas Gerais", "dateinsert": "2026-02-17T10:40:41.413", "description": "1 [buildings] Buildings destroyed in Muriaé, State of Minas Gerais, Brazil", "onset_date": "2026-02-10T01:00:00", "expires_date": "2026-02-10T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "B", "sendainame": "rescued", "sendaivalue": "1", "country": "Brazil", "region": "Brazil", "dateinsert": "2026-02-17T10:40:41.423", "description": "1 [people] Rescued in Jaboticatubas, State of Minas Gerais, Brazil", "onset_date": "2026-02-07T01:00:00", "expires_date": "2026-02-09T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "B", "sendainame": "affected", "sendaivalue": "1", "country": "Brazil", "region": "Brazil", "dateinsert": "2026-02-17T10:40:41.433", "description": "1 [bridge] Bridges destroyed in Sabará, State of Minas Gerais, Brazil", "onset_date": "2026-02-07T01:00:00", "expires_date": "2026-02-09T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "C", "sendainame": "houses damaged", "sendaivalue": "2", "country": "Brazil", "region": "Brazil", "dateinsert": "2026-02-17T10:40:41.443", "description": "2 [buildings] Buildings destroyed in Contagem - State of Minas Gerais, Brazil", "onset_date": "2026-02-07T01:00:00", "expires_date": "2026-02-09T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "B", "sendainame": "disp ...[28761]
+   severitydata = {"severity": 0.0, "severitytext": "Magnitude 0 ", "severityunit": ""}
+   source = "GLOFAS"
+   sourceid = "fcc81f91-2344-43e0-958a-58fb13aea0a0"
+   todate = "2026-03-31T01:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1103757&episodeid=25", "report": "https://www.gdacs.org/report.aspx?eventid=1103757&episodeid=25&eventtype=FL", "media": "https://www.gdacs.org/gdacsapi/api/emm/getemmnewsbykey?eventtype=FL&eventid=1103757", "eventnews": "https://www.gdacs.org/gdacsapi/api/news/getnewsbygdacskey?eventtype=FL&eventid=1103757"}
+== FL episode https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=25
+   Class = "Point_Centroid"
+   additionalinfos = {}
+   affectedcountries = [{"iso2": "BR", "iso3": "BRA", "countryname": "Brazil"}]
+   alertlevel = "Orange"
+   alertscore = 2
+   country = "Brazil"
+   datemodified = "2026-07-31T17:10:19"
+   description = "Flood in Brazil"
+   documents = {}
+   episodealertlevel = "Green"
+   episodealertscore = 0.5
+   episodeid = 25
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=1"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=2"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=3"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=4"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=5"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=6"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=7"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=8"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=9"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=10"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=11"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=12"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1103757&episodeid=13"}, {"details": " ...[2866]
+   eventid = 1103757
+   eventname = ""
+   eventtype = "FL"
+   fromdate = "2026-02-03T01:00:00"
+   glide = "FL-2026-000028-BRA"
+   htmldescription = "Orange Flood in Brazil from: 03 Feb 2026 01 to: 31 Mar 2026 01."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png"
+   iconoverall = null
+   images = {"populationmap": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757/2rest.png", "floodmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757/7rest.png", "thumbnailmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757.png", "rainmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/6rest.png", "overviewmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1103757/flood_overview_1103757.png", "overviewmap": "https://www.gdacs.org/contentdata/resources/FL/1103757/flood_overview_1103757.png", "rainimage": "https://www.gdacs.org/rainimage/2026/03/3B42RT.2026033100.7.7day.tif", "meteoimages": "https://www.gdacs.org/contentdata/resources/FL/1103757/meteo/", "mslpimages": "https://www.gdacs.org/contentdata/img/mslp/", "event_icon_map": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "event_icon": "https://www.gdacs.org/images/gdacs_icons/big/Orange/FL.png", "thumbnailmap": "https://www.gdacs.org/contentdata/resources/FL/1103757/dfo2026_1103757.png", "npp_icon": "https://www.gdacs.org/images/gdacs_icons/iconmap/Nuclear.png"}
+   impacts = []
+   iscurrent = "false"
+   iso3 = "BRA"
+   istemporary = "false"
+   name = "Flood in Brazil"
+   polygonlabel = "Centroid"
+   sendai = [{"latest": false, "sendaitype": "C", "sendainame": "houses damaged", "sendaivalue": "1", "country": "Brazil", "region": "Minas Gerais", "dateinsert": "2026-02-17T10:40:41.413", "description": "1 [buildings] Buildings destroyed in Muriaé, State of Minas Gerais, Brazil", "onset_date": "2026-02-10T01:00:00", "expires_date": "2026-02-10T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "B", "sendainame": "rescued", "sendaivalue": "1", "country": "Brazil", "region": "Brazil", "dateinsert": "2026-02-17T10:40:41.423", "description": "1 [people] Rescued in Jaboticatubas, State of Minas Gerais, Brazil", "onset_date": "2026-02-07T01:00:00", "expires_date": "2026-02-09T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "B", "sendainame": "affected", "sendaivalue": "1", "country": "Brazil", "region": "Brazil", "dateinsert": "2026-02-17T10:40:41.433", "description": "1 [bridge] Bridges destroyed in Sabará, State of Minas Gerais, Brazil", "onset_date": "2026-02-07T01:00:00", "expires_date": "2026-02-09T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "C", "sendainame": "houses damaged", "sendaivalue": "2", "country": "Brazil", "region": "Brazil", "dateinsert": "2026-02-17T10:40:41.443", "description": "2 [buildings] Buildings destroyed in Contagem - State of Minas Gerais, Brazil", "onset_date": "2026-02-07T01:00:00", "expires_date": "2026-02-09T01:00:00", "effective_date": null}, {"latest": false, "sendaitype": "B", "sendainame": "disp ...[28761]
+   severitydata = {"severity": 0.0, "severitytext": "Magnitude 0 ", "severityunit": ""}
+   source = "GLOFAS"
+   sourceid = "fcc81f91-2344-43e0-958a-58fb13aea0a0"
+   todate = "2026-03-31T01:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1103757&episodeid=25", "report": "https://www.gdacs.org/report.aspx?eventid=1103757&episodeid=25&eventtype=FL", "media": "https://www.gdacs.org/gdacsapi/api/emm/getemmnewsbykey?eventtype=FL&eventid=1103757", "eventnews": "https://www.gdacs.org/gdacsapi/api/news/getnewsbygdacskey?eventtype=FL&eventid=1103757"}
+== TC detail https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001256
+   Class = "Point_Centroid"
+   additionalinfos = {}
+   affectedcountries = [{"iso2": "MG", "iso3": "MDG", "countryname": "Madagascar"}, {"iso2": "MZ", "iso3": "MOZ", "countryname": "Mozambique"}]
+   alertlevel = "Red"
+   alertscore = 3
+   country = "Madagascar, Mozambique"
+   countryonland = ""
+   cyclonesurge = [{"source": "ECMWF", "data": [{"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50809", "last": true, "overall": false, "bulletinid": "28", "episodedate": "2026-02-19T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50806", "last": false, "overall": false, "bulletinid": "27", "episodedate": "2026-02-18T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50802", "last": false, "overall": false, "bulletinid": "26", "episodedate": "2026-02-18T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50800", "last": false, "overall": false, "bulletinid": "25", "episodedate": "2026-02-17T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50793", "last": false, "overall": false, "bulletinid": "24", "episodedate": "2026-02-17T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50791", "last": false, "overall": false, "bulletinid": "23", "episodedate": "2026-02-16T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50782", "last": false, "overall": false, "bulletinid": "22", "episodedate": "2026-02-16T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50780", "last": false, "overall": false, "bulletinid": "21", "episodedate": "2026-02-15T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50771", "last": false, "overall" ...[22965]
+   datemodified = "2026-07-28T16:45:25"
+   description = "Tropical Cyclone GEZANI-26"
+   documents = {}
+   episodealertlevel = "Green"
+   episodealertscore = 1.0
+   episodeid = 47
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=1"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=2"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=3"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=4"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=5"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=6"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=7"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=8"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=9"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=10"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=11"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=12"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=13"}, {"details": " ...[5396]
+   eventid = 1001256
+   eventname = "GEZANI-26"
+   eventtype = "TC"
+   fromdate = "2026-02-06T00:00:00"
+   glide = "TC-2026-000015-MDG"
+   htmldescription = "Red Tropical Cyclone GEZANI-26 in Madagascar, Mozambique from: 06 Feb 2026  to: 18 Feb 2026 ."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png"
+   iconoverall = "https://www.gdacs.org/images/gdacs_icons/maps/Red/TC.png"
+   images = {"rainmap": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/rain_1001256_47.png", "overviewmap": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/clouds_1001256_47.png", "rainaccumulationmap": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/current_rain_1001256_47.png", "thumbnailmap_cached": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/1001256_47_tn.png", "storm_surge_animation_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/outres1.gif", "storm_surge_maxheight_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/P1_MAP_END.jpg", "inundationHeight_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/run2/inundationHeight.tif.png", "stormsurge_background_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/run2/shoreline.map.png", "storm_surge_animation_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/outres1.gif", "storm_surge_maxheight_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/P1_MAP_END.jpg", "inundationHeight_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/run2/inundationHeight.tif.png", "stormsurge_background_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/run2/shoreline.map.png", "storm_surge_maxwind_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/OUT_umax.j ...[9381]
+   impacts = [{"source": "RSMC", "resource": {"timeline": "https://www.gdacs.org/gdacsapi/api/export/gettimeline?id=735243", "buffer74": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=735244", "buffer39": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=735245", "locations": "https://www.gdacs.org/gdacsapi/api/export/getlocations?id=735003"}}]
+   iscurrent = "false"
+   iso3 = "MDG"
+   istemporary = "false"
+   name = "Tropical Cyclone GEZANI-26"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 211.10976, "severitytext": "Post-tropical Depression (maximum wind speed of 211 km/h)", "severityunit": "km/h"}
+   source = "RSMC"
+   sourceid = ""
+   todate = "2026-02-18T12:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001256&episodeid=47", "report": "https://www.gdacs.org/report.aspx?eventid=1001256&episodeid=47&eventtype=TC", "media": "https://www.gdacs.org/gdacsapi/api/emm/getemmnewsbykey?eventtype=TC&eventid=1001256", "eventnews": "https://www.gdacs.org/gdacsapi/api/news/getnewsbygdacskey?eventtype=TC&eventid=1001256"}
+== TC episode https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=47
+   Class = "Point_Centroid"
+   additionalinfos = {}
+   affectedcountries = [{"iso2": "MG", "iso3": "MDG", "countryname": "Madagascar"}, {"iso2": "MZ", "iso3": "MOZ", "countryname": "Mozambique"}]
+   alertlevel = "Red"
+   alertscore = 3
+   country = "Madagascar, Mozambique"
+   countryonland = ""
+   cyclonesurge = [{"source": "ECMWF", "data": [{"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50809", "last": true, "overall": false, "bulletinid": "28", "episodedate": "2026-02-19T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50806", "last": false, "overall": false, "bulletinid": "27", "episodedate": "2026-02-18T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50802", "last": false, "overall": false, "bulletinid": "26", "episodedate": "2026-02-18T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50800", "last": false, "overall": false, "bulletinid": "25", "episodedate": "2026-02-17T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50793", "last": false, "overall": false, "bulletinid": "24", "episodedate": "2026-02-17T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50791", "last": false, "overall": false, "bulletinid": "23", "episodedate": "2026-02-16T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50782", "last": false, "overall": false, "bulletinid": "22", "episodedate": "2026-02-16T00:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50780", "last": false, "overall": false, "bulletinid": "21", "episodedate": "2026-02-15T12:00:00"}, {"url": "https://www.gdacs.org/gdacsapi/api/cyclonesurge/getdetails?id=50771", "last": false, "overall" ...[22965]
+   datemodified = "2026-07-28T16:45:25"
+   description = "Tropical Cyclone GEZANI-26"
+   documents = {}
+   episodealertlevel = "Green"
+   episodealertscore = 1.0
+   episodeid = 47
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=1"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=2"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=3"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=4"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=5"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=6"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=7"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=8"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=9"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=10"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=11"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=12"}, {"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001256&episodeid=13"}, {"details": " ...[5396]
+   eventid = 1001256
+   eventname = "GEZANI-26"
+   eventtype = "TC"
+   fromdate = "2026-02-06T00:00:00"
+   glide = "TC-2026-000015-MDG"
+   htmldescription = "Red Tropical Cyclone GEZANI-26 in Madagascar, Mozambique from: 06 Feb 2026  to: 18 Feb 2026 ."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png"
+   iconoverall = "https://www.gdacs.org/images/gdacs_icons/maps/Red/TC.png"
+   images = {"rainmap": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/rain_1001256_47.png", "overviewmap": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/clouds_1001256_47.png", "rainaccumulationmap": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/current_rain_1001256_47.png", "thumbnailmap_cached": "https://www.gdacs.org/contentdata/resources/TC/1001256/RSMC/47/1001256_47_tn.png", "storm_surge_animation_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/outres1.gif", "storm_surge_maxheight_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/P1_MAP_END.jpg", "inundationHeight_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/run2/inundationHeight.tif.png", "stormsurge_background_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/run2/shoreline.map.png", "storm_surge_animation_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/outres1.gif", "storm_surge_maxheight_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/P1_MAP_END.jpg", "inundationHeight_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/run2/inundationHeight.tif.png", "stormsurge_background_HWRF": "https://www.gdacs.org/contentdata/resources/TC/1001256/HWRF/1/final/run2/shoreline.map.png", "storm_surge_maxwind_ECMWF": "https://www.gdacs.org/contentdata/resources/TC/1001256/ECMWF/3/final/OUT_umax.j ...[9381]
+   impacts = [{"source": "RSMC", "resource": {"timeline": "https://www.gdacs.org/gdacsapi/api/export/gettimeline?id=735243", "buffer74": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=735244", "buffer39": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=735245", "locations": "https://www.gdacs.org/gdacsapi/api/export/getlocations?id=735003"}}]
+   iscurrent = "false"
+   iso3 = "MDG"
+   istemporary = "false"
+   name = "Tropical Cyclone GEZANI-26"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 211.10976, "severitytext": "Post-tropical Depression (maximum wind speed of 211 km/h)", "severityunit": "km/h"}
+   source = "RSMC"
+   sourceid = ""
+   todate = "2026-02-18T12:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001256&episodeid=47", "report": "https://www.gdacs.org/report.aspx?eventid=1001256&episodeid=47&eventtype=TC", "media": "https://www.gdacs.org/gdacsapi/api/emm/getemmnewsbykey?eventtype=TC&eventid=1001256", "eventnews": "https://www.gdacs.org/gdacsapi/api/news/getnewsbygdacskey?eventtype=TC&eventid=1001256"}
+== TC RSMC timeline https://www.gdacs.org/gdacsapi/api/export/gettimeline?id=735243
+   {"channel":{"item":[{"title":"1001256 advisory_number 1 type all","point":"-15.2 60.39 ","id":"265838","name":"GEZANI-26","storm_id":"1001256","advisory_number":"1","actual":"True","alertdecreased":"false","current":"false","latitude":"-15.2","longitude":"60.39","wind_speed":"17.59248","wind_gusts":"20.576","pressure":"1005","track_heading":"0","track_speed":"0","storm_status":["Tropical Depression","Tropical Depression"],"coordinates":"60.39 , -15.2","gisdata":"","wind39":"","wind58":"","wind74":"","wind39coordinates":"60.6110533822188,-15.2,60.610918722471,-15.1925552337795,60.6105149072898,-15.1851195378599,60.6098424286618,-15.1777019714912,60.6089021058986,-15.1703115718355,60.6076950846386,-15.1629573429564,60.6062228354514,-15.1556482448489,60.6044871520457,-15.1483931825232,60.6024901490845,-15.1412009951551,60.6002342596082,-15.1340804453172,60.5977222320707,-15.1270402083025,60.5949571269906,-15.1200888615555,60.5919423132225,-15.1132348742212,60.5886814638525,-15.1064865968276,60.5851785517234,-15.0998522511111,60.5814378445939,-15.09333992,60.5774638999396,-15.0869575377667,60.5732615593997,-15.0807128803608,60.568835942879,-15.0746135559353,60.5641924423095,-15.0686669955777,60.5593367150813,-15.0628804442556,60.5542746771502,-15.0572609519906,60.5490124958294,-15.0518153652683,60.5435565822765,-15.0465503186974,60.5379135836817,-15.041472226926,60.5320903751695,-15.0365872768267,60.5260940514225,-15.0319014199589,60.5199319180376,-15.0274203653172,60.5136114826249,-15.0231495723765,60.5071404456616,-15.0190942444402,60.5005266911094,-15.0152593223006,60.4937782768094,-15.0116494782197,60.4869034246648,-15.0082691102364,60.4799105106242,-15.0051223368084,60.472808054476,-15.0022129917944,60.4656047094691,-14.9995446197831,60.4583092517697,-14.9971204717749,60.4509305697692,-14.9949435012206,60.4434776532551,-14.9930163604235,60.4359595824581,-14.9913413973078,60.4283855169894,-14.9899206525582,60.4207646846811,-14.9887558571332,60.4131063703434,-14.9878484301565,60.4054199044528,-14.9871994771883,60.3977146517838,-14.9868097888778,60.39,-14.98667984,60.3822853482162,-14.9868097888778,60.3745800955472,-14.9871994771883,60.3668936296566,-14.9878484301565,60.3592353153189,-14.9887558571332,60.3516144830106,-14.9899206525582,60.3440404175419,-14.9913413973078,60.3365223467449,-14.9930163604235,60.3290694302308,-14.9949435012206,60.3216907482303,-14.9971204717749,60.3143952905309,-14.9995446197831,60.307191945524,-15.0022129917944,60.3000894893758,-15.0051223368084,60.2930965753352,-15.0082691102364,60.2862217231907,-15.0116494782197,60.2794733088906,-15.0152593223006,60.2728595543384,-15.0190942444402,60.2663885173751,-15.0231495723765,60.2600680819624,-15.0274203653172,60.2539059485775,-15.0319014199589,60.2479096248305,-15.0365872768267,60.2420864163183,-15.041472226926,60.2364434177235,-15.0465503186974,60.2309875041706,-15.0518153652683,60.2257253228498,-15.0572609519906,60.2206632849187,-15.0628804442556,60.2158075576905,-15.0686669
+== TC RSMC buffer74 https://www.gdacs.org/gdacsapi/api/export/getimpact?id=735244
+   {"episodeid":"TC_202602181421029170","eventid":{"namespace":"","eventtype":"TC","eventname":""},"modelname":"TC","modelrun":"202602181421029170","modelstatus":"info: processing ok","datums":[{"datum":[{"datasource":"Population","io":"o","datum_id":"1","type":"Population","scalars":{"scalar":[{"name":"SUMPOP50.0","value":"1528757","valuetype":"Int32"}]}}],"alias":"Population","id":"0","source":"Population"},{"datum":[{"datasource":"Alert Parameters","io":"o","datum_id":"1","type":"alert","scalars":{"scalar":[{"name":"SUMPOP50.0","value":"1528757","valuetype":"Int32"}]}}],"alias":"Alert Parameters","id":"1","source":"Alert Parameters"},{"datum":[{"datasource":"Input Parameters","io":"i","datum_id":"1","type":"Input Parameters","scalars":{"scalar":[{"name":"eventid","value":"1001256","valuetype":"String"},{"name":"episodeid","value":"47","valuetype":"String"},{"name":"latitude","value":"-35.63","valuetype":"String"},{"name":"longitude","value":"41.6","valuetype":"String"},{"name":"shape","value":"MULTIPOLYGON (((50.13 -18.546999999999997, 50.1453133532206 -18.546745974866997, 50.1606080494791 -18.545984208958295, 50.1758654545442 -18.544715630368596, 50.1910669796179 -18.542941784665196, 51.040020816277163 -18.429742692963078, 51.984142401085805 -18.514715630368595, 51.999397192930708 -18.515984208958297, 52.0146892695821 -18.516745974866996, 52.03 -18.516999999999996, 52.0453107304179 -18.516745974866996, 52.0606028070693 -18.515984208958297, 52.0758575989142 -18.514715630368595, 52.0910565203387 -18.512941784665195, 52.1061810537981 -18.510664833006096, 52.1212127723784 -18.507887549505995, 52.1361333622457 -18.504613317857096, 52.1509246449597 -18.500846127206298, 52.1655685996208 -18.496590567295097, 52.1800473848261 -18.4918518228677, 52.194343360406 -18.486635667354395, 52.2084391089163 -18.480948455836998, 52.2223174568589 -18.4747971173068, 52.2359614956046 -18.468189146222198, 52.2493546019937 -18.461132593378096, 52.2624804585894 -18.453636056097196, 52.2753230735571 -18.445708667755497, 52.2878668001488 -18.437360086654397, 52.3000963557659 -18.428600484253998, 52.3119968405786 -18.419440532780598, 52.3235537556794 -18.409891392224097, 52.3347530207473 -18.399964696741197, 52.3455809912031 -18.389672540481396, 52.3560244748326 -18.379027462851596, 52.3660707478598 -18.368042433239296, 52.3757075704484 -18.356730835210797, 52.3849232016146 -18.345106450205996, 52.3937064135313 -18.333183440747298, 52.4020465052079 -18.320976333185197, 52.4099333155272 -18.308499999999995, 52.4173572356258 -18.295769641681698, 52.4243092206006 -18.282800768210997, 52.4307808005288 -18.269609180162597, 52.436764090787 -18.256210949454395, 52.4422518016579 -18.242622399766798, 52.447237247211 -18.228860086654397, 52.4517143534488 -18.214940777375695, 52.455677665707 -18.200881430465095, 52.4591223553002 -18.186699175070995, 52.4620442254047 -18.172411290087098, 52.4644397161718 -18.158035183100296, 52.4663059090651 -18.143588369182595, 52.467640530416 -18.129
+== TC RSMC buffer39 https://www.gdacs.org/gdacsapi/api/export/getimpact?id=735245
+   {"episodeid":"TC_202602181420441510","eventid":{"namespace":"","eventtype":"TC","eventname":""},"modelname":"TC","modelrun":"202602181420441510","modelstatus":"info: processing ok","datums":[{"datum":[{"datasource":"Population","io":"o","datum_id":"1","type":"Population","scalars":{"scalar":[{"name":"SUMPOP50.0","value":"5795426","valuetype":"Int32"}]}}],"alias":"Population","id":"0","source":"Population"},{"datum":[{"datasource":"Alert Parameters","io":"o","datum_id":"1","type":"alert","scalars":{"scalar":[{"name":"SUMPOP50.0","value":"5795426","valuetype":"Int32"}]}}],"alias":"Alert Parameters","id":"1","source":"Alert Parameters"},{"datum":[{"datasource":"Input Parameters","io":"i","datum_id":"1","type":"Input Parameters","scalars":{"scalar":[{"name":"eventid","value":"1001256","valuetype":"String"},{"name":"episodeid","value":"47","valuetype":"String"},{"name":"latitude","value":"-35.63","valuetype":"String"},{"name":"longitude","value":"41.6","valuetype":"String"},{"name":"shape","value":"POLYGON ((70.750000000000014 -55.127999999999965, 71.001941734056615 -55.12520511436356, 71.2535765159188 -55.116823862592078, 71.50459776736642 -55.102866455949567, 71.754699657671409 -55.083349899386263, 72.0035774762056 -55.058297970819964, 72.2509280036839 -55.027741192166665, 72.4964498815899 -54.99171679215425, 72.7398439793351 -54.950268660964973, 72.980813758703619 -54.903447296762167, 73.2190656351375 -54.851309744165668, 73.454309335425492 -54.793919524752376, 73.686258251355113 -54.731346559664274, 73.914629788901408 -54.663667084420574, 74.1391457125238 -54.590963556036755, 74.3595324841533 -54.513324552562949, 74.575521596456724 -54.430844665165679, 74.786849899971315 -54.343624382882481, 74.99325992371179 -54.251769970192271, 75.194500188859379 -54.155393337547565, 75.390325515149627 -54.054611905029873, 75.580497319586982 -53.949548459290249, 75.7647839071215 -53.840331003953672, 75.942960752933388 -53.727092603665874, 76.114810775982193 -53.609971221974362, 76.280124603486215 -53.489109553241761, 76.438700826011214 -53.364654848794061, 76.59034624285691 -53.236758737517881, 76.734876097441969 -53.10557704112378, 76.872114302402025 -52.971269584301858, 77.001893654123791 -52.833999999999968, 77.12405603645847 -52.693935530061665, 77.2384526133609 -52.551246821468268, 77.344944010223315 -52.406107718431748, 77.443400483682623 -52.258695050592173, 77.5337020796918 -52.109188417578167, 77.615738779666117 -51.957769970192274, 77.689410634523313 -51.804624188488347, 77.754627886456689 -51.649937657011272, 77.811311078290572 -51.493898837471882, 77.859391150287209 -51.336697839135859, 77.898809524284914 -51.178526187204774, 77.929518175066988 -51.019576589471967, 77.951479688872709 -50.860042701537964, 77.9646673089805 -50.700118890871074, 77.969064968306611 -50.54, 77.9646673089805 -50.379881109128895, 77.951479688872709 -50.219957298461907, 77.929518175066988 -50.060423410527996, 77.898809524284914 -49.901473812795189, 77.859391150287209 -49.7433
+== TC RSMC locations https://www.gdacs.org/gdacsapi/api/export/getlocations?id=735003
+   failed: <HTTPError 404: 'Not Found'>

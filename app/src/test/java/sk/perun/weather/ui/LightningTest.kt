@@ -248,7 +248,8 @@ class LightningTest : ResourceStringsTestBase() {
         assertEquals(setOf(NearbyType.Fire),toggleType(setOf(NearbyType.Fire,NearbyType.Lightning),NearbyType.Lightning))
         assertEquals(setOf(NearbyType.Fire),toggleType(setOf(NearbyType.Fire),NearbyType.Fire))
         val p=FakePrefs()
-        assertEquals(all,readTypes(p))
+        // Disasters (GDACS) are on by default too.
+        assertEquals(all+NearbyType.Disaster,readTypes(p))
         writeTypes(p,setOf(NearbyType.Lightning))
         assertEquals(setOf(NearbyType.Lightning),readTypes(p))
         p.edit().putBoolean("showLightning",false).apply()

@@ -51,7 +51,18 @@ private val HOURLY_KEYS = listOf("is_day", "temperature_2m", "weather_code", "pr
 private class AirBundle(val now: OverviewAir, val hourlyAqi: Map<String, Double>)
 
 // Every network request in the app goes through here, so the shared cache (NetCache) applies to all screens.
-internal fun fetchBytes(url: String): ByteArray {
+/** The lowest and highest land on Earth, with a margin: the Dead Sea shore (-430 m) and Everest (8849 m). */
+internal val PlausibleElevation = -500.0..9000.0
+/** The URL without an elevation parameter outside [PlausibleElevation] (or not a number). */
+internal fun withSaneElevation(url: String): String =
+    Regex("([?&])elevation=([^&]*)(&?)").replace(url) { m ->
+        val v = m.groupValues[2].toDoubleOrNull()
+        if (v != null && v.isFinite() && v in PlausibleElevation) m.value
+        else if (m.groupValues[3].isNotEmpty()) m.groupValues[1] else ""
+    }
+
+internal fun fetchBytes(rawUrl: String): ByteArray {
+    val url = withSaneElevation(rawUrl)
     val cacheable = NetCache.cacheable(url)
     if (cacheable && !NetCache.forceNetwork) NetCache.read(url, NetCache.freshSeconds, honourInvalidation = true)?.let { return it }
     try {
@@ -65,11 +76,14 @@ internal fun fetchBytes(url: String): ByteArray {
     }
 }
 
-private fun fetchNetwork(url: String): ByteArray {
+/** A request outside the cache that waits longer for data: the detail of GDACS answers in tens of seconds. */
+internal fun fetchSlow(url: String, readTimeoutMs: Int): ByteArray = fetchNetwork(url, readTimeoutMs)
+
+private fun fetchNetwork(url: String, readTimeoutMs: Int = 15000): ByteArray {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = 15000
-        connection.readTimeout = 15000
+        connection.readTimeout = readTimeoutMs
         connection.setRequestProperty("User-Agent", "PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)")
         check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
         return connection.inputStream.use { it.readBytes() }

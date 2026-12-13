@@ -42,13 +42,16 @@ internal data class NearbyGroup(val type: NearbyType?,val items: List<NearbyItem
 
 internal val NearbyItem.itemType: NearbyType get()=when (this) {
     is NearbyItem.Quake ->NearbyType.Earthquake; is NearbyItem.Lightning ->NearbyType.Lightning; is NearbyItem.Fire ->NearbyType.Fire
+    is NearbyItem.Disaster ->NearbyType.Disaster
 }
 internal val NearbyItem.sortKm: Double get()=when (this) {
     is NearbyItem.Quake ->event.distanceKm; is NearbyItem.Lightning ->storm.nearestKm; is NearbyItem.Fire ->fire.nearestKm
+    is NearbyItem.Disaster ->event.distanceKm
 }
-/** Magnitude, strike count or detection count; null for an earthquake without a magnitude. */
+/** Magnitude, strike count, detection count or the GDACS alert level (1 green to 3 red); null for an earthquake without a magnitude. */
 internal val NearbyItem.sortStrength: Double? get()=when (this) {
     is NearbyItem.Quake ->event.magnitude; is NearbyItem.Lightning ->storm.count.toDouble(); is NearbyItem.Fire ->fire.count.toDouble()
+    is NearbyItem.Disaster ->(event.level.ordinal+1).toDouble()
 }
 /** Titles in the order of the app language: an accented letter right after its base letter, case ignored. */
 internal fun titleCollator(locale: Locale): Comparator<String> {

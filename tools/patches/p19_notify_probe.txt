@@ -1,0 +1,672 @@
+#### app/src/main/java/sk/perun/weather/ui/AlertEvents.kt
+---- lines 574-608
+  574      EventDetail(f.id,c,{ GlyphIcon(Glyph.Fire,c,22.dp) },fireTitle(place),firePill(f),fireClass(f,d.fetched),
+  575          fireCells(f,place,{ DetailTime.format(it.atZone(d.zone)) }),null,
+  576          EffisIssuer,EffisSite,f.sources+listOfNotNull(NominatimCredit.takeIf { place!=null }),DetailTime.format(d.fetched.atZone(d.zone)),onClose,onZoom)
+  577  }
+  578  
+  579  /** The alert level of GDACS as a label, as the pill of the detail: the level colour on its own tint. */
+  580  @Composable private fun LevelPill(text: String,c: Color) {
+  581      val shape=RoundedCornerShape(50)
+  582      Text(text,Modifier.clip(shape).background(c.copy(alpha=.18f)).border(1.dp,c,shape).padding(horizontal=10.dp,vertical=3.dp),fontSize=12.sp,fontWeight=FontWeight.Bold,color=c)
+  583  }
+  584  
+  585  /** A disaster: the icon of its type, the title and one line, the alert level as the label on the right, all in the colour of the level. */
+  586  @Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClick: ()->Unit) {
+  587      val color=Color(gdacsLevelArgb(e.level))
+  588      EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),gdacsPill(e,detail,list=true),onClick,pill=true)
+  589  }
+  590  
+  591  /** The opened disaster: same layout, the type as the pill in the colour of the level, the button to the GDACS report, GDACS as the issuer. */
+  592  @Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClose: ()->Unit,onZoom: ()->Unit) {
+  593      val c=Color(gdacsLevelArgb(e.level))
+  594      EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,detail,list=false),gdacsDetailNote(e),
+  595          gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=detail),e.url?.let { GdacsSource+" \u2197" to it },
+  596          GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
+  597  }
+  598  
+  599  // Credit for the place name; the map itself links the OpenStreetMap copyright.
+  600  private const val NominatimCredit="OpenStreetMap Nominatim"
+  601  
+  602  /**
+  603   * An opened row in the container of the alert detail, tinted by its colour: header with the glyph, title and pill, a
+  604   * muted line, a grid of two columns, the zoom button (and a link when there is one), issuer, sources, update time.
+  605   */
+  606  @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+  607  @Composable private fun EventDetail(id: String,c: Color,glyph: @Composable ()->Unit,title: String,pill: String,line: String?,cells: Pair<List<EventCell>,List<EventCell>>,
+  608      link: Pair<String,String>?,issuer: String,issuerSite: String?,sources: List<String>,updated: String?,onClose: ()->Unit,onZoom: ()->Unit,credit: String?=null) {
+#### app/src/main/java/sk/perun/weather/ui/Gdacs.kt
+---- lines 214-264
+  214      GdacsType.Volcano ->null
+  215  }
+  216  /**
+  217   * Where it is. A flood: region and country (its locality is the title); a volcano: locality, region and country; in the
+  218   * language of the app once the place is known, before that the country of GDACS. A cyclone: the countries it reaches, as
+  219   * GDACS names them (English).
+  220   */
+  221  internal fun gdacsRegionCell(e: GdacsEvent,place: QuakePlace?): EventCell {
+  222      if (e.type==GdacsType.Cyclone) return EventCell(EventIcon.Region,uiText(R.string.events_detail_exposed_countries),e.country.ifBlank { "\u2013" })
+  223      val country=place?.country?.takeIf { it.isNotBlank() } ?: e.country
+  224      val parts=listOfNotNull(gdacsLocality(e,place)?.takeIf { it!=gdacsTitle(e,place) },place?.region?.takeIf { it.isNotBlank() },country.takeIf { it.isNotBlank() }).distinct()
+  225      return EventCell(EventIcon.Region,uiText(R.string.events_detail_region),parts.joinToString(", ").ifEmpty { "\u2013" })
+  226  }
+  227  /** The severity text of GDACS (English) of a volcano; a cyclone has it under the title of the detail. */
+  228  internal fun gdacsSeverityCell(e: GdacsEvent): EventCell? {
+  229      if (e.type==GdacsType.Cyclone) return null
+  230      return e.severity?.let { EventCell(EventIcon.Level,uiText(R.string.events_detail_severity),it) }
+  231  }
+  232  /** Time since the start; a flood of GDACS can start in the future, then it is a forecast. */
+  233  internal fun gdacsWhen(e: GdacsEvent,now: Instant): String = if (e.from.isAfter(now)) uiText(R.string.events_gdacs_forecast) else eventAgo(e.from,now)
+  234  /** "500 km S - Filipiny - pred 3 h": distance, place (unless it is the title), time; the type is the icon of the card. */
+  235  internal fun gdacsSubtitle(e: GdacsEvent,now: Instant,direction: (Double)->String=::cardinal,place: QuakePlace?=null): String = listOfNotNull(
+  236      uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing),
+  237      gdacsPlaceLine(e,place),
+  238      gdacsWhen(e,now),
+  239  ).joinToString(" \u00B7 ")
+  240  
+  241  /** Cells of the detail: position, region (a cyclone: exposed countries), the severity text of a volcano / distance, from, to. The type is the label of the detail. */
+  242  internal fun gdacsCells(e: GdacsEvent,time: (Instant)->String,direction: (Double)->String=::cardinal,place: QuakePlace?=null,detail: GdacsDetail?=null): Pair<List<EventCell>,List<EventCell>> {
+  243      val left=listOfNotNull(
+  244          EventCell(EventIcon.Position,uiText(R.string.events_detail_position),positionText(e.latitude,e.longitude,direction)),
+  245          gdacsRegionCell(e,place),
+  246          detail?.vei?.takeIf { e.type==GdacsType.Volcano }?.let { EventCell(EventIcon.Explosivity,uiText(R.string.events_detail_vei),"VEI $it") },
+  247          detail?.deaths?.takeIf { e.type==GdacsType.Flood }?.let { EventCell(EventIcon.Deaths,uiText(R.string.events_detail_deaths),gdacsCount(it)) },
+  248          detail?.displaced?.takeIf { e.type==GdacsType.Flood }?.let { EventCell(EventIcon.Displaced,uiText(R.string.events_detail_displaced),gdacsCount(it)) },
+  249          detail?.exposed?.takeIf { e.type==GdacsType.Cyclone }?.let { EventCell(EventIcon.Population,uiText(R.string.events_detail_exposed_population),gdacsCount(it)) },
+  250          gdacsSeverityCell(e),
+  251      )
+  252      val right=listOf(
+  253          EventCell(EventIcon.Distance,uiText(R.string.events_detail_distance),uiText(R.string.ui_value_km_d66a9de4,e.distanceKm.roundToInt())+" "+direction(e.bearing)),
+  254          EventCell(EventIcon.Time,uiText(R.string.events_detail_from),time(e.from)),
+  255          EventCell(EventIcon.Time,uiText(R.string.events_detail_to),time(e.to)),
+  256      )
+  257      return left to right
+  258  }
+  259  
+  260  /** The tab refreshes disasters every 30 minutes while it is on the screen; the cache keeps a response as long. */
+  261  internal const val GdacsRefreshMs=30*60_000L
+  262  /** The publisher shown in the detail, in English as its owners word it. */
+  263  internal const val GdacsIssuer="GDACS \u2013 Global Disaster Alert and Coordination System"
+  264  
+---- lines 331-350
+  331          }
+  332          memory[key]=d
+  333          return d
+  334      }
+  335  }
+  336  /** A count with thin groups: 15632 -> "15 632". */
+  337  internal fun gdacsCount(n: Long): String = n.toString().reversed().chunked(3).joinToString("\u00A0").reversed()
+  338  /** The category of a cyclone from its maximum wind (Saffir-Simpson, km/h); TD and TB below the first category. */
+  339  internal fun gdacsCategory(e: GdacsEvent): String? =
+  340      e.severityValue?.takeIf { e.type==GdacsType.Cyclone && e.severityUnit.equals("km/h",ignoreCase=true) }?.let { k -> when {
+  341          k<63 ->uiText(R.string.events_tc_td); k<119 ->uiText(R.string.events_tc_ts)
+  342          else ->uiText(R.string.events_tc_category,when { k<154 ->1; k<178 ->2; k<209 ->3; k<252 ->4; else ->5 })
+  343      } }
+  344  /** The pill. A cyclone its category; a volcano its VEI in the list, its type in the detail; a flood its type. */
+  345  internal fun gdacsPill(e: GdacsEvent,detail: GdacsDetail?,list: Boolean): String = when (e.type) {
+  346      GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(if (list) gdacsLevelName(e.level) else gdacsTypeName(e.type))
+  347      GdacsType.Volcano ->if (list) detail?.vei?.let { "VEI $it" } ?: uiText(gdacsLevelName(e.level)) else uiText(gdacsTypeName(e.type))
+  348      GdacsType.Flood ->uiText(gdacsTypeName(e.type))
+  349  }
+  350  
+#### app/src/main/java/sk/perun/weather/ui/Notifications.kt
+---- lines 55-112
+   55  import java.time.LocalDateTime
+   56  import java.time.format.DateTimeFormatter
+   57  import java.util.Locale
+   58  import java.util.concurrent.TimeUnit
+   59  import kotlin.math.abs
+   60  import kotlin.math.cos
+   61  import kotlin.math.roundToInt
+   62  import kotlin.math.sin
+   63  
+   64  /**
+   65   * loc is "active" (follows the selected place) or a BackgroundRefresh.locationKey. Event rules keep the forecast window in hours as threshold.
+   66   * Nearby rules (NearbyRules): earthquake threshold = magnitude, extra = km; lightning threshold = km, extra = re-notify minutes;
+   67   * fire threshold = km; fire danger threshold = FireDangerClass ordinal, extra = day (0 today, 1 tomorrow).
+   68   */
+   69  internal data class NotifyRule(val id:String,val metric:String,val above:Boolean,val threshold:Double,val loc:String="active",val extra:Double=0.0)
+   70  internal data class NotificationSettings(
+   71      val enabled:Boolean,val current:Boolean,val alerts:Boolean,val alertLevel:String,val alertScope:String,
+   72      val rules:List<NotifyRule>,val daily:Boolean,val dailyHour:Int,val tomorrow:Boolean,val tomorrowHour:Int,
+   73      val alertLocations:Set<String> = emptySet(),
+   74      val currentParams:List<String> = listOf("wind","rain","uv"),
+   75      val status:Boolean=false,val statusParam:String="feels",val statusLoc:String="active",
+   76      val dailyLoc:String="active",val tomorrowLoc:String="active",
+   77      val alertsOngoing:Boolean=false,
+   78  )
+   79  private const val K_TEMP=0
+   80  private const val K_WIND=1
+   81  private const val K_RAIN=2
+   82  private const val K_SNOW=3
+   83  private const val K_PRESSURE=4
+   84  private const val K_PERCENT=5
+   85  private const val K_PLAIN=6
+   86  private const val K_KM=7
+   87  private const val K_GAS=8
+   88  private const val K_DUST=9
+   89  private const val K_POLLEN=10
+   90  private const val K_EVENT=11
+   91  private const val K_NEARBY=12
+   92  // Fire danger (EFFIS forecast) in the forecast phenomena group: once a day, from 07:00, its own notification.
+   93  private const val K_DANGER=13
+   94  private const val G_WEATHER=0
+   95  private const val G_AIR=1
+   96  private const val G_POLLEN=2
+   97  private const val G_EVENTS=3
+   98  private const val G_NEARBY=4
+   99  /** A rule metric: stored thresholds are canonical (°C, km/h, mm, cm, hPa, m, µg/m³, grains/m³); the UI converts to the chosen units. */
+  100  internal class RuleMetric(val key:String,val kind:Int,val group:Int,val decimals:Int,val band:Double,val label:()->String)
+  101  
+  102  private val SunYellow=0xFFFFD166.toInt()
+  103  private val MoonBlue=0xFF8FA8FF.toInt()
+  104  private val CloudLight=0xFFDCE3EE.toInt()
+  105  private val CloudGrey=0xFF9FB0C7.toInt()
+  106  private val CloudDark=0xFF6F7F96.toInt()
+  107  private val DropBlue=0xFF4FC3F7.toInt()
+  108  private val AirKeys=listOf("european_aqi","us_aqi","pm2_5","pm10","nitrogen_dioxide","ozone","sulphur_dioxide","carbon_monoxide","alder_pollen","birch_pollen","grass_pollen","mugwort_pollen","olive_pollen","ragweed_pollen")
+  109  private val Hm:DateTimeFormatter=DateTimeFormatter.ofPattern("HH:mm")
+  110  private val Dm:DateTimeFormatter=DateTimeFormatter.ofPattern(appPattern("d. M. HH:mm"),appLocale())
+  111  private val DayDm:DateTimeFormatter=DateTimeFormatter.ofPattern(appPattern("EEE d. M. HH:mm"),appLocale())
+  112  private val CellIcon=intArrayOf(R.id.nt_c0i,R.id.nt_c1i,R.id.nt_c2i)
+---- lines 235-292
+  235          RuleMetric("carbon_monoxide",K_GAS,G_AIR,1,100.0) {uiText(R.string.nt_metric_co)},
+  236          RuleMetric("alder_pollen",K_POLLEN,G_POLLEN,0,5.0) {PollenNames["alder"] ?: "alder"},
+  237          RuleMetric("birch_pollen",K_POLLEN,G_POLLEN,0,5.0) {PollenNames["birch"] ?: "birch"},
+  238          RuleMetric("grass_pollen",K_POLLEN,G_POLLEN,0,5.0) {PollenNames["grass"] ?: "grass"},
+  239          RuleMetric("mugwort_pollen",K_POLLEN,G_POLLEN,0,5.0) {PollenNames["mugwort"] ?: "mugwort"},
+  240          RuleMetric("ragweed_pollen",K_POLLEN,G_POLLEN,0,5.0) {PollenNames["ragweed"] ?: "ragweed"},
+  241          RuleMetric("olive_pollen",K_POLLEN,G_POLLEN,0,5.0) {PollenNames["olive"] ?: "olive"},
+  242          RuleMetric("ev_storm",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_storm)},
+  243          RuleMetric("ev_hail",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_hail)},
+  244          RuleMetric("ev_fog",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_fog)},
+  245          RuleMetric("ev_snow",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_snow)},
+  246          RuleMetric("ev_freezing",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_freezing)},
+  247          RuleMetric("ev_heavy",K_EVENT,G_EVENTS,0,0.0) {uiText(R.string.nt_ev_heavy)},
+  248          RuleMetric(NearbyRules.Danger,K_DANGER,G_EVENTS,0,0.0) {uiText(R.string.nt_nb_danger_title)},
+  249          RuleMetric(NearbyRules.Quake,K_NEARBY,G_NEARBY,1,0.0) {uiText(R.string.nt_nb_quake_title)},
+  250          RuleMetric(NearbyRules.Lightning,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_lightning_title)},
+  251          RuleMetric(NearbyRules.Fire,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.nt_nb_fire_title)},
+  252      )
+  253      val CurrentOptions=listOf("wind","gust","rain","prob","uv","humidity","pressure","cloud","visibility","dew","feels")
+  254      val StatusOptions=listOf("feels","precip","snow","prob","wind","gust","cloud","uv","humidity","dew","pressure","visibility","aqi","pm2_5","pm10","nitrogen_dioxide","ozone","sulphur_dioxide","carbon_monoxide","alder_pollen","birch_pollen","grass_pollen","mugwort_pollen","ragweed_pollen","olive_pollen")
+  255      /** Group headers (index of the first option in a group) for the status-bar picker. */
+  256      fun statusHeaders():Map<Int,String> {
+  257          val out=LinkedHashMap<Int,String>();var last=-1
+  258          StatusOptions.forEachIndexed { i,key -> val g=spec(key).group;if(g!=last) { out[i]=uiText(when(g) { G_AIR->R.string.nt_group_air2;G_POLLEN->R.string.nt_group_pollen;else->R.string.nt_group_weather });last=g } }
+  259          return out
+  260      }
+  261      val EventWindows=listOf(1,3,6)
+  262      val Levels=listOf("yellow","orange","red")
+  263      val DailyHours=listOf(5,6,7,8,9)
+  264      val TomorrowHours=listOf(17,18,19,20,21)
+  265      private const val ChCurrent="perun_current"
+  266      private const val ChAlerts="perun_alerts"
+  267      private const val ChRules="perun_rules"
+  268      private const val ChSummary="perun_summary"
+  269      private const val ChNearby="perun_nearby"
+  270      private const val SummaryWork="perun-summary-"
+  271      private const val IdCurrent=1
+  272      private const val IdStatus=5
+  273  
+  274      fun prefs(c:Context):SharedPreferences = c.applicationContext.getSharedPreferences(PrefsName,Context.MODE_PRIVATE)
+  275      fun read(p:SharedPreferences):NotificationSettings {
+  276          val rules=runCatching {
+  277              val a=JSONArray(p.getString("rules","[]") ?: "[]")
+  278              (0 until a.length()).map { val o=a.getJSONObject(it);NotifyRule(o.getString("id"),migratedRuleMetric(o.getString("metric")),o.getBoolean("above"),o.getDouble("threshold"),o.optString("loc","active").ifBlank { "active" },o.optDouble("extra",0.0)) }
+  279          }.getOrDefault(emptyList())
+  280          val defaults=listOf("wind","rain","uv")
+  281          val params=(p.getString("curParams","") ?: "").split(",").map { it.trim() }.filter { it in CurrentOptions }.take(3)
+  282          val padded=(params+defaults.filter { it !in params }).take(3)
+  283          return NotificationSettings(
+  284              p.getBoolean("enabled",false),p.getBoolean("current",false),p.getBoolean("alerts",true),
+  285              (p.getString("alertLevel","yellow") ?: "yellow").takeIf { it in Levels } ?: "yellow",(p.getString("alertScope","active") ?: "active").takeIf { it in listOf("active","all","custom") } ?: "active",
+  286              rules,p.getBoolean("daily",false),p.getInt("dailyHour",7),p.getBoolean("tomorrow",false),p.getInt("tomorrowHour",18),
+  287              p.getStringSet("alertLocations",null)?.toSet() ?: emptySet(),
+  288              padded,p.getBoolean("status",false),(p.getString("statusParam","feels") ?: "feels").takeIf { it in StatusOptions } ?: "feels",
+  289              p.getString("statusLoc","active") ?: "active",p.getString("dailyLoc","active") ?: "active",p.getString("tomorrowLoc","active") ?: "active",
+  290              p.getBoolean("alertsOngoing",false),
+  291          )
+  292      }
+---- lines 332-360
+  332          K_PERCENT->"%";K_KM->"km";K_GAS->airUnitLabel(m.key,gas);K_DUST->"µg/m³";K_POLLEN->uiText(R.string.nt_unit_pollen);else->""
+  333      }
+  334      private fun decimals(m:RuleMetric,u:WeatherUnits,gas:AirGasUnit):Int = when {
+  335          m.kind==K_PRESSURE->if(u.pressure==PressureUnit.InchesMercury) 2 else 0
+  336          m.kind==K_RAIN || m.kind==K_SNOW->if(u.precipitation==PrecipitationUnit.Imperial) 2 else 1
+  337          m.kind==K_GAS && m.key=="carbon_monoxide" && gas==AirGasUnit.Ppb->2
+  338          else->m.decimals
+  339      }
+  340      fun valueText(m:RuleMetric,v:Double,u:WeatherUnits,gas:AirGasUnit,compact:Boolean=false):String {
+  341          val x=display(m,v,u,gas);val unit=unitOf(m,u,gas);val dec=decimals(m,u,gas)
+  342          val shown=if(compact) weatherUnitNumber(x,if(x.isFinite() && abs(x-x.roundToInt())<0.05) 0 else maxOf(dec,1)) else weatherUnitNumber(x,dec)
+  343          return shown+(if(unit.isEmpty()) "" else " "+unit)
+  344      }
+  345      fun ruleLabel(r:NotifyRule,u:WeatherUnits,gas:AirGasUnit):String =
+  346          if(isNearby(r.metric) || r.metric==NearbyRules.Danger) nearbyRuleLabel(r)
+  347          else if(isEvent(r.metric)) metricLabel(r.metric)+" · "+uiText(R.string.nt_within_hours,r.threshold.toInt())
+  348          else metricLabel(r.metric)+(if(r.above) " ≥ " else " ≤ ")+valueText(spec(r.metric),r.threshold,u,gas,true)
+  349      fun paramLabel(key:String):String = when(key) {"rain"->LongMetric.Rain.label;"prob"->uiText(R.string.nt_metric_prob);else->metricLabel(key)}
+  350  
+  351      fun ensureChannels(c:Context) {
+  352          val nm=c.getSystemService(NotificationManager::class.java)
+  353          nm.createNotificationChannel(NotificationChannel(ChCurrent,uiText(R.string.nt_channel_current),NotificationManager.IMPORTANCE_LOW))
+  354          nm.createNotificationChannel(NotificationChannel(ChAlerts,uiText(R.string.nt_channel_alerts),NotificationManager.IMPORTANCE_HIGH))
+  355          nm.createNotificationChannel(NotificationChannel(ChRules,uiText(R.string.nt_channel_rules),NotificationManager.IMPORTANCE_DEFAULT))
+  356          nm.createNotificationChannel(NotificationChannel(ChSummary,uiText(R.string.nt_channel_summary),NotificationManager.IMPORTANCE_DEFAULT))
+  357          // Pops up like the warnings; the user may let it override Do Not Disturb in the system settings (no permission needed).
+  358          nm.createNotificationChannel(NotificationChannel(ChNearby,uiText(R.string.nt_channel_nearby),NotificationManager.IMPORTANCE_HIGH))
+  359      }
+  360      fun permitted(c:Context):Boolean =
+---- lines 587-619
+  587      /** Announced fire detections ("place|D:id|epoch"), apart from the earthquakes so a big fire never pushes them out. */
+  588      private const val NearbyFires="nearbyFires"
+  589      private fun dangerStateKey(r:NotifyRule,key:String)="rule_"+r.id+"_nbd_"+key
+  590      /**
+  591       * Earthquake and lightning rules of a place, in the same background run as the other rules: each earthquake is
+  592       * announced once (its ID is kept for a week), a lightning rule again only after its interval and for a newer strike.
+  593       */
+  594      // Nearby events of a place have their own group (not the one of its warnings) with a header when there are two or more.
+  595      private fun nearbyGroup(key:String)="nearby|"+key
+  596      private fun nearbySummaryId(key:String)=190000+(key.hashCode() and 0xFFF)
+  597      private suspend fun checkNearby(c:Context,l:Location,rules:List<NotifyRule>,p:SharedPreferences) {
+  598          val key=BackgroundRefresh.locationKey(l);val now=Instant.now()
+  599          val zone=runCatching { java.time.ZoneId.of(l.timezone) }.getOrNull() ?: java.time.ZoneId.systemDefault()
+  600          val entries=p.getStringSet(NearbyNotified,null)?.toSet() ?: emptySet()
+  601          val states=rules.filter { it.metric==NearbyRules.Lightning }.associate { it.id to LightningRuleState.decode(p.getString(lightningStateKey(it,key),null)) }
+  602          val fireEntries=p.getStringSet(NearbyFires,null)?.toSet() ?: emptySet()
+  603          val hideLow=FireSettings.read(NearbySettings.prefs(c)).hideLow
+  604          val found=withContext(Dispatchers.IO) {
+  605              try { loadNearbyFindings(c,l,rules,notifiedIds(entries,key),states,now,announcedDetections(fireEntries,key),hideLow) } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
+  606          } ?: return
+  607          val group=nearbyGroup(key)
+  608          fun active()=runCatching { c.getSystemService(NotificationManager::class.java).activeNotifications }.getOrNull().orEmpty()
+  609              .filter { it.notification.group==group && it.id!=nearbySummaryId(key) }
+  610          val posted=LinkedHashMap<Int,String>()
+  611          if(found.quakes.isNotEmpty() || found.strikes.isNotEmpty() || found.fires.isNotEmpty()) {
+  612              val language=appLocale().language
+  613              fun place(lat:Double,lon:Double):QuakePlace? = QuakePlaces.resolve(c,lat,lon,language).second
+  614              val shown=active().map { it.id }.toSet()
+  615              val ed=p.edit()
+  616              if(found.quakes.isNotEmpty()) {
+  617                  found.quakes.forEach { (e,_) ->
+  618                      val n=withContext(Dispatchers.IO) { quakeNotice(e,place(e.latitude,e.longitude),zone) }
+  619                      val color=magnitudeArgb(e.magnitude).toInt();val icon=glyphPicture(Glyph.SetQuake,color,72,24f)
+---- lines 631-680
+  631                      val n=withContext(Dispatchers.IO) { lightningNotice(f,l.latitude,l.longitude,place(f.nearest.latitude,f.nearest.longitude),zone) }
+  632                      val color=strikeAge(f.last,now).argb.toInt();val icon=glyphPicture(Glyph.Bolt,color,72,24f)
+  633                      show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+  634                          alert=NearbyFocusPrefix+f.nearest.id,color=color,group=group,sortKey="0"+(Long.MAX_VALUE-f.last.epochSecond),timeout=lightningTimeout(f,now),
+  635                          silent=!f.loud,subText=notifyPlace(l))
+  636                      posted[id]=n.title
+  637                  }
+  638                  ed.putString(lightningStateKey(r,key),f.state(states[r.id],now).encode())
+  639              }
+  640              // Fires: one notification per fire, named by its first announced detection; quiet updates only while it is shown.
+  641              if(found.fires.isNotEmpty()) {
+  642                  found.fires.forEach { f ->
+  643                      val id=nearbyId(key,"F|"+f.anchor)
+  644                      if(f.loud || id in shown) {
+  645                          val n=withContext(Dispatchers.IO) { fireNotice(f.fire,place(f.fire.latitude,f.fire.longitude),zone) }
+  646                          val color=fireAge(f.fire.last,now).argb.toInt();val icon=glyphPicture(Glyph.Fire,color,72,24f)
+  647                          val nearest=f.fire.detections.minBy { distanceKm(l.latitude,l.longitude,it.latitude,it.longitude) }
+  648                          show(c,ChNearby,id,n.title,"",alertView(c,icon,n.title,null),alertView(c,icon,n.title,n.detail),target="alerts",location=key,detail=n.detail,
+  649                              alert=NearbyFocusPrefix+nearest.id,color=color,group=group,sortKey="1"+(Long.MAX_VALUE-f.fire.last.epochSecond),timeout=fireTimeout(f.fire,now),
+  650                              silent=!f.loud,subText=notifyPlace(l))
+  651                          posted[id]=n.title
+  652                      }
+  653                  }
+  654                  ed.putStringSet(NearbyFires,trimNotified(fireEntries+found.fires.flatMap { f -> f.fresh.map { notifiedEntry(key,it,f.stamp) } },now,NearbyRules.KeepFireIds))
+  655              }
+  656              ed.apply()
+  657          }
+  658          postNearbySummary(c,l,active().associate { it.id to (it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()) }+posted)
+  659      }
+  660      /** The silent header of the nearby group of a place with two or more notifications: "Udalosti v okoli · Petrzalka" and their lines. */
+  661      private fun postNearbySummary(c:Context,l:Location,children:Map<Int,String>) {
+  662          val key=BackgroundRefresh.locationKey(l);val id=nearbySummaryId(key)
+  663          if(children.size<2) { NotificationManagerCompat.from(c).cancel(id);return }
+  664          val lines=children.values.filter { it.isNotBlank() }
+  665          show(c,ChNearby,id,nearbyGroupTitle(notifyPlace(l)),lines.firstOrNull().orEmpty(),null,null,target="alerts",location=key,detail=lines.joinToString("\n"),
+  666              alert=NearbyFocusPrefix,group=nearbyGroup(key),summary=true,silent=true,timeout=Duration.ofHours(NearbyRules.QuakeKeepHours).toMillis(),subText=notifyPlace(l))
+  667      }
+  668  
+  669      private fun postCurrent(c:Context,l:Location,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,gas:AirGasUnit,params:List<String>,statusParam:String?) {
+  670          val cond=overviewCondition(d.code);val t=temp(u,d.temperature)
+  671          val fg=ContextCompat.getColor(c,R.color.nt_system_text)
+  672          val icon=weatherBitmap(d.code,d.isDayFlag,96)
+  673          val small=smallView(c,icon,notifyPlace(l),cond+" · "+uiText(R.string.nt_feels,temp(u,d.apparent)),t)
+  674          val cells=params.map { glyphBitmap(it,fg,48) to paramValue(it,d,ex,u,gas) }
+  675          val hours=d.hours.map { h -> HourCell(h.time.format(Hm),weatherBitmap(h.code,h.time.hour in 7..19,56),temp(u,h.temperature),if(h.probability.isFinite() && h.probability>=10) percent(h.probability) else "") }
+  676          val big=bigView(c,icon,notifyPlace(l),cond,t,cells,hours,uiText(R.string.nt_updated,d.time.format(Hm)))
+  677          val bar=textIcon(statusParam ?: t)
+  678          show(c,ChCurrent,IdCurrent,notifyPlace(l)+" · "+t,cond,small,big,ongoing=true,icon=bar,location=BackgroundRefresh.locationKey(l))
+  679      }
+  680      private fun postStatus(c:Context,l:Location,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,param:String,short:String,air:Map<String,Double>,scale:AirQualityScale,gas:AirGasUnit) {
+---- lines 924-993
+  924  @Composable private fun RuleDialog(initial:NotifyRule?,units:WeatherUnits,gas:AirGasUnit,locations:List<Location>,onDismiss:()->Unit,onSave:(NotifyRule)->Unit) {
+  925      val first=initial?.let { Notifier.spec(it.metric) }
+  926      var group by remember { mutableStateOf(first?.group ?: G_WEATHER) }
+  927      var query by remember { mutableStateOf("") }
+  928      var metric by remember { mutableStateOf(initial?.metric ?: Notifier.Specs.first { it.group==G_WEATHER }.key) }
+  929      var above by remember { mutableStateOf(if(initial?.above==false) 1 else 0) }
+  930      var threshold by remember { mutableStateOf(
+  931          if(initial==null || first==null || first.kind==K_EVENT || first.kind==K_DANGER) "" else {
+  932              val x=Notifier.display(first,initial.threshold,units,gas)
+  933              weatherUnitNumber(x,if(x.isFinite() && abs(x-x.roundToInt())<0.005) 0 else 2)
+  934          }
+  935      ) }
+  936      var window by remember { mutableStateOf(if(initial!=null && first?.kind==K_EVENT) initial.threshold.toInt() else 3) }
+  937      // Nearby rules: magnitude and km for an earthquake, km and re-notify minutes for lightning.
+  938      val nearbyStart=initial?.takeIf { first?.kind==K_NEARBY }
+  939      var quakeMag by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Quake }?.threshold ?: NearbyRules.DefaultMagnitude) }
+  940      var quakeKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Quake }?.extra?.roundToInt() ?: NearbyRules.DefaultQuakeKm) }
+  941      var lightKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.threshold?.roundToInt() ?: NearbyRules.DefaultLightningKm) }
+  942      var renotify by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Lightning }?.extra?.roundToInt() ?: NearbyRules.DefaultRenotify) }
+  943      var fireKm by remember { mutableStateOf(nearbyStart?.takeIf { it.metric==NearbyRules.Fire }?.threshold?.roundToInt() ?: NearbyRules.DefaultFireKm) }
+  944      val dangerStart=initial?.takeIf { it.metric==NearbyRules.Danger }
+  945      var dangerClass by remember { mutableStateOf(dangerStart?.threshold?.roundToInt() ?: NearbyRules.DefaultDangerClass.ordinal) }
+  946      var dangerDay by remember { mutableStateOf(dangerStart?.extra?.roundToInt() ?: NearbyRules.DefaultDangerDay) }
+  947      var loc by remember { mutableStateOf(initial?.loc ?: "active") }
+  948      val m=Notifier.spec(metric);val event=m.kind==K_EVENT;val nearby=m.kind==K_NEARBY;val danger=m.kind==K_DANGER
+  949      val parsed=threshold.replace(',','.').toDoubleOrNull()
+  950      val candidates=Notifier.Specs.filter { it.group==group && (query.isBlank() || it.label().contains(query.trim(),ignoreCase=true)) }
+  951      val fieldColors=OutlinedTextFieldDefaults.colors(focusedTextColor=DialogText,unfocusedTextColor=DialogText,focusedBorderColor=DialogAccent,unfocusedBorderColor=DialogEdge,focusedLabelColor=DialogAccent,unfocusedLabelColor=DialogMuted,cursorColor=DialogAccent)
+  952      AlertDialog(onDismissRequest=onDismiss,containerColor=DialogPanel,titleContentColor=DialogText,textContentColor=DialogText,
+  953          title={ Text(uiText(if(initial==null) R.string.nt_rule_add else R.string.nt_rule_edit)) },
+  954          text={
+  955              Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+  956                  PerunChips(listOf(uiText(R.string.nt_group_weather),uiText(R.string.nt_group_air2),uiText(R.string.nt_group_pollen),uiText(R.string.nt_group_events),uiText(R.string.nt_group_nearby)),group,{ g ->
+  957                      group=g;query="";metric=Notifier.Specs.first { it.group==g }.key;threshold=""
+  958                  })
+  959                  if(Notifier.Specs.count { it.group==group }>8) OutlinedTextField(value=query,onValueChange={ query=it },singleLine=true,label={ Text(uiText(R.string.nt_rule_search)) },colors=fieldColors,modifier=Modifier.fillMaxWidth())
+  960                  if(candidates.isEmpty()) Text(uiText(R.string.nt_empty_search),color=DialogMuted,style=MaterialTheme.typography.bodySmall)
+  961                  else PerunChips(candidates.map { it.label() },candidates.indexOfFirst { it.key==metric },{ i -> metric=candidates[i].key;threshold="" })
+  962                  HorizontalDivider(color=DialogEdge)
+  963                  if(nearby) {
+  964                      val muted=MaterialTheme.typography.labelLarge
+  965                      if(metric==NearbyRules.Quake) {
+  966                          Text(uiText(R.string.nt_nb_magnitude),style=muted,color=DialogMuted)
+  967                          PerunChips(NearbyRules.Magnitudes.map { magnitudeText(it) },NearbyRules.Magnitudes.indexOfFirst { abs(it-quakeMag)<0.01 },{ quakeMag=NearbyRules.Magnitudes[it] })
+  968                          Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
+  969                          PerunChips(NearbyRules.QuakeKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.QuakeKm.indexOf(quakeKm),{ quakeKm=NearbyRules.QuakeKm[it] })
+  970                      } else if(metric==NearbyRules.Fire) {
+  971                          Text(uiText(R.string.nt_nb_fire_distance),style=muted,color=DialogMuted)
+  972                          PerunChips(NearbyRules.FireKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.FireKm.indexOf(fireKm),{ fireKm=NearbyRules.FireKm[it] })
+  973                      } else {
+  974                          Text(uiText(R.string.nt_nb_distance),style=muted,color=DialogMuted)
+  975                          PerunChips(NearbyRules.LightningKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.LightningKm.indexOf(lightKm),{ lightKm=NearbyRules.LightningKm[it] })
+  976                          Text(uiText(R.string.nt_nb_renotify),style=muted,color=DialogMuted)
+  977                          PerunChips(NearbyRules.RenotifyMinutes.map { uiText(R.string.nt_nb_minutes,it) },NearbyRules.RenotifyMinutes.indexOf(renotify),{ renotify=NearbyRules.RenotifyMinutes[it] })
+  978                      }
+  979                      Text(uiText(when(metric) { NearbyRules.Fire->R.string.nt_nb_fire_note;else->R.string.nt_nb_note }),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
+  980                  } else if(danger) {
+  981                      val muted=MaterialTheme.typography.labelLarge
+  982                      Text(uiText(R.string.nt_nb_danger_class),style=muted,color=DialogMuted)
+  983                      PerunChips(NearbyRules.DangerClasses.map { uiText(it.label) },NearbyRules.DangerClasses.indexOfFirst { it.ordinal==dangerClass },{ dangerClass=NearbyRules.DangerClasses[it].ordinal })
+  984                      Text(uiText(R.string.nt_nb_danger_day),style=muted,color=DialogMuted)
+  985                      PerunChips(listOf(uiText(R.string.nt_nb_day_today),uiText(R.string.nt_nb_day_tomorrow)),dangerDay.coerceIn(0,1),{ dangerDay=it })
+  986                      Text(uiText(R.string.nt_nb_danger_note),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
+  987                  } else if(event) {
+  988                      Text(uiText(R.string.nt_rule_window),style=MaterialTheme.typography.labelLarge,color=DialogMuted)
+  989                      PerunChips(Notifier.EventWindows.map { uiText(R.string.nt_hours_n,it) },Notifier.EventWindows.indexOf(window).coerceAtLeast(0),{ window=Notifier.EventWindows[it] })
+  990                      Text(uiText(R.string.nt_events_note),style=MaterialTheme.typography.bodySmall,color=DialogMuted)
+  991                  } else Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+  992                      PerunChips(listOf("≥","≤"),above,{ above=it })
+  993                      OutlinedTextField(value=threshold,onValueChange={ threshold=it },singleLine=true,modifier=Modifier.weight(1f),
+---- lines 995-1030
+  995                  }
+  996                  Text(uiText(R.string.nt_location),style=MaterialTheme.typography.labelLarge,color=DialogMuted)
+  997                  val chosen=loc.split(";").filter { it.isNotBlank() }
+  998                  (listOf("active" to uiText(R.string.nt_loc_active))+pickerLocations(locations).map { BackgroundRefresh.locationKey(it) to pickerName(it) }).forEach { (k,name) ->
+  999                      Row(Modifier.fillMaxWidth().heightIn(min=40.dp).clickable { val next=if(k in chosen) chosen-k else chosen+k;if(next.isNotEmpty()) loc=next.joinToString(";") },verticalAlignment=Alignment.CenterVertically) {
+ 1000                          Checkbox(checked=k in chosen,onCheckedChange=null,colors=CheckboxDefaults.colors(checkedColor=DialogAccent,uncheckedColor=DialogMuted,checkmarkColor=DialogPanel))
+ 1001                          Text(name,Modifier.padding(start=8.dp),color=DialogText)
+ 1002                      }
+ 1003                  }
+ 1004              }
+ 1005          },
+ 1006          confirmButton={ TextButton(enabled=event || nearby || danger || parsed!=null,onClick={
+ 1007              val id=initial?.id ?: java.lang.Long.toString(System.currentTimeMillis(),36)
+ 1008              if(nearby) onSave(when(metric) {
+ 1009                  NearbyRules.Quake->NotifyRule(id,metric,true,quakeMag,loc,quakeKm.toDouble())
+ 1010                  NearbyRules.Fire->NotifyRule(id,metric,true,fireKm.toDouble(),loc,0.0)
+ 1011                  else->NotifyRule(id,metric,true,lightKm.toDouble(),loc,renotify.toDouble())
+ 1012              })
+ 1013              else if(danger) onSave(NotifyRule(id,metric,true,dangerClass.toDouble(),loc,dangerDay.toDouble()))
+ 1014              else {
+ 1015                  val value=if(event) window.toDouble() else Notifier.toCanonical(m,parsed ?: 0.0,units,gas)
+ 1016                  onSave(NotifyRule(id,metric,event || above==0,value,loc))
+ 1017              }
+ 1018          }) { Text(uiText(R.string.nt_rule_save),color=if(event || nearby || danger || parsed!=null) DialogAccent else DialogMuted) } },
+ 1019          dismissButton={ TextButton(onClick=onDismiss) { Text(uiText(R.string.ui_zrusit_520e257a),color=DialogMuted) } })
+ 1020  }
+ 1021  
+ 1022  @Composable internal fun NotificationSettingsPane() {
+ 1023      val context=LocalContext.current
+ 1024      val p=remember(context) { Notifier.prefs(context) }
+ 1025      val s=rememberNotificationSettings()
+ 1026      val bg=rememberBackgroundRefresh()
+ 1027      val units=rememberForecastPreferences().units
+ 1028      val gas=rememberAirPreferences().gas
+ 1029      val locations=remember(context) { LocationStore(context).load() }
+ 1030      val permittedNow=rememberOnResume { Notifier.permitted(context) }
+#### app/src/test/java/sk/perun/weather/ui/GdacsDetailTest.kt
+---- lines 19-50
+   19          assertEquals(6,a.detail.vei); assertEquals(96L,a.detail.deaths); assertEquals(15632L,a.detail.displaced)
+   20          assertEquals("https://www.gdacs.org/gdacsapi/api/export/getimpact?id=1",a.buffer74)
+   21          val none=parseGdacsDetail("{\"properties\":{\"additionalinfos\":{},\"sendai\":[{\"sendainame\":\"affected\",\"sendaivalue\":\"1\"}]}}").detail
+   22          assertNull(none.vei); assertNull(none.deaths); assertNull(none.displaced)
+   23      }
+   24  
+   25      @Test fun populationAndTrack() {
+   26          assertEquals(1528757L,parseGdacsPopulation("{\"datums\":[{\"datum\":[{\"scalars\":{\"scalar\":[{\"name\":\"SUMPOP50.0\",\"value\":\"1528757\"}]}}]}]}"))
+   27          assertNull(parseGdacsPopulation("{}"))
+   28          val g="{\"features\":[{\"geometry\":{\"type\":\"Point\",\"coordinates\":[1,2]},\"properties\":{\"Class\":\"Point_Centroid\"}},{\"geometry\":{\"type\":\"LineString\",\"coordinates\":[[-166.0,-10.2],[-166.0,-10.9]]},\"properties\":{\"Class\":\"Line_Line_0\"}}]}"
+   29          assertEquals(listOf(listOf(-10.2 to -166.0,-10.9 to -166.0)),parseGdacsTrack(g))
+   30      }
+   31  
+   32      @Test fun pillsAndCells() {
+   33          assertEquals("Kat. 1",gdacsPill(ev(GdacsType.Cyclone,148.1),null,true)); assertEquals("Kat. 4",gdacsPill(ev(GdacsType.Cyclone,211.1),null,false))
+   34          assertEquals("TB",gdacsPill(ev(GdacsType.Cyclone,90.0),null,true)); assertEquals("TD",gdacsPill(ev(GdacsType.Cyclone,50.0),null,true))
+   35          assertEquals("VEI 6",gdacsPill(ev(GdacsType.Volcano),GdacsDetail(vei=6),true)); assertEquals("Sopka",gdacsPill(ev(GdacsType.Volcano),GdacsDetail(vei=6),false))
+   36          assertEquals("Oran\u017eov\u00e1",gdacsPill(ev(GdacsType.Volcano),null,true)); assertEquals("Povode\u0148",gdacsPill(ev(GdacsType.Flood),null,false))
+   37          val flood=gdacsCells(ev(GdacsType.Flood),{ it.toString() },letters,null,GdacsDetail(deaths=96,displaced=15632)).first
+   38          assertEquals(listOf("Poloha","Regi\u00f3n","Obete","Vys\u00eddlen\u00ed"),flood.map { it.label }); assertEquals("15\u00A0632",flood[3].value)
+   39          assertEquals(listOf("Poloha","Zasiahnut\u00e9 krajiny","Zasiahnut\u00e9 obyvate\u013estvo"),gdacsCells(ev(GdacsType.Cyclone,148.0),{ it.toString() },letters,null,GdacsDetail(exposed=1528757)).first.map { it.label })
+   40          assertEquals(listOf("Poloha","Regi\u00f3n","Max. explozivita"),gdacsCells(ev(GdacsType.Volcano),{ it.toString() },letters,null,GdacsDetail(vei=6)).first.map { it.label })
+   41          assertEquals("500 km S \u00b7 Brazil \u00b7 pred 1 h",gdacsSubtitle(ev(GdacsType.Cyclone,148.0),now,letters))
+   42      }
+   43  
+   44      @Test fun theTrackGoesToTheMap() {
+   45          val e=ev(GdacsType.Cyclone,148.0)
+   46          val o=gdacsMapItems(listOf(e),setOf(e.id),mapOf(e.id to GdacsDetail(track=listOf(listOf(1.0 to 2.0,3.0 to 4.0))))).single()
+   47          assertEquals(1,o.getJSONArray("trk").length()); assertEquals(3.0,o.getJSONArray("trk").getJSONArray(0).getJSONArray(1).getDouble(0),0.0)
+   48          assertTrue(!gdacsMapItems(listOf(e),setOf(e.id)).single().has("trk"))
+   49      }
+   50  }
+#### app/src/test/java/sk/perun/weather/ui/GdacsPlaceTest.kt
+---- lines 42-70
+   42      @Test fun theDetailGetsTheLocalityAndTheWind() {
+   43          val (left,_)=gdacsCells(ev(GdacsType.Flood,country="Philippines"),{ it.toString() },letters,legazpi)
+   44          assertEquals(listOf("Poloha","Regi\u00f3n"),left.map { it.label })
+   45          // The locality is the title of a flood, so the region is the region and the country, in the language of the app.
+   46          assertEquals("Bicol, Filip\u00edny",left[1].value)
+   47          // Not known yet: the country of GDACS.
+   48          val bare=gdacsCells(ev(GdacsType.Flood,country="Philippines"),{ it.toString() },letters).first
+   49          assertEquals(listOf("Poloha","Regi\u00f3n"),bare.map { it.label }); assertEquals("Philippines",bare[1].value)
+   50          // A cyclone: the text of GDACS is the line under the title, the wind speed is added only when the text does not have it.
+   51          val text="Intense Tropical Cyclone (maximum wind speed of 243 km/h)"
+   52          assertEquals(text,gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h",severity=text)))
+   53          assertEquals("Storm \u00b7 Max. vietor: 243 km/h",gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h",severity="Storm")))
+   54          assertEquals("Max. vietor: 243 km/h",gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=243.4,unit="km/h")))
+   55          assertEquals("Storm",gdacsDetailNote(ev(GdacsType.Cyclone,name="X",value=67.5,unit="m/s",severity="Storm")))
+   56          assertNull(gdacsDetailNote(ev(GdacsType.Cyclone,name="X"))); assertNull(gdacsSeverityCell(ev(GdacsType.Cyclone,name="X",severity="Storm")))
+   57          // A volcano: its name is the title, so the region starts with the locality; its severity text stays a cell.
+   58          val volcano=gdacsCells(ev(GdacsType.Volcano,name="Mayon",country="Philippines",severity="Eruption"),{ it.toString() },letters,legazpi).first
+   59          assertEquals(listOf("Poloha","Regi\u00f3n","Sila"),volcano.map { it.label }); assertEquals("Legazpi, Bicol, Filip\u00edny",volcano[1].value)
+   60      }
+   61  
+   62      @Test fun theNumberAndTheUnitAreRead() {
+   63          val json="{\"features\":[{\"geometry\":{\"type\":\"Point\",\"coordinates\":[123.7,13.1]},\"properties\":{\"eventtype\":\"TC\",\"eventid\":1001353,\"episodeid\":3,\"alertlevel\":\"Orange\",\"eventname\":\"BERTRAND-27\",\"country\":\"\",\"fromdate\":\"2026-12-10T06:00:00\",\"todate\":\"2026-12-12T06:00:00\",\"iscurrent\":\"true\",\"severitydata\":{\"severity\":243.4,\"severitytext\":\"Intense Tropical Cyclone (maximum wind speed of 243 km/h)\",\"severityunit\":\"km/h\"}}}]}"
+   64          val e=parseGdacs(json,48.15,17.11).events.single()
+   65          assertEquals(243.4,e.severityValue!!,1e-9); assertEquals("km/h",e.severityUnit)
+   66          assertTrue(e.severity!!.startsWith("Intense"))
+   67      }
+   68  
+   69      @Test fun theNoteAndThePopup() {
+   70          assertEquals("Poloha je pribli\u017en\u00e1: ide o okolie bodu, zaplaven\u00e9 \u00fazemie m\u00f4\u017ee by\u0165 v\u00e4\u010d\u0161ie.",gdacsDetailNote(ev(GdacsType.Flood)))
+#### app/src/test/java/sk/perun/weather/ui/NearbyNotifyTest.kt
+---- lines 10-52
+   10  import java.time.ZoneOffset
+   11  import java.time.ZoneId
+   12  import kotlin.math.cos
+   13  
+   14  class NearbyNotifyTest : ResourceStringsTestBase() {
+   15      // Bratislava.
+   16      private val lat=48.15; private val lon=17.11
+   17      private val now=Instant.parse("2026-12-05T15:04:00Z")
+   18      private val zone=ZoneId.of("Europe/Bratislava")
+   19      private fun min(m: Long)=now.minusSeconds(m*60)
+   20      private fun quake(id: String,mag: Double?,km: Double,ago: Long)=
+   21          NearbyEvent(NearbyKind.Earthquake,id,min(ago),49.0,15.0,km,315.0,"CZECH REPUBLIC",mag,5.0,EmscSource)
+   22      /** A strike x km east and y km north of the location. */
+   23      private fun at(x: Double,y: Double,ago: Long)=Strike(min(ago),lat+y/111.2,lon+x/(111.2*cos(Math.toRadians(lat))),"MTG-I1")
+   24      private val quakeRule=NotifyRule("q",NearbyRules.Quake,true,3.0,"active",300.0)
+   25      private val lightRule=NotifyRule("l",NearbyRules.Lightning,true,25.0,"active",30.0)
+   26  
+   27      @Test fun quakeRuleEvaluation() {
+   28          assertTrue(quakeMatches(quake("a",3.0,300.0,10),quakeRule))
+   29          // The magnitude as shown: 2,96 shows as 3,0 and counts.
+   30          assertTrue(quakeMatches(quake("a",2.96,100.0,10),quakeRule))
+   31          assertFalse(quakeMatches(quake("a",2.9,100.0,10),quakeRule))
+   32          assertFalse(quakeMatches(quake("a",4.0,300.5,10),quakeRule))
+   33          assertFalse(quakeMatches(quake("a",null,10.0,10),quakeRule))
+   34          val events=listOf(quake("old",5.0,50.0,25*60),quake("weak",2.0,50.0,5),quake("far",5.0,900.0,5),quake("a",3.4,200.0,30),quake("b",4.1,80.0,10))
+   35          // Newest first, only matching and recent ones.
+   36          assertEquals(listOf("b","a"),quakesToNotify(events,listOf(quakeRule),emptySet(),now).map { it.first.id })
+   37          // A second rule farther away catches "far"; each earthquake once even when two rules match.
+   38          val wide=NotifyRule("w",NearbyRules.Quake,true,4.5,"active",1000.0)
+   39          val both=quakesToNotify(events,listOf(quakeRule,wide),emptySet(),now)
+   40          assertEquals(listOf("far","b","a"),both.map { it.first.id }); assertEquals("w",both[0].second.id); assertEquals("q",both[1].second.id)
+   41          // Lightning rules do not notify earthquakes.
+   42          assertTrue(quakesToNotify(events,listOf(lightRule),emptySet(),now).isEmpty())
+   43          // At most three in one run.
+   44          val many=(1..6).map { quake("m$it",3.5,100.0,it.toLong()) }
+   45          assertEquals(NearbyRules.MaxQuakesPerRun,quakesToNotify(many,listOf(quakeRule),emptySet(),now).size)
+   46      }
+   47  
+   48      @Test fun eachQuakeOnce() {
+   49          val events=listOf(quake("a",3.4,200.0,30),quake("b",4.1,80.0,10))
+   50          val first=quakesToNotify(events,listOf(quakeRule),emptySet(),now)
+   51          var stored=trimNotified(first.map { notifiedEntry("home",it.first.id,now) },now)
+   52          assertEquals(setOf("a","b"),notifiedIds(stored,"home"))
+---- lines 116-223
+  116          assertEquals("4. 12. 23:34 · 214 km SZ · hĺbka 2 km\nSlabé zemetrasenie – mohli ho pocítiť niektorí ľudia",q.detail)
+  117          // Without Nominatim: the EMSC region; without the depth: no depth.
+  118          val noDepth=quakeNotice(e.copy(depthKm=null,magnitude=2.4),null,zone,letters)
+  119          assertEquals("Zemetrasenie M 2,4 · CZECH REPUBLIC",noDepth.title)
+  120          assertEquals("4. 12. 23:34 · 214 km SZ\nMikro až slabé zemetrasenie – väčšinou ho nebolo cítiť",noDepth.detail)
+  121          val s=Strike(Instant.parse("2026-12-05T15:02:00Z"),lat-12.7/111.2,lon+12.7/(111.2*cos(Math.toRadians(lat))),"MTG-I1")
+  122          val f=LightningFinding(s,s.time,24,true)
+  123          val l=lightningNotice(f,lat,lon,QuakePlace("Trnava","Trnavský kraj","Slovensko"),zone,letters)
+  124          assertEquals("Blesky 18 km JV · Trnava",l.title)
+  125          assertEquals("Posledný blesk 16:02 · 24 bleskov za 30 min\nÚdaje môžu meškať až 30 min",l.detail)
+  126          assertEquals("Blesky 18 km JV",lightningNotice(f,lat,lon,null,zone,letters).title)
+  127          assertEquals("Posledný blesk 16:02 · 3 blesky za 30 min\nÚdaje môžu meškať až 30 min",lightningNotice(f.copy(count=3),lat,lon,null,zone,letters).detail)
+  128          assertEquals("Udalosti v okolí · Petržalka",nearbyGroupTitle("Petržalka"))
+  129          assertEquals("Tučapy, Česko",notifyEventPlace("Tučapy","Česko")); assertEquals("Česko",notifyEventPlace("Česko","Česko"))
+  130          assertEquals("Zemetrasenie · M ≥ 3,0 · do 300 km",nearbyRuleLabel(quakeRule))
+  131          assertEquals("Blesk · do 25 km · znova najskôr o 30 min",nearbyRuleLabel(lightRule))
+  132          // The tap opens Nearby events with the event.
+  133          assertEquals("x",nearbyFocus(NearbyFocusPrefix+"x")); assertNull(nearbyFocus("cap|123")); assertNull(nearbyFocus(null)); assertNull(nearbyFocus(NearbyFocusPrefix))
+  134          assertTrue(NearbyRules.isNearby(NearbyRules.Quake)); assertFalse(NearbyRules.isNearby("ev_storm"))
+  135      }
+  136  
+  137      // Fires: a detection x km east and y km north of the location.
+  138      private fun fd(id: String,x: Double,y: Double,ago: Long,frp: Double?=2.0)=
+  139          FireDetection("D:$id",min(ago),lat+y/111.195,lon+x/(111.195*cos(Math.toRadians(lat))),frp,"Nominal","NOAA-20/VIIRS")
+  140      private val fireRule=NotifyRule("f",NearbyRules.Fire,true,25.0)
+  141      private val compass={ b: Double -> if (b<45 || b>=315) "S" else if (b<135) "V" else if (b<225) "J" else "Z" }
+  142  
+  143      @Test fun firesNotifyOncePerFire() {
+  144          val a=listOf(fd("1",10.0,0.0,200),fd("2",11.0,0.0,190))
+  145          val first=firesToNotify(a,listOf(fireRule),lat,lon,emptyMap(),now).single()
+  146          assertTrue(first.loud); assertEquals("D:1",first.anchor); assertEquals(listOf("D:1","D:2"),first.fresh); assertEquals(now,first.stamp)
+  147          // Too far, too old, or no fire rule: nothing.
+  148          assertTrue(firesToNotify(listOf(fd("x",30.0,0.0,60)),listOf(fireRule),lat,lon,emptyMap(),now).isEmpty())
+  149          assertTrue(firesToNotify(listOf(fd("x",5.0,0.0,25*60)),listOf(fireRule),lat,lon,emptyMap(),now).isEmpty())
+  150          assertTrue(firesToNotify(a,listOf(lightRule),lat,lon,emptyMap(),now).isEmpty())
+  151          // The same detections again: nothing.
+  152          val announced=first.fresh.associateWith { now }
+  153          assertTrue(firesToNotify(a,listOf(fireRule),lat,lon,announced,now).isEmpty())
+  154          // A new detection of that fire 2 h later: a silent update of the same notification, the old stamp kept.
+  155          val later=now.plusSeconds(2*3600)
+  156          val grown=a+FireDetection("D:3",later.minusSeconds(600),a[1].latitude,a[1].longitude+0.01,5.0,"High","S-NPP/VIIRS")
+  157          val silent=firesToNotify(grown,listOf(fireRule),lat,lon,announced,later).single()
+  158          assertFalse(silent.loud); assertEquals("D:1",silent.anchor); assertEquals(listOf("D:3"),silent.fresh); assertEquals(now,silent.stamp)
+  159          // New detections 12 h after the loud notification sound again, still under the same anchor.
+  160          val next=now.plusSeconds(12*3600)
+  161          val flare=listOf(fd("1",10.0,0.0,200),FireDetection("D:4",next.minusSeconds(600),a[0].latitude,a[0].longitude,1.0,"High","NOAA-21/VIIRS"))
+  162          val loud=firesToNotify(flare,listOf(fireRule),lat,lon,announced,next).single()
+  163          assertTrue(loud.loud); assertEquals("D:1",loud.anchor); assertEquals(next,loud.stamp)
+  164          // The nearest rule decides; at most three fires, newest first.
+  165          val many=(1..5).map { fd("m$it",3.0*it*2,0.0,60L*it) }
+  166          val wide=NotifyRule("w",NearbyRules.Fire,true,100.0)
+  167          val got=firesToNotify(many,listOf(wide,NotifyRule("n",NearbyRules.Fire,true,10.0)),lat,lon,emptyMap(),now)
+  168          assertEquals(listOf("D:m1","D:m2","D:m3"),got.map { it.anchor }); assertEquals(listOf("n","w","w"),got.map { it.rule.id })
+  169      }
+  170  
+  171      @Test fun announcedDetectionsPerPlace() {
+  172          val e=setOf(notifiedEntry("p","D:1",now),notifiedEntry("p","D:1",now.minusSeconds(60)),notifiedEntry("q","D:2",now),"p|broken")
+  173          assertEquals(mapOf("D:1" to now),announcedDetections(e,"p"))
+  174          val many=(1..10).map { notifiedEntry("p","D:$it",now.minusSeconds(it*60L)) }
+  175          assertEquals(3,trimNotified(many,now,3).size)
+  176      }
+  177  
+  178      @Test fun fireNoticeText() {
+  179          val f=firesOf(listOf(fd("1",0.0,28.0,180,3.2),fd("2",0.5,28.5,170,12.4)),lat,lon).single()
+  180          val n=fireNotice(f,QuakePlace("Senec","Bratislavský kraj","Slovensko"),ZoneOffset.UTC,compass)
+  181          assertEquals("Požiar 28 km S · Senec · 12:14",n.title)
+  182          assertEquals("2 detekcie · najvyššia 12,4 MW\nSatelitná detekcia, meškanie asi 3 h",n.detail)
+  183          assertEquals("Požiar 28 km S · 12:14",fireNotice(f,null,ZoneOffset.UTC,compass).title)
+  184      }
+  185  
+  186      @Test fun dangerRules() {
+  187          val today=LocalDate.of(2026,12,5)
+  188          val tomorrowRule=NotifyRule("d",NearbyRules.Danger,true,FireDangerClass.VeryHigh.ordinal.toDouble(),"active",1.0)
+  189          val todayRule=tomorrowRule.copy(id="t",threshold=FireDangerClass.High.ordinal.toDouble(),extra=0.0)
+  190          val days=mapOf(today to FwiValues(21.3,null,null,null,null,null),today.plusDays(1) to FwiValues(41.2,null,null,null,null,null))
+  191          assertNull(dangerCheck(tomorrowRule,days,today,6,null))
+  192          val f=dangerCheck(tomorrowRule,days,today,7,null)!!
+  193          assertEquals(today.plusDays(1),f.date)
+  194          // Once per day it is about.
+  195          assertNull(dangerCheck(tomorrowRule,days,today,15,"2026-12-06"))
+  196          assertEquals(today,dangerCheck(todayRule,days,today,9,"2026-12-04")!!.date)
+  197          // Below the class: nothing; missing data: nothing.
+  198          assertNull(dangerCheck(tomorrowRule.copy(threshold=FireDangerClass.Extreme.ordinal.toDouble()),days,today,9,null))
+  199          assertNull(dangerCheck(todayRule.copy(threshold=FireDangerClass.VeryHigh.ordinal.toDouble()),days,today,9,null))
+  200          assertNull(dangerCheck(tomorrowRule,mapOf(today to null),today,9,null))
+  201          val n=dangerNotice(f,"Petržalka",today)
+  202          assertEquals("Požiarne nebezpečenstvo zajtra: veľmi vysoké · Petržalka",n.title)
+  203          assertEquals("FWI 41,2 · Ne 6. 12.\nPredpoveď EFFIS (Copernicus, ECMWF), nie výstraha",n.detail)
+  204          assertEquals("Požiarne nebezpečenstvo · od triedy veľmi vysoké · zajtra",nearbyRuleLabel(tomorrowRule))
+  205          assertEquals("Požiar · do 25 km",nearbyRuleLabel(fireRule))
+  206          assertTrue(NearbyRules.isNearby(fireRule.metric))
+  207          // Since 1.6.0 a rule of the forecast phenomena group, not of Nearby events.
+  208          assertFalse(NearbyRules.isNearby(tomorrowRule.metric)); assertTrue(Notifier.isEvent(tomorrowRule.metric).not())
+  209          assertEquals(Notifier.spec("ev_storm").group,Notifier.spec(NearbyRules.Danger).group)
+  210      }
+  211  
+  212      @Test fun legacyDangerRuleMigrates() {
+  213          assertEquals(NearbyRules.Danger,migratedRuleMetric("nb_fire_danger"))
+  214          assertEquals("nb_fire",migratedRuleMetric("nb_fire")); assertEquals("ev_storm",migratedRuleMetric("ev_storm"))
+  215          val p=FakePrefs()
+  216          p.map["rules"]="""[{"id":"d","metric":"nb_fire_danger","above":true,"threshold":3.0,"loc":"active","extra":1.0},{"id":"q","metric":"nb_quake","above":true,"threshold":4.0,"loc":"active","extra":100.0}]"""
+  217          val rules=Notifier.read(p).rules
+  218          assertEquals(listOf(NearbyRules.Danger,NearbyRules.Quake),rules.map { it.metric })
+  219          // Class, day and id (and with it the once-a-day state) stay.
+  220          assertEquals(NotifyRule("d",NearbyRules.Danger,true,3.0,"active",1.0),rules[0])
+  221      }
+  222  }
+  223  

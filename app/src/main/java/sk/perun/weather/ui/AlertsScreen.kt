@@ -181,8 +181,9 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
     val eventSettings=rememberNearbySettings()
     val lightSettings=rememberLightningSettings()
     val fireSettings=rememberFireSettings()
+    val gdacsSettings=rememberGdacsSettings()
     val (types,setTypes)=rememberNearbyTypes()
-    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types
+    val quakesOn=NearbyType.Earthquake in types; val lightOn=NearbyType.Lightning in types; val firesOn=NearbyType.Fire in types; val disastersOn=NearbyType.Disaster in types
     var events by remember(location) { mutableStateOf<NearbyData?>(null) }
     var eventsLoading by remember(location) { mutableStateOf(false) }
     var eventsFailed by remember(location) { mutableStateOf(false) }
@@ -223,6 +224,21 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
             }
         }
     }
+    // Disasters (GDACS): loaded when the tab opens and every 30 minutes while it is on the screen (cached as long).
+    var disasters by remember(location) { mutableStateOf<GdacsData?>(null) }
+    var disastersLoading by remember(location) { mutableStateOf(false) }
+    var disastersFailed by remember(location) { mutableStateOf(false) }
+    LaunchedEffect(location,tab==1,disastersOn,gdacsSettings,eventsReload) {
+        if (tab!=1 || !disastersOn) return@LaunchedEffect
+        var first=true
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                if (first) disastersLoading=true
+                try { disasters=withContext(Dispatchers.IO) { loadGdacs(location,gdacsSettings) }; disastersFailed=false } catch (e: CancellationException) { throw e } catch (e: Exception) { disastersFailed=true } finally { disastersLoading=false; first=false }
+                delay(GdacsRefreshMs)
+            }
+        }
+    }
     // Fire danger of the place (Alerts tab, whatever the Nearby types are): six days, cached per place and day; again
     // on a manual refresh and on a new day.
     var danger by remember(location) { mutableStateOf<FireDangerBand?>(null) }
@@ -252,11 +268,11 @@ private fun dayLabel(date: LocalDate,today: LocalDate,style: Int): AnnotatedStri
         else if (!loading) { NetCache.invalidate(); loading=true; reload++ }
     },modifier=Modifier.fillMaxSize().background(ScreenBg)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            val count=nearbyItems(events?.events,light?.storms,types,fires?.fires).size
+            val count=nearbyItems(events?.events,light?.storms,types,fires?.fires,disasters?.nearby).size
             PerunSegments(listOf(uiText(R.string.events_tab_warnings),uiText(R.string.events_tab_nearby)+(if (count>0) " · $count" else "")),tab,onTab,equal=true)
-            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed) || (firesOn && firesFailed),
-                loading=eventsLoading || lightLoading || firesLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed,
-                fireData=fires,targetTick=targetTick)
+            if (tab==1) NearbyEventsContent(location,events,light,types,setTypes,(quakesOn && eventsFailed) || (lightOn && lightFailed) || (firesOn && firesFailed) || (disastersOn && disastersFailed),
+                loading=eventsLoading || lightLoading || firesLoading || disastersLoading,onRefresh={ reloadEvents() },focusId=nearbyFocus,onFocusUsed=onNearbyFocusUsed,
+                fireData=fires,targetTick=targetTick,disasterData=disasters)
             else {
             if (failed) Text(uiText(R.string.ui_vystrahy_sa_nepodarilo_nacitat_to_neznamena_ze_ziadne_nie_a87aa611),color=WarnText)
             if (alertSourceSet(source).isEmpty()) Text(uiText(R.string.alert_sources_none),color=MainText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else data?.let { AlertsContent(it,focus,onFocusUsed,targetTick) }

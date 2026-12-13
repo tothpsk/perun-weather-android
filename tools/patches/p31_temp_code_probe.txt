@@ -1,0 +1,922 @@
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt 90-230 (of 545)
+   90|    val units=preferences.units
+   91|    val alertSource=preferences.alertSource
+   92|    val model=preferences.model
+   93|    val selected=rememberOverviewTiles()
+   94|    var data by remember(location,model,alertSource) { mutableStateOf<OverviewData?>(null) }
+   95|    var extra by remember(location,model,alertSource) { mutableStateOf<OverviewExtra?>(null) }
+   96|    var nowcast by remember(location) { mutableStateOf<NcNow?>(null) }
+   97|    var loading by remember(location,model,alertSource) { mutableStateOf(true) }
+   98|    var failed by remember(location,model,alertSource) { mutableStateOf(false) }
+   99|    var refresh by rememberSaveable { mutableIntStateOf(0) }
+  100|    var help by remember(location,model,alertSource) { mutableStateOf<HelpSpec?>(null) }
+  101|    var loadedAt by remember(location,model,alertSource) { mutableLongStateOf(0L) }
+  102|    val marineState=rememberMarineOverviewState(location,refresh)
+  103|    val marine=marineState.data
+  104|    val marinePending by rememberUpdatedState(marineState.pending)
+  105|    val resumedAt=rememberOnResume { System.currentTimeMillis() }
+  106|    LaunchedEffect(resumedAt) { if(!loading && loadedAt>0L && resumedAt-loadedAt>ResumeRefreshMillis) refresh++ }
+  107|    LaunchedEffect(location,refresh,alertSource,model) {
+  108|        loading=true
+  109|        failed=false
+  110|        try {
+  111|            coroutineScope {
+  112|                val more=async { loadOverviewExtra(location,model=model) }
+  113|                val weather=loadOverview(location,alertSource=alertSource,model=model)
+  114|                val details=more.await()
+  115|                if(data==null) withTimeoutOrNull(MarineWaitMillis) { snapshotFlow { marinePending }.first { !it } }
+  116|                data=weather
+  117|                extra=details
+  118|                loadedAt=System.currentTimeMillis()
+  119|                failed=false
+  120|            }
+  121|        } catch(e:CancellationException) { throw e } catch(e:Exception) { failed=true }
+  122|        finally { loading=false }
+  123|    }
+  124|    // Fire danger of the tile: the same cached days as the Alerts tab (EFFIS, per place and day).
+  125|    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(null) }
+  126|    val fireShown=OverviewTileId.FireDanger in selected
+  127|    LaunchedEffect(location,refresh,fireShown) {
+  128|        if(!fireShown) return@LaunchedEffect
+  129|        try { fireBand=withContext(Dispatchers.IO) { loadDanger(location) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+  130|    }
+  131|    val nowcastSource=rememberLocationSourcePreferences(location).nowcastSource
+  132|    LaunchedEffect(location,refresh,nowcastSource) {
+  133|        while(isActive) {
+  134|            nowcast=ncTry { ncLoad(location,nowcastSource) }
+  135|            delay(600000)
+  136|        }
+  137|    }
+  138|    help?.let { spec ->
+  139|        ModalBottomSheet(onDismissRequest={ help=null },containerColor=TileBackground,contentColor=OverviewText) {
+  140|            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  141|                Text(spec.title,style=MaterialTheme.typography.titleLarge)
+  142|                spec.body(this)
+  143|            }
+  144|        }
+  145|    }
+  146|    CompositionLocalProvider(LocalContentColor provides OverviewText) {
+  147|        PullToRefreshBox(isRefreshing=loading,onRefresh={ if(!loading) { NetCache.invalidate();loading=true;refresh++ } },modifier=Modifier.fillMaxSize().background(OverviewBackground)) {
+  148|            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+  149|                if(failed) Text(uiText(R.string.ui_udaje_sa_nepodarilo_obnovit_potiahni_nadol_a_skus_znova_zo_cd3e0669),color=Color(0xFFFFB74D))
+  150|                if(data==null && !loading) Text(uiText(R.string.ui_predpoved_nie_je_dostupna_obnovis_ju_potiahnutim_nadol_b6b1e2f8))
+  151|                val marineCells=rememberMarineCells(marine,units) { help=it }
+  152|                data?.let { w ->
+  153|                    // The alerts have a fixed place in the header and are always shown.
+  154|                    Hero(w,units,true) { help=it }
+  155|                    DaySummary(w,units)
+  156|                    val n=nowcast
+  157|                    if(n!=null && n.wet) NowcastTile(n,w.zone) { help=it }
+  158|                    if(n!=null && n.storm.active) StormTile(n.storm) { help=it }
+  159|                    Tiles(w,extra,units,selected,marineCells,fireBand) { help=it }
+  160|                }
+  161|                if(data==null && !loading) TileRows(marineCells)
+  162|                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
+  163|            }
+  164|        }
+  165|    }
+  166|}
+  167|
+  168|// Variables the selected model did not provide and best_match supplied instead, named as on the long forecast charts.
+  169|private fun fallbackNote(w:OverviewData?,ex:OverviewExtra?):String? {
+  170|    val labels=(w?.fallback.orEmpty()+ex?.fallback.orEmpty()).mapNotNull { key->
+  171|        when(key) {
+  172|            "rain","showers","snowfall" -> LongMetric.Rain.label
+  173|            "wind_direction_10m" -> LongMetric.Wind.label
+  174|            "weather_code","is_day" -> null
+  175|            else -> LongMetric.entries.firstOrNull { it.key==key }?.let { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+  176|        }
+  177|    }.distinct()
+  178|    // The same wording and order as in the footer of Ensemble.
+  179|    val order=LongMetric.entries.map { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+  180|    return if(labels.isEmpty()) null else uiText(R.string.long_fallback_note,labels.sortedBy { label->order.indexOf(label).let { i->if(i<0) order.size else i } }.joinToString(", "))
+  181|}
+  182|
+  183|@Composable internal fun InfoDot(color:Color,label:String,ring:Boolean=false,onClick:()->Unit) {
+  184|    IconButton(onClick=onClick,modifier=Modifier.size(36.dp)) {
+  185|        Canvas(Modifier.size(11.dp).semantics { contentDescription=uiText(R.string.ui_informacie_value_f076eb88, label) }) {
+  186|            if(ring) drawCircle(color,style=Stroke(1.6.dp.toPx())) else drawCircle(color)
+  187|        }
+  188|    }
+  189|}
+  190|
+  191|@Composable private fun HeroArt(w:OverviewData,drift:Float,animated:Boolean) {
+  192|    val day=dayState(w) ?: w.isDayFlag
+  193|    Box(Modifier.size(136.dp),contentAlignment=Alignment.Center) {
+  194|        Box(Modifier.graphicsLayer { translationX=drift*density;translationY=-drift*.6f*density;rotationZ=drift*.3f }) {
+  195|            WeatherSymbol(w.code,104.dp,day,animated=animated)
+  196|        }
+  197|    }
+  198|}
+  199|
+  200|@Composable private fun HeroWeather(w:OverviewData) {
+  201|    val resolver=LocalContext.current.contentResolver
+  202|    val enabled=remember(resolver) { Settings.Global.getFloat(resolver,Settings.Global.ANIMATOR_DURATION_SCALE,1f)>0f }
+  203|    if(enabled) {
+  204|        val transition=rememberInfiniteTransition(label="overviewWeatherMotion")
+  205|        val drift by transition.animateFloat(-4f,4f,infiniteRepeatable(tween(3200,easing=FastOutSlowInEasing),RepeatMode.Reverse),label="weatherDrift")
+  206|        HeroArt(w,drift,true)
+  207|    } else HeroArt(w,0f,false)
+  208|}
+  209|
+  210|@Composable private fun Hero(w:OverviewData,u:WeatherUnits,showAlerts:Boolean,onHelp:(HelpSpec)->Unit) {
+  211|    val navigation=LocalOverviewNavigation.current
+  212|    val groups=remember(w.alerts) { groupAlertPresentation(w.alerts.sortedWith(compareByDescending<UnifiedAlert> { it.level.rank }.then(alertOrder(java.time.Instant.now())))) }
+  213|    Box(Modifier.fillMaxWidth().padding(top=6.dp,bottom=2.dp)) {
+  214|        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+  215|            val weekday=w.time.format(DateTimeFormatter.ofPattern("EEEE",SK)).replaceFirstChar { it.titlecase(SK) }
+  216|            Text(weekday+" "+w.time.format(DateTimeFormatter.ofPattern(appPattern("d. MMMM · HH:mm"),SK)),style=MaterialTheme.typography.bodyMedium,color=ForecastMuted)
+  217|            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+  218|                Text(overviewNumber(u.temperature.fromCelsius(w.temperature),"°"),Modifier.clickable { navigation.openForecast("temperature") },fontSize=84.sp,lineHeight=88.sp,fontWeight=FontWeight.ExtraBold)
+  219|                HeroWeather(w)
+  220|            }
+  221|            Column(Modifier.fillMaxWidth(.5f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+  222|                Text(overviewCondition(w.code),Modifier.clickable { navigation.openForecast("temperature") },style=MaterialTheme.typography.headlineSmall)
+  223|                FeelsRow(w.apparent,w.temperature,u,{ navigation.openForecast("temperature") },onHelp)
+  224|            }
+  225|        }
+  226|        if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts(groups.first().items.firstOrNull()?.let { alertRef(it) } ?: WarningsTabFocus) },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
+  227|    }
+  228|}
+  229|
+  230|@Composable private fun AlertChips(groups:List<AlertDisplayGroup>,onOpen:()->Unit,modifier:Modifier) {
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 152-165 (of 545)
+  152|                data?.let { w ->
+  153|                    // The alerts have a fixed place in the header and are always shown.
+  154|                    Hero(w,units,true) { help=it }
+  155|                    DaySummary(w,units)
+  156|                    val n=nowcast
+  157|                    if(n!=null && n.wet) NowcastTile(n,w.zone) { help=it }
+  158|                    if(n!=null && n.storm.active) StormTile(n.storm) { help=it }
+  159|                    Tiles(w,extra,units,selected,marineCells,fireBand) { help=it }
+  160|                }
+  161|                if(data==null && !loading) TileRows(marineCells)
+  162|                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
+  163|            }
+  164|        }
+  165|    }
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 159-172 (of 545)
+  159|                    Tiles(w,extra,units,selected,marineCells,fireBand) { help=it }
+  160|                }
+  161|                if(data==null && !loading) TileRows(marineCells)
+  162|                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
+  163|            }
+  164|        }
+  165|    }
+  166|}
+  167|
+  168|// Variables the selected model did not provide and best_match supplied instead, named as on the long forecast charts.
+  169|private fun fallbackNote(w:OverviewData?,ex:OverviewExtra?):String? {
+  170|    val labels=(w?.fallback.orEmpty()+ex?.fallback.orEmpty()).mapNotNull { key->
+  171|        when(key) {
+  172|            "rain","showers","snowfall" -> LongMetric.Rain.label
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 166-179 (of 545)
+  166|}
+  167|
+  168|// Variables the selected model did not provide and best_match supplied instead, named as on the long forecast charts.
+  169|private fun fallbackNote(w:OverviewData?,ex:OverviewExtra?):String? {
+  170|    val labels=(w?.fallback.orEmpty()+ex?.fallback.orEmpty()).mapNotNull { key->
+  171|        when(key) {
+  172|            "rain","showers","snowfall" -> LongMetric.Rain.label
+  173|            "wind_direction_10m" -> LongMetric.Wind.label
+  174|            "weather_code","is_day" -> null
+  175|            else -> LongMetric.entries.firstOrNull { it.key==key }?.let { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+  176|        }
+  177|    }.distinct()
+  178|    // The same wording and order as in the footer of Ensemble.
+  179|    val order=LongMetric.entries.map { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 167-180 (of 545)
+  167|
+  168|// Variables the selected model did not provide and best_match supplied instead, named as on the long forecast charts.
+  169|private fun fallbackNote(w:OverviewData?,ex:OverviewExtra?):String? {
+  170|    val labels=(w?.fallback.orEmpty()+ex?.fallback.orEmpty()).mapNotNull { key->
+  171|        when(key) {
+  172|            "rain","showers","snowfall" -> LongMetric.Rain.label
+  173|            "wind_direction_10m" -> LongMetric.Wind.label
+  174|            "weather_code","is_day" -> null
+  175|            else -> LongMetric.entries.firstOrNull { it.key==key }?.let { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+  176|        }
+  177|    }.distinct()
+  178|    // The same wording and order as in the footer of Ensemble.
+  179|    val order=LongMetric.entries.map { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+  180|    return if(labels.isEmpty()) null else uiText(R.string.long_fallback_note,labels.sortedBy { label->order.indexOf(label).let { i->if(i<0) order.size else i } }.joinToString(", "))
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 177-190 (of 545)
+  177|    }.distinct()
+  178|    // The same wording and order as in the footer of Ensemble.
+  179|    val order=LongMetric.entries.map { if(it==LongMetric.Prob) uiText(R.string.ui_pravdepodobnost_zrazok_c9b0a84a) else it.label }
+  180|    return if(labels.isEmpty()) null else uiText(R.string.long_fallback_note,labels.sortedBy { label->order.indexOf(label).let { i->if(i<0) order.size else i } }.joinToString(", "))
+  181|}
+  182|
+  183|@Composable internal fun InfoDot(color:Color,label:String,ring:Boolean=false,onClick:()->Unit) {
+  184|    IconButton(onClick=onClick,modifier=Modifier.size(36.dp)) {
+  185|        Canvas(Modifier.size(11.dp).semantics { contentDescription=uiText(R.string.ui_informacie_value_f076eb88, label) }) {
+  186|            if(ring) drawCircle(color,style=Stroke(1.6.dp.toPx())) else drawCircle(color)
+  187|        }
+  188|    }
+  189|}
+  190|
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 220-233 (of 545)
+  220|            }
+  221|            Column(Modifier.fillMaxWidth(.5f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+  222|                Text(overviewCondition(w.code),Modifier.clickable { navigation.openForecast("temperature") },style=MaterialTheme.typography.headlineSmall)
+  223|                FeelsRow(w.apparent,w.temperature,u,{ navigation.openForecast("temperature") },onHelp)
+  224|            }
+  225|        }
+  226|        if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts(groups.first().items.firstOrNull()?.let { alertRef(it) } ?: WarningsTabFocus) },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
+  227|    }
+  228|}
+  229|
+  230|@Composable private fun AlertChips(groups:List<AlertDisplayGroup>,onOpen:()->Unit,modifier:Modifier) {
+  231|    val rest=groups.drop(1)
+  232|    val restRank=if(rest.isEmpty()) 0 else rest.maxOf { g -> AlertRank[g.level] ?: 0 }
+  233|    Column(modifier) {
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 268-281 (of 545)
+  268|
+  269|@Composable private fun SummaryDivider() { Box(Modifier.width(1.dp).height(22.dp).background(TileBorder)) }
+  270|
+  271|@Composable private fun DaySummary(w:OverviewData,u:WeatherUnits) {
+  272|    val d=w.days.firstOrNull() ?: return
+  273|    val hasLiquid=d.liquid>0
+  274|    val hasSnow=d.snow>0
+  275|    val liquidTint=precipitationType(d.rain,d.showers,0.0) ?: RainBlue
+  276|    val windDecimals=if(u.wind==WindSpeedUnit.MetresPerSecond) 1 else 0
+  277|    val precipParts=ArrayList<Triple<SummaryIcon,String,Color>>()
+  278|    if(hasLiquid) precipParts.add(Triple(SummaryIcon.Rain,overviewNumber(u.precipitation.fromMillimetres(d.liquid)," "+u.precipitation.liquidSymbol,if(u.precipitation==PrecipitationUnit.Imperial || d.liquid<.1) 2 else 1),liquidTint))
+  279|    if(hasSnow) precipParts.add(Triple(SummaryIcon.Snow,overviewNumber(u.precipitation.fromSnowCentimetres(d.snow)," "+u.precipitation.snowSymbol,if(u.precipitation==PrecipitationUnit.Imperial || d.snow<.1) 2 else 1),OverviewText))
+  280|    if(precipParts.isEmpty()) precipParts.add(Triple(SummaryIcon.Rain,"0 "+u.precipitation.liquidSymbol,OverviewText))
+  281|    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),border=BorderStroke(1.dp,TileBorder),colors=CardDefaults.outlinedCardColors(containerColor=Color.Transparent,contentColor=OverviewText)) {
+
+==== app/src/main/java/sk/perun/weather/ui/Overview.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 282-295 (of 545)
+  282|        Column(Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF2A3647),Color(0xFF202833)))).padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+  283|            TileTitle(uiText(R.string.ui_suhrn_dna_12a3ae07))
+  284|            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly) {
+  285|                SummaryCell(listOf(Triple(SummaryIcon.Temp,overviewNumber(u.temperature.fromCelsius(d.tmin),"°")+"/"+overviewNumber(u.temperature.fromCelsius(d.tmax),"°"),OverviewText)))
+  286|                SummaryDivider()
+  287|                SummaryCell(precipParts)
+  288|                SummaryDivider()
+  289|                SummaryCell(listOf(Triple(SummaryIcon.Wind,overviewNumber(u.wind.fromKmh(d.wind)," "+u.wind.symbol,windDecimals),windAlert(d.wind) ?: OverviewText)))
+  290|                SummaryDivider()
+  291|                SummaryCell(listOf(Triple(SummaryIcon.Uv,overviewNumber(d.uv),uvColor(d.uv))))
+  292|            }
+  293|        }
+  294|    }
+  295|}
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewAlerts.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 77-90 (of 241)
+   77|    }
+   78|    return null
+   79|}
+   80|private class MeteoEntry(val capUrl: String?, val infoIndex: Int?, val areaIndex: Int?, val emma: String?, val area: String?, val fallback: UnifiedAlert?)
+   81|
+   82|// A place gets the entries of the warning areas it lies in. Names decide only when the position cannot:
+   83|// no outlines for the country, a point outside all outlines, or an entry whose code the outlines do not know.
+   84|// Each warning is then read from its CAP message; an entry whose message cannot be read keeps the data of the feed.
+   85|internal fun meteoAlarm(l: Location, stats: IntArray? = null, budget: CapBudget = CapBudget()): OfficialAlerts {
+   86|    val country = l.countryCode
+   87|    val slug = FEEDS[country.uppercase()] ?: return OfficialAlerts(emptyList(), false)
+   88|    val placeCodes = MeteoAlarmAreas.codes(country, l.latitude, l.longitude)
+   89|    val placeNames = alertAreaNames(l)
+   90|    val doc = parseXml(fetchBytes("https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-$slug"))
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewAlerts.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 108-121 (of 241)
+  108|        val event = e.text(CAP_NS, "event")?.takeIf { it.isNotBlank() } ?: title
+  109|        val (kinds, kindBasis) = classifyHazards(HazardInput(null, emptyList(), event, "", title))
+  110|        val start = capInstant(e.text(CAP_NS, "onset") ?: e.text(CAP_NS, "effective")) ?: capInstant(e.text(CAP_NS, "sent")) ?: Instant.now()
+  111|        val fallback = capInstant(e.text(CAP_NS, "expires"))?.let { end ->
+  112|            UnifiedAlert(
+  113|                key = null, supersedes = emptySet(), msgType = e.text(CAP_NS, "message_type")?.takeIf { it.isNotBlank() } ?: "Alert",
+  114|                hazards = kinds, hazardBasis = kindBasis,
+  115|                level = when (level) { "red" -> AlertLevel.Red; "orange" -> AlertLevel.Orange; "yellow" -> AlertLevel.Yellow; else -> AlertLevel.Neutral },
+  116|                levelBasis = if (level == "neutral") Basis.Fallback else Basis.EnglishEvent,
+  117|                start = start, end = end, expires = end, sent = start, areas = emptySet(), issuer = "", web = "",
+  118|                texts = listOf(AlertText((e.text(CAP_NS, "language") ?: e.getAttributeNS("http://www.w3.org/XML/1998/namespace", "lang")).ifBlank { "en" }, event, title, "", "", area.orEmpty())),
+  119|                sources = listOf(AlertSourceRef("MeteoAlarm", id, capLink(e).orEmpty())),
+  120|            )
+  121|        }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewAlerts.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 119-132 (of 241)
+  119|                sources = listOf(AlertSourceRef("MeteoAlarm", id, capLink(e).orEmpty())),
+  120|            )
+  121|        }
+  122|        matched += MeteoEntry(capLink(e), entryIndex(atomId, "index_info"), entryIndex(atomId, "index_area"), code, area, fallback)
+  123|    }
+  124|    val byMessage = matched.filter { it.capUrl != null }.groupBy { it.capUrl!! }
+  125|    var incomplete = false
+  126|    val fromMessages = inParallel(byMessage.keys.toList()) { url -> url to fetchCap(url, budget) }.flatMap { (url, read) ->
+  127|        val group = byMessage.getValue(url)
+  128|        val message = (read as? CapFetch.Read)?.message
+  129|        if (read == CapFetch.OverBudget) incomplete = true
+  130|        val alerts = message?.let { m ->
+  131|            // The area of the entry by its position in the message, otherwise by its EMMA_ID or its name.
+  132|            val exact = group.mapNotNull { g -> g.infoIndex?.let { ii -> g.areaIndex?.let { ai -> m.infos.getOrNull(ii)?.areas?.getOrNull(ai) } } }.toSet()
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewAlerts.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 138-151 (of 241)
+  138|        }
+  139|        // A message that cannot be read, or whose areas are not found, keeps the warnings of the feed.
+  140|        val keepFeed = message == null || (message.msgType != "Cancel" && message.infos.none { leadingNumber(it.parameter("awareness_level")) == 1 })
+  141|        if (alerts.isNullOrEmpty() && keepFeed) group.mapNotNull { it.fallback } else alerts.orEmpty()
+  142|    }
+  143|    val withoutMessage = matched.filter { it.capUrl == null }.mapNotNull { it.fallback }
+  144|    return OfficialAlerts(fromMessages + withoutMessage, incomplete)
+  145|}
+  146|private fun pointInPolygon(lat: Double, lon: Double, text: String): Boolean {
+  147|    val p = try { text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { val a = it.split(",", limit = 2); a[1].toDouble() to a[0].toDouble() } } catch (e: Exception) { return false }
+  148|    if (p.size < 3) return false
+  149|    var inside = false
+  150|    for (i in p.indices) {
+  151|        val (x1,y1) = p[(i-1+p.size)%p.size]; val (x2,y2) = p[i]
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewAlerts.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 140-153 (of 241)
+  140|        val keepFeed = message == null || (message.msgType != "Cancel" && message.infos.none { leadingNumber(it.parameter("awareness_level")) == 1 })
+  141|        if (alerts.isNullOrEmpty() && keepFeed) group.mapNotNull { it.fallback } else alerts.orEmpty()
+  142|    }
+  143|    val withoutMessage = matched.filter { it.capUrl == null }.mapNotNull { it.fallback }
+  144|    return OfficialAlerts(fromMessages + withoutMessage, incomplete)
+  145|}
+  146|private fun pointInPolygon(lat: Double, lon: Double, text: String): Boolean {
+  147|    val p = try { text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { val a = it.split(",", limit = 2); a[1].toDouble() to a[0].toDouble() } } catch (e: Exception) { return false }
+  148|    if (p.size < 3) return false
+  149|    var inside = false
+  150|    for (i in p.indices) {
+  151|        val (x1,y1) = p[(i-1+p.size)%p.size]; val (x2,y2) = p[i]
+  152|        val cross = (lon-x1)*(y2-y1)-(lat-y1)*(x2-x1)
+  153|        if (abs(cross)<1e-10 && lon>=min(x1,x2)-1e-10 && lon<=max(x1,x2)+1e-10 && lat>=min(y1,y2)-1e-10 && lat<=max(y1,y2)+1e-10) return true
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewAlerts.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 164-177 (of 241)
+  164|    }
+  165|} catch (e: Exception) { false }
+  166|// Colour words (MeteoAlarm awareness levels, headlines) win over CAP severity, whose meaning differs between issuers;
+  167|// the fallback follows the MeteoAlarm convention: Extreme = red, Severe = orange, Moderate = yellow.
+  168|internal fun alertLevelFrom(severity: String?, vararg texts: String?): String {
+  169|    val joined = texts.filterNotNull().joinToString(" ").lowercase()
+  170|    Regex("\\b(red|orange|yellow)\\b").find(joined)?.let { return it.value }
+  171|    return when (severity) { "Extreme" -> "red"; "Severe" -> "orange"; "Moderate", "Minor" -> "yellow"; else -> "neutral" }
+  172|}
+  173|
+  174|// Technical diagnostics only: never log coordinates, URLs, CAP text or identifiers.
+  175|private fun kdeDiagnostic(message: String) {
+  176|    runCatching { android.util.Log.d("PerunAlerts",message) }
+  177|}
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 19-32 (of 297)
+   19|import java.util.Locale
+   20|
+   21|internal data class OutlookDay(
+   22|    val date: LocalDate, val code: Int, val tmin: Double, val tmax: Double,
+   23|    val liquid: Double, val snow: Double, val rain: Double, val showers: Double, val probability: Double,
+   24|    val wind: Double, val gust: Double, val windDirection: Double,
+   25|    val cloudMean: Double, val cloudMax: Double, val uv: Double, val aqi: Double, val daylightCloud: Double = Double.NaN,
+   26|)
+   27|
+   28|internal data class OverviewAir(val aqi: Double, val pm25: Double, val pm10: Double, val pollen: Map<String, Double>)
+   29|
+   30|internal data class OverviewHour(val time: LocalDateTime, val temperature: Double, val code: Int, val probability: Double, val precipitation: Double, val cloud: Double = Double.NaN, val wind: Double = Double.NaN, val gust: Double = Double.NaN, val direction: Double = Double.NaN)
+   31|
+   32|internal data class OverviewData(
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 31-44 (of 297)
+   31|
+   32|internal data class OverviewData(
+   33|    val time: LocalDateTime, val zone: ZoneId, val latitude: Double, val longitude: Double,
+   34|    val temperature: Double, val apparent: Double, val code: Int, val isDayFlag: Boolean,
+   35|    val wind: Double, val gust: Double, val direction: Double, val cloud: Double, val uv: Double,
+   36|    val precipitation: Double, val rain: Double, val showers: Double, val snowfall: Double,
+   37|    val probability: Double, val intervalSeconds: Int,
+   38|    val sunrise: Instant?, val sunset: Instant?,
+   39|    val days: List<OutlookDay>, val air: OverviewAir?, val alerts: List<UnifiedAlert>,
+   40|    val fallback: List<String> = emptyList(),
+   41|    val hours: List<OverviewHour> = emptyList(),
+   42|    val series: List<OverviewHour> = emptyList(),
+   43|    val sunTimes: List<Pair<Instant, Instant>> = emptyList(),
+   44|)
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 37-50 (of 297)
+   37|    val probability: Double, val intervalSeconds: Int,
+   38|    val sunrise: Instant?, val sunset: Instant?,
+   39|    val days: List<OutlookDay>, val air: OverviewAir?, val alerts: List<UnifiedAlert>,
+   40|    val fallback: List<String> = emptyList(),
+   41|    val hours: List<OverviewHour> = emptyList(),
+   42|    val series: List<OverviewHour> = emptyList(),
+   43|    val sunTimes: List<Pair<Instant, Instant>> = emptyList(),
+   44|)
+   45|
+   46|private val POLLEN_KEYS = listOf("alder", "birch", "grass", "mugwort", "ragweed", "olive")
+   47|private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
+   48|private val CURRENT_KEYS = listOf("temperature_2m", "apparent_temperature", "is_day", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "rain", "showers", "snowfall", "uv_index", "precipitation_probability")
+   49|private val HOURLY_KEYS = listOf("is_day", "temperature_2m", "weather_code", "precipitation", "rain", "showers", "snowfall", "precipitation_probability", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "uv_index")
+   50|
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 45-58 (of 297)
+   45|
+   46|private val POLLEN_KEYS = listOf("alder", "birch", "grass", "mugwort", "ragweed", "olive")
+   47|private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
+   48|private val CURRENT_KEYS = listOf("temperature_2m", "apparent_temperature", "is_day", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "rain", "showers", "snowfall", "uv_index", "precipitation_probability")
+   49|private val HOURLY_KEYS = listOf("is_day", "temperature_2m", "weather_code", "precipitation", "rain", "showers", "snowfall", "precipitation_probability", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "uv_index")
+   50|
+   51|private class AirBundle(val now: OverviewAir, val hourlyAqi: Map<String, Double>)
+   52|
+   53|// Every network request in the app goes through here, so the shared cache (NetCache) applies to all screens.
+   54|internal fun fetchBytes(url: String): ByteArray {
+   55|    val cacheable = NetCache.cacheable(url)
+   56|    if (cacheable && !NetCache.forceNetwork) NetCache.read(url, NetCache.freshSeconds, honourInvalidation = true)?.let { return it }
+   57|    try {
+   58|        val data = fetchNetwork(url)
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 46-59 (of 297)
+   46|private val POLLEN_KEYS = listOf("alder", "birch", "grass", "mugwort", "ragweed", "olive")
+   47|private val SNOW_CODES = setOf(71, 73, 75, 77, 85, 86)
+   48|private val CURRENT_KEYS = listOf("temperature_2m", "apparent_temperature", "is_day", "weather_code", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "precipitation", "rain", "showers", "snowfall", "uv_index", "precipitation_probability")
+   49|private val HOURLY_KEYS = listOf("is_day", "temperature_2m", "weather_code", "precipitation", "rain", "showers", "snowfall", "precipitation_probability", "cloud_cover", "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m", "uv_index")
+   50|
+   51|private class AirBundle(val now: OverviewAir, val hourlyAqi: Map<String, Double>)
+   52|
+   53|// Every network request in the app goes through here, so the shared cache (NetCache) applies to all screens.
+   54|internal fun fetchBytes(url: String): ByteArray {
+   55|    val cacheable = NetCache.cacheable(url)
+   56|    if (cacheable && !NetCache.forceNetwork) NetCache.read(url, NetCache.freshSeconds, honourInvalidation = true)?.let { return it }
+   57|    try {
+   58|        val data = fetchNetwork(url)
+   59|        if (cacheable) NetCache.write(url, data)
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 159-172 (of 297)
+  159|            val c0 = root.getJSONObject("current")
+  160|            val h0 = root.getJSONObject("hourly")
+  161|            val n0 = h0.getJSONArray("time").length()
+  162|            val missingCurrent = CURRENT_KEYS.filter { !c0.optDouble(it, Double.NaN).isFinite() }
+  163|            val missingHourly = HOURLY_KEYS.filter { key -> val a = h0.optJSONArray(key); a == null || (0 until n0).all { a.isNull(it) } }
+  164|            if (missingCurrent.isNotEmpty() || missingHourly.isNotEmpty()) try {
+  165|                val fb = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$forecastQuery")
+  166|                val fc = fb.getJSONObject("current")
+  167|                val fh = fb.getJSONObject("hourly")
+  168|                for (key in missingCurrent) { val v = fc.optDouble(key, Double.NaN); if (v.isFinite()) { c0.put(key, v); filled += key } }
+  169|                if (fh.getJSONArray("time").toString() == h0.getJSONArray("time").toString()) for (key in missingHourly) {
+  170|                    val a = fh.optJSONArray(key) ?: continue
+  171|                    if ((0 until n0).any { !a.isNull(it) }) { h0.put(key, a); if (key !in filled) filled += key }
+  172|                }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 160-173 (of 297)
+  160|            val h0 = root.getJSONObject("hourly")
+  161|            val n0 = h0.getJSONArray("time").length()
+  162|            val missingCurrent = CURRENT_KEYS.filter { !c0.optDouble(it, Double.NaN).isFinite() }
+  163|            val missingHourly = HOURLY_KEYS.filter { key -> val a = h0.optJSONArray(key); a == null || (0 until n0).all { a.isNull(it) } }
+  164|            if (missingCurrent.isNotEmpty() || missingHourly.isNotEmpty()) try {
+  165|                val fb = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$forecastQuery")
+  166|                val fc = fb.getJSONObject("current")
+  167|                val fh = fb.getJSONObject("hourly")
+  168|                for (key in missingCurrent) { val v = fc.optDouble(key, Double.NaN); if (v.isFinite()) { c0.put(key, v); filled += key } }
+  169|                if (fh.getJSONArray("time").toString() == h0.getJSONArray("time").toString()) for (key in missingHourly) {
+  170|                    val a = fh.optJSONArray(key) ?: continue
+  171|                    if ((0 until n0).any { !a.isNull(it) }) { h0.put(key, a); if (key !in filled) filled += key }
+  172|                }
+  173|            } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 161-174 (of 297)
+  161|            val n0 = h0.getJSONArray("time").length()
+  162|            val missingCurrent = CURRENT_KEYS.filter { !c0.optDouble(it, Double.NaN).isFinite() }
+  163|            val missingHourly = HOURLY_KEYS.filter { key -> val a = h0.optJSONArray(key); a == null || (0 until n0).all { a.isNull(it) } }
+  164|            if (missingCurrent.isNotEmpty() || missingHourly.isNotEmpty()) try {
+  165|                val fb = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$forecastQuery")
+  166|                val fc = fb.getJSONObject("current")
+  167|                val fh = fb.getJSONObject("hourly")
+  168|                for (key in missingCurrent) { val v = fc.optDouble(key, Double.NaN); if (v.isFinite()) { c0.put(key, v); filled += key } }
+  169|                if (fh.getJSONArray("time").toString() == h0.getJSONArray("time").toString()) for (key in missingHourly) {
+  170|                    val a = fh.optJSONArray(key) ?: continue
+  171|                    if ((0 until n0).any { !a.isNull(it) }) { h0.put(key, a); if (key !in filled) filled += key }
+  172|                }
+  173|            } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+  174|        }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 165-178 (of 297)
+  165|                val fb = fetchJson("https://api.open-meteo.com/v1/forecast?$where$elevation$forecastQuery")
+  166|                val fc = fb.getJSONObject("current")
+  167|                val fh = fb.getJSONObject("hourly")
+  168|                for (key in missingCurrent) { val v = fc.optDouble(key, Double.NaN); if (v.isFinite()) { c0.put(key, v); filled += key } }
+  169|                if (fh.getJSONArray("time").toString() == h0.getJSONArray("time").toString()) for (key in missingHourly) {
+  170|                    val a = fh.optJSONArray(key) ?: continue
+  171|                    if ((0 until n0).any { !a.isNull(it) }) { h0.put(key, a); if (key !in filled) filled += key }
+  172|                }
+  173|            } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+  174|        }
+  175|        val zone = ZoneId.of(root.optString("timezone", "Europe/Bratislava"))
+  176|        val c = root.getJSONObject("current")
+  177|        val h = root.getJSONObject("hourly")
+  178|        val d = root.getJSONObject("daily")
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewData.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 166-179 (of 297)
+  166|                val fc = fb.getJSONObject("current")
+  167|                val fh = fb.getJSONObject("hourly")
+  168|                for (key in missingCurrent) { val v = fc.optDouble(key, Double.NaN); if (v.isFinite()) { c0.put(key, v); filled += key } }
+  169|                if (fh.getJSONArray("time").toString() == h0.getJSONArray("time").toString()) for (key in missingHourly) {
+  170|                    val a = fh.optJSONArray(key) ?: continue
+  171|                    if ((0 until n0).any { !a.isNull(it) }) { h0.put(key, a); if (key !in filled) filled += key }
+  172|                }
+  173|            } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+  174|        }
+  175|        val zone = ZoneId.of(root.optString("timezone", "Europe/Bratislava"))
+  176|        val c = root.getJSONObject("current")
+  177|        val h = root.getJSONObject("hourly")
+  178|        val d = root.getJSONObject("daily")
+  179|        val timeArray = h.getJSONArray("time")
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewExtra.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 9-22 (of 87)
+    9|import org.json.JSONObject
+   10|import java.net.URLEncoder
+   11|
+   12|internal data class OverviewExtra(val humidity:Double,val dewPoint:Double,val visibility:Double,val pressure:Double,val pressureChange:Double,val fallback:List<String> = emptyList())
+   13|internal data class ExtraBand(val color:Color,val name:String)
+   14|
+   15|internal val PressureRiseFast=Color(0xFF1E6FD9)
+   16|internal val PressureRise=Color(0xFF4FC3F7)
+   17|
+   18|internal val BeaufortLimits=listOf(0.0,1.1,5.8,12.2,19.8,28.8,38.9,50.0,61.9,74.9,88.2,102.6,117.7)
+   19|internal val BeaufortNames=listOf(uiText(R.string.ui_bezvetrie_cd38ecb2),uiText(R.string.ui_vanok_565e5344),uiText(R.string.ui_slaby_vietor_96b40e12),uiText(R.string.ui_mierny_vietor_93ea48e7),uiText(R.string.ui_dost_cerstvy_vietor_aac5a22e),uiText(R.string.ui_cerstvy_vietor_a5ad3c92),uiText(R.string.ui_silny_vietor_2766694f),uiText(R.string.ui_prudky_vietor_03f07e8a),uiText(R.string.ui_burlivy_vietor_12ab2d33),uiText(R.string.ui_vichrica_c95b9839),uiText(R.string.ui_silna_vichrica_2d7e107a),uiText(R.string.ui_mohutna_vichrica_453ef247),uiText(R.string.ui_orkan_8f9a5a59))
+   20|internal fun beaufortIndex(kmh:Double):Int=if(!kmh.isFinite() || kmh<0) -1 else BeaufortLimits.indexOfLast { kmh>=it }
+   21|
+   22|internal fun humidityBand(humidity:Double,dewPoint:Double):ExtraBand? = when {
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewExtra.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 47-60 (of 87)
+   47|    else -> ExtraBand(Color(0xFF66D17A),uiText(R.string.ui_stabilny_17f01156))
+   48|}
+   49|
+   50|internal suspend fun loadOverviewExtra(l:Location,model:String="best_match"):OverviewExtra? = withContext(Dispatchers.IO) {
+   51|    require(model in LocationModelCatalogue.weatherIds) {uiText(R.string.ui_neznamy_predpovedny_model_value_28933271, model)}
+   52|    try {
+   53|        val tz=URLEncoder.encode(l.timezone.ifBlank { "auto" },"UTF-8")
+   54|        val elevation=l.elevation?.let { "&elevation=$it" } ?: ""
+   55|        val modelQuery=if(model=="best_match") "" else "&models="+URLEncoder.encode(model,"UTF-8")
+   56|        val query="latitude=${l.latitude}&longitude=${l.longitude}&timezone=$tz$elevation&current=relative_humidity_2m,dew_point_2m,visibility,pressure_msl&hourly=pressure_msl&past_hours=3&forecast_hours=1"
+   57|        val root=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$query$modelQuery"),Charsets.UTF_8))
+   58|        val c=root.getJSONObject("current")
+   59|        val h0=root.optJSONObject("hourly")?.optJSONArray("pressure_msl")
+   60|        var h=h0
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewExtra.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 60-73 (of 87)
+   60|        var h=h0
+   61|        // Values the selected model does not provide are taken from best_match; the footer lists them.
+   62|        val filled=ArrayList<String>()
+   63|        val missing=listOf("relative_humidity_2m","dew_point_2m","visibility","pressure_msl").filter { !c.optDouble(it,Double.NaN).isFinite() }
+   64|        val hourlyMissing=h0==null || (0 until h0.length()).all { h0.isNull(it) }
+   65|        if(model!="best_match" && (missing.isNotEmpty() || hourlyMissing)) try {
+   66|            val fb=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$query"),Charsets.UTF_8))
+   67|            val fc=fb.getJSONObject("current")
+   68|            for(key in missing) { val v=fc.optDouble(key,Double.NaN); if(v.isFinite()) { c.put(key,v); filled+=key } }
+   69|            if(hourlyMissing) {
+   70|                val fh=fb.optJSONObject("hourly")?.optJSONArray("pressure_msl")
+   71|                if(fh!=null && (0 until fh.length()).any { !fh.isNull(it) }) { h=fh; if("pressure_msl" !in filled) filled+="pressure_msl" }
+   72|            }
+   73|        } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewExtra.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 62-75 (of 87)
+   62|        val filled=ArrayList<String>()
+   63|        val missing=listOf("relative_humidity_2m","dew_point_2m","visibility","pressure_msl").filter { !c.optDouble(it,Double.NaN).isFinite() }
+   64|        val hourlyMissing=h0==null || (0 until h0.length()).all { h0.isNull(it) }
+   65|        if(model!="best_match" && (missing.isNotEmpty() || hourlyMissing)) try {
+   66|            val fb=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$query"),Charsets.UTF_8))
+   67|            val fc=fb.getJSONObject("current")
+   68|            for(key in missing) { val v=fc.optDouble(key,Double.NaN); if(v.isFinite()) { c.put(key,v); filled+=key } }
+   69|            if(hourlyMissing) {
+   70|                val fh=fb.optJSONObject("hourly")?.optJSONArray("pressure_msl")
+   71|                if(fh!=null && (0 until fh.length()).any { !fh.isNull(it) }) { h=fh; if("pressure_msl" !in filled) filled+="pressure_msl" }
+   72|            }
+   73|        } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+   74|        val series=h
+   75|        val first=series?.optDouble(0,Double.NaN) ?: Double.NaN
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewExtra.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 65-78 (of 87)
+   65|        if(model!="best_match" && (missing.isNotEmpty() || hourlyMissing)) try {
+   66|            val fb=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$query"),Charsets.UTF_8))
+   67|            val fc=fb.getJSONObject("current")
+   68|            for(key in missing) { val v=fc.optDouble(key,Double.NaN); if(v.isFinite()) { c.put(key,v); filled+=key } }
+   69|            if(hourlyMissing) {
+   70|                val fh=fb.optJSONObject("hourly")?.optJSONArray("pressure_msl")
+   71|                if(fh!=null && (0 until fh.length()).any { !fh.isNull(it) }) { h=fh; if("pressure_msl" !in filled) filled+="pressure_msl" }
+   72|            }
+   73|        } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+   74|        val series=h
+   75|        val first=series?.optDouble(0,Double.NaN) ?: Double.NaN
+   76|        val last=if(series!=null && series.length()>0) series.optDouble(series.length()-1,Double.NaN) else Double.NaN
+   77|        OverviewExtra(
+   78|            humidity=c.optDouble("relative_humidity_2m",Double.NaN),
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewExtra.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 80-87 (of 87)
+   80|            visibility=c.optDouble("visibility",Double.NaN),
+   81|            pressure=c.optDouble("pressure_msl",Double.NaN),
+   82|            pressureChange=if(series!=null && series.length()>=2 && first.isFinite() && last.isFinite()) last-first else Double.NaN,
+   83|            fallback=filled,
+   84|        )
+   85|    } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
+   86|}
+   87|
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 36-49 (of 99)
+   36|    FeelsBand(26.0,32.0,29.0,R.string.feels_warm),
+   37|    FeelsBand(32.0,Double.POSITIVE_INFINITY,36.0,R.string.feels_hot),
+   38|)
+   39|private fun feelsBand(apparent:Double):FeelsBand? = if(apparent.isFinite()) FeelsBands.firstOrNull { apparent>=it.from && apparent<it.to } else null
+   40|
+   41|/** Short text for the dot of the feels-like row, for example 0° · Cold. */
+   42|internal fun feelsSummary(apparent:Double,u:WeatherUnits):String {
+   43|    val band=feelsBand(apparent) ?: return uiText(R.string.ui_udaje_nie_su_dostupne_4e729f61)
+   44|    return overviewNumber(u.temperature.fromCelsius(apparent),"°")+" · "+uiText(band.name)
+   45|}
+   46|
+   47|/** Feels-like row on Now. A tap on the dot shows the value with its band, a tap on the value opens the forecast, a long press on either opens the help sheet. */
+   48|@OptIn(ExperimentalFoundationApi::class)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 39-52 (of 99)
+   39|private fun feelsBand(apparent:Double):FeelsBand? = if(apparent.isFinite()) FeelsBands.firstOrNull { apparent>=it.from && apparent<it.to } else null
+   40|
+   41|/** Short text for the dot of the feels-like row, for example 0° · Cold. */
+   42|internal fun feelsSummary(apparent:Double,u:WeatherUnits):String {
+   43|    val band=feelsBand(apparent) ?: return uiText(R.string.ui_udaje_nie_su_dostupne_4e729f61)
+   44|    return overviewNumber(u.temperature.fromCelsius(apparent),"°")+" · "+uiText(band.name)
+   45|}
+   46|
+   47|/** Feels-like row on Now. A tap on the dot shows the value with its band, a tap on the value opens the forecast, a long press on either opens the help sheet. */
+   48|@OptIn(ExperimentalFoundationApi::class)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 40-53 (of 99)
+   40|
+   41|/** Short text for the dot of the feels-like row, for example 0° · Cold. */
+   42|internal fun feelsSummary(apparent:Double,u:WeatherUnits):String {
+   43|    val band=feelsBand(apparent) ?: return uiText(R.string.ui_udaje_nie_su_dostupne_4e729f61)
+   44|    return overviewNumber(u.temperature.fromCelsius(apparent),"°")+" · "+uiText(band.name)
+   45|}
+   46|
+   47|/** Feels-like row on Now. A tap on the dot shows the value with its band, a tap on the value opens the forecast, a long press on either opens the help sheet. */
+   48|@OptIn(ExperimentalFoundationApi::class)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+   53|        Text(uiText(R.string.ui_pocitovo_e11312e3)+overviewNumber(u.temperature.fromCelsius(apparent),"°"),Modifier.combinedClickable(onLongClick=help,onClick=onOpen),color=tempDotColor(apparent))
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 41-54 (of 99)
+   41|/** Short text for the dot of the feels-like row, for example 0° · Cold. */
+   42|internal fun feelsSummary(apparent:Double,u:WeatherUnits):String {
+   43|    val band=feelsBand(apparent) ?: return uiText(R.string.ui_udaje_nie_su_dostupne_4e729f61)
+   44|    return overviewNumber(u.temperature.fromCelsius(apparent),"°")+" · "+uiText(band.name)
+   45|}
+   46|
+   47|/** Feels-like row on Now. A tap on the dot shows the value with its band, a tap on the value opens the forecast, a long press on either opens the help sheet. */
+   48|@OptIn(ExperimentalFoundationApi::class)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+   53|        Text(uiText(R.string.ui_pocitovo_e11312e3)+overviewNumber(u.temperature.fromCelsius(apparent),"°"),Modifier.combinedClickable(onLongClick=help,onClick=onOpen),color=tempDotColor(apparent))
+   54|    }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 46-59 (of 99)
+   46|
+   47|/** Feels-like row on Now. A tap on the dot shows the value with its band, a tap on the value opens the forecast, a long press on either opens the help sheet. */
+   48|@OptIn(ExperimentalFoundationApi::class)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+   53|        Text(uiText(R.string.ui_pocitovo_e11312e3)+overviewNumber(u.temperature.fromCelsius(apparent),"°"),Modifier.combinedClickable(onLongClick=help,onClick=onOpen),color=tempDotColor(apparent))
+   54|    }
+   55|}
+   56|
+   57|/** Body of the feels-like help sheet on Now: explanation, the current value on a colour scale and the bands. */
+   58|@Composable internal fun FeelsHelp(apparent:Double,temperature:Double,u:WeatherUnits) {
+   59|    fun degrees(c:Double)=overviewNumber(u.temperature.fromCelsius(c),"°")
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 47-60 (of 99)
+   47|/** Feels-like row on Now. A tap on the dot shows the value with its band, a tap on the value opens the forecast, a long press on either opens the help sheet. */
+   48|@OptIn(ExperimentalFoundationApi::class)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+   53|        Text(uiText(R.string.ui_pocitovo_e11312e3)+overviewNumber(u.temperature.fromCelsius(apparent),"°"),Modifier.combinedClickable(onLongClick=help,onClick=onOpen),color=tempDotColor(apparent))
+   54|    }
+   55|}
+   56|
+   57|/** Body of the feels-like help sheet on Now: explanation, the current value on a colour scale and the bands. */
+   58|@Composable internal fun FeelsHelp(apparent:Double,temperature:Double,u:WeatherUnits) {
+   59|    fun degrees(c:Double)=overviewNumber(u.temperature.fromCelsius(c),"°")
+   60|    HelpText(uiText(R.string.ui_pocitova_teplota_zohladnuje_vietor_vlhkost_a_slnecne_ziare_1f74486b))
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 49-62 (of 99)
+   49|@Composable internal fun FeelsRow(apparent:Double,temperature:Double,u:WeatherUnits,onOpen:()->Unit,onHelp:(HelpSpec)->Unit) {
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+   53|        Text(uiText(R.string.ui_pocitovo_e11312e3)+overviewNumber(u.temperature.fromCelsius(apparent),"°"),Modifier.combinedClickable(onLongClick=help,onClick=onOpen),color=tempDotColor(apparent))
+   54|    }
+   55|}
+   56|
+   57|/** Body of the feels-like help sheet on Now: explanation, the current value on a colour scale and the bands. */
+   58|@Composable internal fun FeelsHelp(apparent:Double,temperature:Double,u:WeatherUnits) {
+   59|    fun degrees(c:Double)=overviewNumber(u.temperature.fromCelsius(c),"°")
+   60|    HelpText(uiText(R.string.ui_pocitova_teplota_zohladnuje_vietor_vlhkost_a_slnecne_ziare_1f74486b))
+   61|    val current=feelsBand(apparent)
+   62|    if(current!=null) {
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 50-63 (of 99)
+   50|    val help={ onHelp(HelpSpec(uiText(R.string.ui_pocitova_teplota_a08f2e01)) { FeelsHelp(apparent,temperature,u) }) }
+   51|    Row(verticalAlignment=Alignment.CenterVertically) {
+   52|        TileDot(tempDotColor(apparent),uiText(R.string.ui_pocitova_teplota_a08f2e01),false,feelsSummary(apparent,u),help)
+   53|        Text(uiText(R.string.ui_pocitovo_e11312e3)+overviewNumber(u.temperature.fromCelsius(apparent),"°"),Modifier.combinedClickable(onLongClick=help,onClick=onOpen),color=tempDotColor(apparent))
+   54|    }
+   55|}
+   56|
+   57|/** Body of the feels-like help sheet on Now: explanation, the current value on a colour scale and the bands. */
+   58|@Composable internal fun FeelsHelp(apparent:Double,temperature:Double,u:WeatherUnits) {
+   59|    fun degrees(c:Double)=overviewNumber(u.temperature.fromCelsius(c),"°")
+   60|    HelpText(uiText(R.string.ui_pocitova_teplota_zohladnuje_vietor_vlhkost_a_slnecne_ziare_1f74486b))
+   61|    val current=feelsBand(apparent)
+   62|    if(current!=null) {
+   63|        Text(uiText(R.string.feels_now,degrees(apparent),uiText(current.name)),color=tempDotColor(apparent),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 55-68 (of 99)
+   55|}
+   56|
+   57|/** Body of the feels-like help sheet on Now: explanation, the current value on a colour scale and the bands. */
+   58|@Composable internal fun FeelsHelp(apparent:Double,temperature:Double,u:WeatherUnits) {
+   59|    fun degrees(c:Double)=overviewNumber(u.temperature.fromCelsius(c),"°")
+   60|    HelpText(uiText(R.string.ui_pocitova_teplota_zohladnuje_vietor_vlhkost_a_slnecne_ziare_1f74486b))
+   61|    val current=feelsBand(apparent)
+   62|    if(current!=null) {
+   63|        Text(uiText(R.string.feels_now,degrees(apparent),uiText(current.name)),color=tempDotColor(apparent),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+   64|        if(temperature.isFinite()) HelpText(uiText(R.string.feels_air,degrees(temperature)))
+   65|        FeelsScale(apparent)
+   66|        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+   67|            Text(degrees(FeelsScaleMin),color=ForecastMuted,fontSize=11.sp)
+   68|            Text(degrees(FeelsScaleMax),color=ForecastMuted,fontSize=11.sp)
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewFeels.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 58-71 (of 99)
+   58|@Composable internal fun FeelsHelp(apparent:Double,temperature:Double,u:WeatherUnits) {
+   59|    fun degrees(c:Double)=overviewNumber(u.temperature.fromCelsius(c),"°")
+   60|    HelpText(uiText(R.string.ui_pocitova_teplota_zohladnuje_vietor_vlhkost_a_slnecne_ziare_1f74486b))
+   61|    val current=feelsBand(apparent)
+   62|    if(current!=null) {
+   63|        Text(uiText(R.string.feels_now,degrees(apparent),uiText(current.name)),color=tempDotColor(apparent),fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+   64|        if(temperature.isFinite()) HelpText(uiText(R.string.feels_air,degrees(temperature)))
+   65|        FeelsScale(apparent)
+   66|        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+   67|            Text(degrees(FeelsScaleMin),color=ForecastMuted,fontSize=11.sp)
+   68|            Text(degrees(FeelsScaleMax),color=ForecastMuted,fontSize=11.sp)
+   69|        }
+   70|    }
+   71|    HelpText(uiText(R.string.feels_scale_note))
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewNowcast.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 66-79 (of 370)
+   66|internal data class NcStorm(val cells:List<NcCell>?,val strikes:List<NcStrike>?) {
+   67|    val active:Boolean get()=(cells?.isNotEmpty()==true) || (strikes?.any { it.dist<=25 }==true)
+   68|}
+   69|internal data class NcNow(val points:List<NcPoint>,val source:String,val fallback:Boolean,val base:Instant,val storm:NcStorm) {
+   70|    val wet:Boolean get()=points.any { it.rate>=0.1 }
+   71|    val peak:NcPoint get()=points.maxBy { it.rate }
+   72|    val headline:String get() {
+   73|        val first=points.firstOrNull { it.rate>=0.1 } ?: return uiText(R.string.ui_bez_zrazok_cf1104e5)
+   74|        if(points.first().rate<0.1) return uiText(R.string.ui_dazd_zacne_o_value_min_1d0cabf6, first.min)
+   75|        val gap=points.indices.firstOrNull { i->i>0 && points[i].rate<0.1 } ?: return uiText(R.string.nc_headline_lasting, points.last().min)
+   76|        return if(points.drop(gap).all { it.rate<0.1 }) uiText(R.string.ui_dazd_skonci_o_value_min_25bffcd9, points[gap].min) else uiText(R.string.nc_headline_breaks)
+   77|    }
+   78|}
+   79|
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewNowcast.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 179-192 (of 370)
+  179|    NcStorm(cells.await(),strikes.await())
+  180|}
+  181|
+  182|// source "libre": LibreWXR radar tiles, Open-Meteo minutely_15 only as fallback; "openmeteo": the model directly (as Breezy Weather).
+  183|internal suspend fun ncLoad(l:Location,source:String="libre"):NcNow = withContext(Dispatchers.IO) {
+  184|    coroutineScope {
+  185|        val storm=async { ncStorm(l) }
+  186|        val radar=if(source=="openmeteo") null else ncTry { ncRadar(l) }
+  187|        val result=radar ?: ncTry { ncModel(l) }
+  188|        NcNow(result?.second ?: emptyList(),if(radar!=null) "radar" else "openmeteo",radar==null && source!="openmeteo",result?.first ?: Instant.now(),storm.await())
+  189|    }
+  190|}
+  191|
+  192|/**
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewOutlook.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 37-50 (of 109)
+   37|@Composable internal fun Outlook(w:OverviewData,mode:OutlookMode,onMode:(OutlookMode)->Unit,onInfo:(String,String)->Unit) {
+   38|    if(!rememberOverviewOutlook()) return
+   39|    val u=rememberForecastPreferences().units
+   40|    val temps=w.days.flatMap { listOf(it.tmin,it.tmax) }.filter { it.isFinite() }
+   41|    val gmin=temps.minOrNull() ?: 0.0;val span=max((temps.maxOrNull() ?: 1.0)-gmin,2.0)
+   42|    val maxGust=max(1.0,w.days.maxOfOrNull { d->listOf(d.gust,d.wind).firstOrNull { it.isFinite() && it>0 } ?: 0.0 } ?: 1.0)
+   43|    OutlinedCard(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),colors=CardDefaults.outlinedCardColors(containerColor=Color(0xFF262B36),contentColor=Color(0xFFE8EAF0))) {
+   44|        Column(Modifier.padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+   45|            Row(verticalAlignment=Alignment.CenterVertically) {
+   46|                InfoDot(mode.dot,uiText(R.string.ui_vyhlad_na_5_dni_90f1b8c5)) { onInfo(mode.label,mode.info) }
+   47|                Text(uiText(R.string.ui_vyhlad_na_5_dni_90f1b8c5),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+   48|            }
+   49|            PerunSegments(OutlookMode.entries.map { it.label },mode.ordinal,{ onMode(OutlookMode.entries[it]) })
+   50|            Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(10.dp)) { w.days.forEachIndexed { i,d->DayCard(d,i,mode,gmin,span,maxGust,u) } }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewOutlook.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 79-92 (of 109)
+   79|        when(mode) {
+   80|            OutlookMode.Temp -> {
+   81|                Text(buildAnnotatedString {
+   82|                    withStyle(SpanStyle(fontSize=24.sp,fontWeight=FontWeight.SemiBold)) { append(overviewNumber(u.temperature.fromCelsius(x.tmax),"°")) }
+   83|                    withStyle(SpanStyle(fontSize=14.sp,color=ForecastMuted)) { append(" / "+overviewNumber(u.temperature.fromCelsius(x.tmin),"°")) }
+   84|                })
+   85|                if(x.tmin.isFinite() && x.tmax.isFinite()) Bar((x.tmin-gmin)/span,max(.08,(x.tmax-x.tmin)/span),listOf(tempDotColor(x.tmin),tempDotColor(x.tmax))) else Bar(0.0,0.0,emptyList())
+   86|                Muted(overviewCondition(x.code))
+   87|            }
+   88|            OutlookMode.Rain -> {
+   89|                val eq=x.liquid+x.snow;val has=eq>0;val type=precipitationType(x.rain,x.showers,x.snow)
+   90|                if(!has) Text(uiText(R.string.ui_ziadne_aa1757a8),fontSize=22.sp,fontWeight=FontWeight.SemiBold) else {
+   91|                    if(x.liquid>0) Value(u.precipitation.fromMillimetres(x.liquid),u.precipitation.liquidSymbol,RainBlue,if(u.precipitation==PrecipitationUnit.Imperial || x.liquid<.1) 2 else 1)
+   92|                    if(x.snow>0) Muted(overviewNumber(u.precipitation.fromSnowCentimetres(x.snow)," ${u.precipitation.snowSymbol}",if(u.precipitation==PrecipitationUnit.Imperial || x.snow<.1) 2 else 1),Color(0xFFE8EAF0))
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewOutlook.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 80-93 (of 109)
+   80|            OutlookMode.Temp -> {
+   81|                Text(buildAnnotatedString {
+   82|                    withStyle(SpanStyle(fontSize=24.sp,fontWeight=FontWeight.SemiBold)) { append(overviewNumber(u.temperature.fromCelsius(x.tmax),"°")) }
+   83|                    withStyle(SpanStyle(fontSize=14.sp,color=ForecastMuted)) { append(" / "+overviewNumber(u.temperature.fromCelsius(x.tmin),"°")) }
+   84|                })
+   85|                if(x.tmin.isFinite() && x.tmax.isFinite()) Bar((x.tmin-gmin)/span,max(.08,(x.tmax-x.tmin)/span),listOf(tempDotColor(x.tmin),tempDotColor(x.tmax))) else Bar(0.0,0.0,emptyList())
+   86|                Muted(overviewCondition(x.code))
+   87|            }
+   88|            OutlookMode.Rain -> {
+   89|                val eq=x.liquid+x.snow;val has=eq>0;val type=precipitationType(x.rain,x.showers,x.snow)
+   90|                if(!has) Text(uiText(R.string.ui_ziadne_aa1757a8),fontSize=22.sp,fontWeight=FontWeight.SemiBold) else {
+   91|                    if(x.liquid>0) Value(u.precipitation.fromMillimetres(x.liquid),u.precipitation.liquidSymbol,RainBlue,if(u.precipitation==PrecipitationUnit.Imperial || x.liquid<.1) 2 else 1)
+   92|                    if(x.snow>0) Muted(overviewNumber(u.precipitation.fromSnowCentimetres(x.snow)," ${u.precipitation.snowSymbol}",if(u.precipitation==PrecipitationUnit.Imperial || x.snow<.1) 2 else 1),Color(0xFFE8EAF0))
+   93|                }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewOutlook.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 82-95 (of 109)
+   82|                    withStyle(SpanStyle(fontSize=24.sp,fontWeight=FontWeight.SemiBold)) { append(overviewNumber(u.temperature.fromCelsius(x.tmax),"°")) }
+   83|                    withStyle(SpanStyle(fontSize=14.sp,color=ForecastMuted)) { append(" / "+overviewNumber(u.temperature.fromCelsius(x.tmin),"°")) }
+   84|                })
+   85|                if(x.tmin.isFinite() && x.tmax.isFinite()) Bar((x.tmin-gmin)/span,max(.08,(x.tmax-x.tmin)/span),listOf(tempDotColor(x.tmin),tempDotColor(x.tmax))) else Bar(0.0,0.0,emptyList())
+   86|                Muted(overviewCondition(x.code))
+   87|            }
+   88|            OutlookMode.Rain -> {
+   89|                val eq=x.liquid+x.snow;val has=eq>0;val type=precipitationType(x.rain,x.showers,x.snow)
+   90|                if(!has) Text(uiText(R.string.ui_ziadne_aa1757a8),fontSize=22.sp,fontWeight=FontWeight.SemiBold) else {
+   91|                    if(x.liquid>0) Value(u.precipitation.fromMillimetres(x.liquid),u.precipitation.liquidSymbol,RainBlue,if(u.precipitation==PrecipitationUnit.Imperial || x.liquid<.1) 2 else 1)
+   92|                    if(x.snow>0) Muted(overviewNumber(u.precipitation.fromSnowCentimetres(x.snow)," ${u.precipitation.snowSymbol}",if(u.precipitation==PrecipitationUnit.Imperial || x.snow<.1) 2 else 1),Color(0xFFE8EAF0))
+   93|                }
+   94|                Bar(0.0,if(has) max(.06,min(1.0,sqrt(eq/20.0))) else 0.0,listOf(type ?: RainBlue))
+   95|                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) { Umbrella(probabilityColor(x.probability),18.dp);Text(overviewNumber(x.probability," %"),fontSize=14.sp,fontWeight=FontWeight.Bold) }
+
+==== app/src/main/java/sk/perun/weather/ui/OverviewTilePreferences.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 57-70 (of 213)
+   57|internal fun migrateTileSelection(stored:Set<String>?,migrated:Boolean):Set<String>? = if(stored==null || migrated) stored else stored+TilesAddedLater
+   58|// The alerts are not a tile of the grid: they sit in the header of Now, so they are neither ordered nor switched off.
+   59|internal fun defaultOverviewTileOrder():List<String> = OverviewTileId.entries.filter { it!=OverviewTileId.Alerts }.map { it.key }+MarineOverviewTileId.entries.map { it.orderKey }
+   60|// Stored order is a JSON array of keys: unknown keys are dropped, missing keys are appended in default order.
+   61|internal fun overviewTileOrder(stored:String?):List<String> {
+   62|    val defaults=defaultOverviewTileOrder()
+   63|    val parsed=if(stored==null) emptyList() else runCatching { val a=JSONArray(stored);List(a.length()) { a.optString(it) } }.getOrDefault(emptyList())
+   64|    val known=parsed.filter { it in defaults }.distinct()
+   65|    return known+defaults.filter { it !in known }
+   66|}
+   67|internal fun overviewTileRank(order:List<String>,cellKey:String):Int {
+   68|    // Weather cells are keyed "overview:<EnumName>", marine cells "marine:<apiKey>".
+   69|    val name=cellKey.removePrefix("overview:")
+   70|    val key=if(cellKey.startsWith("marine:")) cellKey else OverviewTileId.entries.firstOrNull { it.name==name || it.key==name }?.key ?: name
+!! app/src/main/java/sk/perun/weather/ui/DaySummary.kt FileNotFoundError(2, 'No such file or directory')
+
+==== app/src/main/java/sk/perun/weather/ui/LocationModelAvailability.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 26-39 (of 98)
+   26|private suspend fun probeLocationModel(l:Location,id:String,ensemble:Boolean):ModelProbe=withContext(Dispatchers.IO) {
+   27|    try {
+   28|        val base=if(ensemble) "https://ensemble-api.open-meteo.com/v1/ensemble" else "https://api.open-meteo.com/v1/forecast"
+   29|        val q="latitude=${l.latitude}&longitude=${l.longitude}&timezone=UTC&timeformat=unixtime&forecast_hours=24&hourly=temperature_2m&models="+URLEncoder.encode(id,"UTF-8")
+   30|        val root=JSONObject(String(fetchBytes("$base?$q"),Charsets.UTF_8))
+   31|        val lat=root.optDouble("latitude",Double.NaN);val rawLon=root.optDouble("longitude",Double.NaN)
+   32|        if(!lat.isFinite() || !rawLon.isFinite() || lat !in -90.0..90.0) return@withContext ModelProbe.Unknown
+   33|        val lon=((rawLon+180)%360+360)%360-180
+   34|        if(marineDistance(l.latitude,l.longitude,lat,lon)>150) return@withContext ModelProbe.NoData
+   35|        val h=root.optJSONObject("hourly") ?: return@withContext ModelProbe.Unknown
+   36|        val times=h.optJSONArray("time") ?: return@withContext ModelProbe.Unknown
+   37|        val pattern=Regex("temperature_2m(?:_member[0-9]+)?")
+   38|        val columns=h.keys().asSequence().filter {pattern.matches(it)}.mapNotNull {h.optJSONArray(it)}.toList()
+   39|        val now=System.currentTimeMillis()/1000
+
+==== app/src/main/java/sk/perun/weather/ui/LocationModelAvailability.kt /temperature_2m|apparent|fun loadOverviewExtra|tmin|tmax|DaySummary|fallback|missing/ 34-47 (of 98)
+   34|        if(marineDistance(l.latitude,l.longitude,lat,lon)>150) return@withContext ModelProbe.NoData
+   35|        val h=root.optJSONObject("hourly") ?: return@withContext ModelProbe.Unknown
+   36|        val times=h.optJSONArray("time") ?: return@withContext ModelProbe.Unknown
+   37|        val pattern=Regex("temperature_2m(?:_member[0-9]+)?")
+   38|        val columns=h.keys().asSequence().filter {pattern.matches(it)}.mapNotNull {h.optJSONArray(it)}.toList()
+   39|        val now=System.currentTimeMillis()/1000
+   40|        val needed=if(ensemble) 2 else 1
+   41|        val valid=(0 until times.length()).any {i->val t=times.optLong(i,Long.MIN_VALUE)
+   42|            t>=now-3600 && t<=now+86400 && columns.count {a->!a.isNull(i) && a.optDouble(i,Double.NaN).isFinite()}>=needed
+   43|        }
+   44|        if(valid) ModelProbe.Available else ModelProbe.NoData
+   45|    } catch(e:CancellationException) {throw e} catch(e:Exception) {
+   46|        if(e.message=="HTTP 400" || e.message=="HTTP 404") ModelProbe.NoData else ModelProbe.Unknown
+   47|    }

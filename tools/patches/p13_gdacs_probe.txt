@@ -1,0 +1,192 @@
+== FL list https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=FL&alertlevel=green;orange;red&fromdate=2026-11-11&todate=2026-12-11
+   features: 43
+-- FL list item (28 keys)
+   Class = "Point_Centroid"
+   affectedcountries = [{"iso2": "ID", "iso3": "IDN", "countryname": "Indonesia"}]
+   alertlevel = "Green"
+   alertscore = 1
+   country = "Indonesia"
+   datemodified = "2026-12-02T07:31:12"
+   description = "Flood in Indonesia"
+   episodealertlevel = "Green"
+   episodealertscore = 0.5
+   episodeid = 1
+   eventid = 1104310
+   eventname = ""
+   eventtype = "FL"
+   fromdate = "2026-12-07T01:00:00"
+   glide = ""
+   htmldescription = "Green Flood in Indonesia from: 07 Dec 2026 01 to: 09 Dec 2026 01."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png"
+   iconoverall = "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png"
+   iscurrent = "true"
+   iso3 = "IDN"
+   istemporary = "false"
+   name = "Flood in Indonesia"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 0.0, "severitytext": "Magnitude 0 ", "severityunit": ""}
+   source = "GLOFAS"
+   sourceid = ""
+   todate = "2026-12-09T01:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104310&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1104 ...[298]
+== FL detail https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=FL&eventid=1104310
+   top keys: ["bbox", "geometry", "properties", "type"] geometry {"type": "Point", "coordinates": [103.925, -4.5702]}
+-- FL detail (34 keys)
+   Class = "Point_Centroid"
+   additionalinfos = {}
+   affectedcountries = [{"iso2": "ID", "iso3": "IDN", "countryname": "Indonesia"}]
+   alertlevel = "Green"
+   alertscore = 1
+   country = "Indonesia"
+   datemodified = "2026-12-02T07:31:12"
+   description = "Flood in Indonesia"
+   documents = {}
+   episodealertlevel = "Green"
+   episodealertscore = 0.5
+   episodeid = 1
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=FL&eventid=1104310&episodeid=1"}]
+   eventid = 1104310
+   eventname = ""
+   eventtype = "FL"
+   fromdate = "2026-12-07T01:00:00"
+   glide = ""
+   htmldescription = "Green Flood in Indonesia from: 07 Dec 2026 01 to: 09 Dec 2026 01."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png"
+   iconoverall = null
+   images = {"populationmap": "https://www.gdacs.org/contentdata/resources/FL/1104310/dfo2026_1104310/2rest.png", "floodmap_cached": "https://www.gdacs.org/contentdata/resources/FL/1 ...[1149]
+   impacts = []
+   iscurrent = "true"
+   iso3 = "IDN"
+   istemporary = "false"
+   name = "Flood in Indonesia"
+   polygonlabel = "Centroid"
+   sendai = [{"latest": true, "sendaitype": "C", "sendainame": "houses damaged", "sendaivalue": "12", "country": "Indonesia", "region": "Ogan Komering Ulu Selatan", "dateinsert": "2026-12-11T16:32:33.71", "description": "12 [buildings] Buildings damaged in Ogan Komering Ulu Regency, South Sumatra, Indonesia", "onset_date": "2026-11-29T01:00:00", "expires_date": "2026-11-30T01:00:00", "effective_date": null}, {"latest": true, "sendaitype": "B", "sendainame": "affected", "sendaivalue": "48", "country": "Indonesia", "region": "Ogan Komering Ulu Selatan", "dateinsert": "2026-12-11T16:32:33.723", "description": "48 [people] Affected in Ogan Komering Ulu Regency, South Sumatra, Indonesia", "onset_date": "2026-11-29T01:00:00", "expires_date": "2026-11-30T01:00:00", "effective_date": null}, {"latest": true, "sendaitype": "C", "sendainame": "houses damaged", "sendaivalue": "22", "country": "Indonesia", "regi ...[1181]
+   severitydata = {"severity": 0.0, "severitytext": "Magnitude 0 ", "severityunit": ""}
+   source = "GLOFAS"
+   sourceid = "b0c59829-8e2c-4a2b-85f7-931daa7a5e65"
+   todate = "2026-12-09T01:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104310&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1104 ...[399]
+== FL geometry https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104310&episodeid=1
+   features: 3
+   Point | Point_Centroid x1, points 1, first [103.925, -4.5702]
+      properties {"eventtype": "FL", "eventid": 1104310, "episodeid": 1, "eventname": "", "glide": "", "name": "Flood in Indonesia", "description": "Flood in Indonesia", "htmldescription": "Green Flood in Indonesia from: 07 Dec 2026 01 to: 09 Dec 2026 01.", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104310&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1104310&episodeid=1&eventtype=FL", "det ...[1277]
+   Polygon | Poly_Affected x1, points 3286, first [[[104.1216, -4.9242], [104.122, -4.924], [104.1238, -4.9239], [104.1277, -4.923], [104.1287, -4.9223], [104.1308, -4.91 ...[68301]
+      properties {"eventtype": "FL", "eventid": 1104310, "episodeid": 1, "eventname": "", "glide": "", "name": "Flood in Indonesia", "description": "Flood in Indonesia", "htmldescription": "Green Flood in Indonesia from: 07 Dec 2026 01 to: 09 Dec 2026 01.", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104310&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1104310&episodeid=1&eventtype=FL", "det ...[1476]
+   Polygon | Poly_Global x1, points 3286, first [[[104.1216, -4.9242], [104.122, -4.924], [104.1238, -4.9239], [104.1277, -4.923], [104.1287, -4.9223], [104.1308, -4.91 ...[68301]
+      properties {"eventtype": "FL", "eventid": 1104310, "episodeid": 1, "eventname": "", "glide": "", "name": "Flood in Indonesia", "description": "Flood in Indonesia", "htmldescription": "Green Flood in Indonesia from: 07 Dec 2026 01 to: 09 Dec 2026 01.", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/FL.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=FL&eventid=1104310&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1104310&episodeid=1&eventtype=FL", "det ...[1472]
+== TC list https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&alertlevel=green;orange;red&fromdate=2026-11-11&todate=2026-12-11
+   features: 9
+-- TC list item (29 keys)
+   Class = "Point_Centroid"
+   affectedcountries = []
+   alertlevel = "Green"
+   alertscore = 1
+   country = "Cook Islands"
+   countryonland = ""
+   datemodified = "2026-12-11T22:35:18"
+   description = "Tropical Cyclone SEVEN-26"
+   episodealertlevel = "Green"
+   episodealertscore = 1.0
+   episodeid = 1
+   eventid = 1001356
+   eventname = "SEVEN-26"
+   eventtype = "TC"
+   fromdate = "2026-12-11T18:00:00"
+   glide = ""
+   htmldescription = "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 ."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png"
+   iconoverall = "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png"
+   iscurrent = "true"
+   iso3 = "COK"
+   istemporary = "false"
+   name = "Tropical Cyclone SEVEN-26"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 148.1472, "severitytext": "Tropical Storm (maximum wind speed of 148 km/h)", "severityunit": "km/h"}
+   source = "JTWC"
+   sourceid = ""
+   todate = "2026-12-11T18:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1001 ...[298]
+== TC detail https://www.gdacs.org/gdacsapi/api/events/geteventdata?eventtype=TC&eventid=1001356
+   top keys: ["bbox", "geometry", "properties", "type"] geometry {"type": "Point", "coordinates": [-171.1, -7.7]}
+-- TC detail (35 keys)
+   Class = "Point_Centroid"
+   additionalinfos = {}
+   affectedcountries = [{"iso2": "CK", "iso3": "COK", "countryname": "Cook Is."}]
+   alertlevel = "Green"
+   alertscore = 1
+   country = "Cook Islands"
+   countryonland = ""
+   cyclonesurge = []
+   datemodified = "2026-12-11T22:35:18"
+   description = "Tropical Cyclone SEVEN-26"
+   documents = {}
+   episodealertlevel = "Green"
+   episodealertscore = 1.0
+   episodeid = 1
+   episodes = [{"details": "https://www.gdacs.org/gdacsapi/api/events/getepisodedata?eventtype=TC&eventid=1001356&episodeid=1"}]
+   eventid = 1001356
+   eventname = "SEVEN-26"
+   eventtype = "TC"
+   fromdate = "2026-12-11T18:00:00"
+   glide = ""
+   htmldescription = "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 ."
+   icon = "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png"
+   iconoverall = "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png"
+   images = {"rainmap": "https://www.gdacs.org/contentdata/resources/TC/1001356/JTWC/1/rain_1001356_1.png", "overviewmap": "https://www.gdacs.org/contentdata/resources/TC/1001356/JTW ...[9691]
+   impacts = [{"source": "JTWC", "resource": {"timeline": "https://www.gdacs.org/gdacsapi/api/export/gettimeline?id=829169", "buffer74": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=829170", "buffer39": "https://www.gdacs.org/gdacsapi/api/export/getimpact?id=829171", "locations": "https://www.gdacs.org/gdacsapi/api/export/getlocations?id=829179"}}]
+   iscurrent = "true"
+   iso3 = "COK"
+   istemporary = "false"
+   name = "Tropical Cyclone SEVEN-26"
+   polygonlabel = "Centroid"
+   severitydata = {"severity": 148.1472, "severitytext": "Tropical Storm (maximum wind speed of 148 km/h)", "severityunit": "km/h"}
+   source = "JTWC"
+   sourceid = ""
+   todate = "2026-12-11T18:00:00"
+   url = {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventid=1001 ...[399]
+== TC geometry https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1
+   features: 49
+   Point | Point_Centroid x1, points 1, first [-171.1, -7.7]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1359]
+   Polygon | Poly_Green x10, points 277, first [[[-166.4, -13.735], [-166.3346, -13.7339], [-166.2692, -13.7305], [-166.204, -13.7249], [-166.139, -13.7171], [-166.074 ...[6148]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1549]
+   Polygon | Poly_Orange x10, points 250, first [[[-166.4, -12.4], [-166.3822, -12.3997], [-166.3644, -12.3988], [-166.3466, -12.3973], [-166.3289, -12.3951], [-166.311 ...[5538]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1550]
+   Polygon | Poly_Red x10, points 209, first [[[-166.4, -12.144], [-166.3913, -12.1439], [-166.3826, -12.1434], [-166.3739, -12.1427], [-166.3653, -12.1416], [-166.3 ...[4652]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1548]
+   LineString | Line_Line_0 x1, points 2, first [[-166.0, -10.2], [-166.0, -10.9]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_1 x1, points 2, first [[-166.0, -10.9], [-166.2, -11.5]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_2 x1, points 2, first [[-166.3, -9.5], [-166.0, -10.2]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_3 x1, points 2, first [[-167.2, -8.5], [-166.3, -9.5]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_4 x1, points 2, first [[-166.2, -11.5], [-166.4, -11.9]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_5 x1, points 2, first [[-168.4, -7.9], [-167.2, -8.5]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_6 x1, points 2, first [[-170.0, -7.6], [-168.4, -7.9]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   LineString | Line_Line_7 x1, points 2, first [[-171.1, -7.7], [-170.0, -7.6]]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1563]
+   Polygon | Point_Polygon_Point_0 x1, points 129, first [[[-171.1, -7.73], [-171.0985, -7.73], [-171.0971, -7.7299], [-171.0956, -7.7297], [-171.0941, -7.7294], [-171.0927, -7. ...[2791]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_1 x1, points 129, first [[[-170.0, -7.63], [-169.9985, -7.63], [-169.9971, -7.6299], [-169.9956, -7.6297], [-169.9941, -7.6294], [-169.9927, -7. ...[2791]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_2 x1, points 129, first [[[-168.4, -7.93], [-168.3985, -7.93], [-168.3971, -7.9299], [-168.3956, -7.9297], [-168.3941, -7.9294], [-168.3927, -7. ...[2791]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_3 x1, points 129, first [[[-167.2, -8.53], [-167.1985, -8.53], [-167.1971, -8.5299], [-167.1956, -8.5297], [-167.1941, -8.5294], [-167.1927, -8. ...[2791]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_4 x1, points 129, first [[[-166.3, -9.53], [-166.2985, -9.53], [-166.2971, -9.5299], [-166.2956, -9.5297], [-166.2941, -9.5294], [-166.2927, -9. ...[2791]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_5 x1, points 129, first [[[-166.0, -10.23], [-165.9985, -10.23], [-165.9971, -10.2299], [-165.9956, -10.2297], [-165.9941, -10.2294], [-165.9927 ...[2920]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_6 x1, points 129, first [[[-166.0, -10.93], [-165.9985, -10.93], [-165.9971, -10.9299], [-165.9956, -10.9297], [-165.9941, -10.9294], [-165.9927 ...[2920]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_7 x1, points 129, first [[[-166.2, -11.53], [-166.1985, -11.53], [-166.1971, -11.5299], [-166.1956, -11.5297], [-166.1941, -11.5294], [-166.1927 ...[2920]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Point_Polygon_Point_8 x1, points 129, first [[[-166.4, -11.93], [-166.3985, -11.93], [-166.3971, -11.9299], [-166.3956, -11.9297], [-166.3941, -11.9294], [-166.3927 ...[2920]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1616]
+   Polygon | Poly_Cones x1, points 275, first [[[-166.4, -14.319], [-166.3137, -14.3175], [-166.2276, -14.3131], [-166.1416, -14.3057], [-166.0559, -14.2955], [-165.9 ...[6121]
+      properties {"eventtype": "TC", "eventid": 1001356, "episodeid": 1, "eventname": "SEVEN-26", "glide": "", "name": "Tropical Cyclone SEVEN-26", "description": "Tropical Cyclone SEVEN-26", "htmldescription": "Green Tropical Cyclone SEVEN-26 in Cook Islands from: 11 Dec 2026  to: 11 Dec 2026 .", "icon": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "iconoverall": "https://www.gdacs.org/images/gdacs_icons/maps/Green/TC.png", "url": {"geometry": "https://www.gdacs.org/gdacsapi/api/polygons/getgeometry?eventtype=TC&eventid=1001356&episodeid=1", "report": "https://www.gdacs.org/report.aspx?eventi ...[1559]
