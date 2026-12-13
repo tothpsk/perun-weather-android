@@ -400,7 +400,7 @@ internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
 internal object GdacsDetails {
     private val memory=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
     private const val KeepSeconds=2*86400L
-    private fun diskKey(key: String)="gdacs-detail2://"+key
+    private fun diskKey(key: String)="gdacs-detail3://"+key
     fun load(e: GdacsEvent): GdacsDetail? {
         val key=e.id+":"+e.episode
         memory[key]?.let { return it }
@@ -412,18 +412,18 @@ internal object GdacsDetails {
         val answer=runCatching { parseGdacsDetail(String(fetchBytes(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num),Charsets.UTF_8)) }.getOrNull()
         var d=answer?.detail
         if (e.type==GdacsType.Cyclone) {
-            answer?.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d?.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
             // The timeline (up to 1 MB, the outlines of the wind areas) for the times and the winds of the track points.
-            answer?.timeline?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching {
-                val points=parseGdacsTimeline(String(fetchBytes(u),Charsets.UTF_8))
-                if (points.size>=2) d=(d ?: GdacsDetail()).copy(points=points)
+            val timeline=answer?.timeline?.takeIf { it.startsWith(GdacsSite) }?.let { u -> CompletableFuture.supplyAsync<List<GdacsTrackPoint>?> {
+                runCatching { parseGdacsTimeline(String(fetchBytes(u),Charsets.UTF_8)) }.getOrNull()
             } }
+            answer?.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d?.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
+            runCatching { timeline?.join() }.getOrNull()?.takeIf { it.size>=2 }?.let { p -> d=(d ?: GdacsDetail()).copy(points=p) }
             val path=runCatching { track?.join() }.getOrNull()
             if (!path.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(track=path)
         }
         val got=d ?: return null
         memory[key]=got
-        if (e.type!=GdacsType.Cyclone || got.track.isNotEmpty()) NetCache.write(diskKey(key),encodeGdacsDetail(got).toByteArray(Charsets.UTF_8))
+        if (e.type!=GdacsType.Cyclone || (got.track.isNotEmpty() && got.points.isNotEmpty())) NetCache.write(diskKey(key),encodeGdacsDetail(got).toByteArray(Charsets.UTF_8))
         return got
     }
 }

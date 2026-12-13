@@ -311,7 +311,7 @@ function popupContent(q){
   el.appendChild(t);
   // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
   // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
-  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(String(q.sep||' \u00b7 ').replace(/ /g,'\u00a0')+q.time));el.appendChild(l);
+  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(String(q.sep!=null?q.sep:' \u00b7 ').replace(/ /g,'\u00a0')+q.time));el.appendChild(l);
   // A tap on the bubble opens the detail in the list.
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
   return el;
