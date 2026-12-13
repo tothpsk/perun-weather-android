@@ -76,11 +76,14 @@ internal fun fetchBytes(rawUrl: String): ByteArray {
     }
 }
 
-private fun fetchNetwork(url: String): ByteArray {
+/** A request outside the cache that waits longer for data: the detail of GDACS answers in tens of seconds. */
+internal fun fetchSlow(url: String, readTimeoutMs: Int): ByteArray = fetchNetwork(url, readTimeoutMs)
+
+private fun fetchNetwork(url: String, readTimeoutMs: Int = 15000): ByteArray {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = 15000
-        connection.readTimeout = 15000
+        connection.readTimeout = readTimeoutMs
         connection.setRequestProperty("User-Agent", "PerunWeatherAndroid/0.1 (+https://github.com/tothpsk/perun-weather-android)")
         check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
         return connection.inputStream.use { it.readBytes() }

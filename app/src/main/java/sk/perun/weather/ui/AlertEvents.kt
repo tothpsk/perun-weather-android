@@ -178,6 +178,8 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     val context=LocalContext.current
     val resolver=remember { PlaceResolver() }
     val gdacsDetails=remember { mutableStateMapOf<String,GdacsDetail>() }
+    // Event and load of the list already asked for its detail: each load of the list (refresh) asks once more.
+    val gdacsAsked=remember { HashSet<String>() }
     LaunchedEffect(resolver) {
         val language=appLocale().language
         for ((lat,lon) in resolver.queue) {
@@ -231,7 +233,15 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         val opened=listOfNotNull(selected?.let { disasters?.event(it) },(outside as? NearbyItem.Disaster)?.event)
         val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano || (it.type==GdacsType.Cyclone && disasters?.settings?.track!=false) }).distinctBy { it.id }
         val gate=Semaphore(3)
-        coroutineScope { wanted.filter { it.id !in gdacsDetails }.forEach { e -> launch { gate.withPermit { withContext(Dispatchers.IO) { GdacsDetails.load(e) }?.let { gdacsDetails[e.id]=it } } } } }
+        val stamp=disasters?.fetched
+        coroutineScope { wanted.forEach { e ->
+            val first=gdacsAsked.add(e.id+"@"+stamp)
+            if (first || e.id !in gdacsDetails) launch {
+                // What is known without the network (this episode, or the last complete track of the cyclone) shows at once.
+                if (e.id !in gdacsDetails) withContext(Dispatchers.IO) { GdacsDetails.cached(e) }?.let { gdacsDetails[e.id]=it }
+                gate.withPermit { withContext(Dispatchers.IO) { GdacsDetails.load(e,first) }?.let { gdacsDetails[e.id]=it } }
+            }
+        } }
     }
     Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
         // Same text as the empty Sea panel.

@@ -392,39 +392,84 @@ internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
     GdacsDetail(if (o.has("vei")) o.getInt("vei") else null,long("deaths"),long("displaced"),long("exposed"),
         if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } },decodeGdacsPoints(o.optJSONArray("pts")))
 }.getOrNull()
+/** GDACS answers the detail requests slowly: they wait this long for data; the lists keep the 15 s of the app. */
+internal const val GdacsDetailReadMs=60_000
 /**
  * The detail of an event, once per episode: in memory while the app runs and on disk for 2 days, so a restart does not
- * fetch it again (a new episode does). The track (getgeometry, up to 600 kB) loads side by side with eventdata.
- * Network, so on a background thread. null when it fails (asked again later); a cyclone without its track is not stored.
+ * fetch it again (a new episode does). A cyclone is complete with its track (getgeometry) and its points (gettimeline).
+ * An incomplete one is not kept as the answer of the episode: it is asked again on the next refresh of the list, and
+ * meanwhile the last complete detail of that cyclone (an earlier episode, at most 2 days old) fills what is missing.
+ * Network, so on a background thread.
  */
 internal object GdacsDetails {
+    /** Complete details by event and episode. */
     private val memory=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
+    /** The best of an episode that did not load whole: what came, the rest from the last complete detail. */
+    private val partial=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
+    /** The last complete detail of a cyclone, whatever its episode. */
+    private val last=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
+    private val locks=java.util.concurrent.ConcurrentHashMap<String,Any>()
+    private val tried=java.util.concurrent.ConcurrentHashMap<String,Long>()
     private const val KeepSeconds=2*86400L
+    /** After a load that did not give a complete detail, an unforced one (a tap) waits this long. */
+    private const val RetryMs=30_000L
     private fun diskKey(key: String)="gdacs-detail3://"+key
-    fun load(e: GdacsEvent): GdacsDetail? {
+    private fun lastKey(id: String)="gdacs-last://"+id
+    private fun text(u: String)=String(fetchSlow(u,GdacsDetailReadMs),Charsets.UTF_8)
+    fun complete(e: GdacsEvent,d: GdacsDetail): Boolean = e.type!=GdacsType.Cyclone || (d.track.isNotEmpty() && d.points.isNotEmpty())
+    /** What is known without the network: this episode, else the last complete detail of the cyclone. Reads the disk. */
+    fun cached(e: GdacsEvent): GdacsDetail? {
         val key=e.id+":"+e.episode
         memory[key]?.let { return it }
-        NetCache.read(diskKey(key),KeepSeconds)?.let { b -> decodeGdacsDetail(String(b,Charsets.UTF_8))?.let { memory[key]=it; return it } }
+        NetCache.read(diskKey(key),KeepSeconds)?.let { b -> decodeGdacsDetail(String(b,Charsets.UTF_8))?.takeIf { complete(e,it) }?.let { memory[key]=it; return it } }
+        partial[key]?.let { return it }
+        if (e.type!=GdacsType.Cyclone) return null
+        last[e.id]?.let { return it }
+        return NetCache.read(lastKey(e.id),KeepSeconds)?.let { b -> decodeGdacsDetail(String(b,Charsets.UTF_8)) }?.also { last[e.id]=it }
+    }
+    /**
+     * The detail, from the network unless the episode is complete. force: a new load of the list (refresh), which asks
+     * again at once; otherwise a failed load is not repeated for RetryMs. null only when nothing is known at all.
+     */
+    fun load(e: GdacsEvent,force: Boolean=false): GdacsDetail? = synchronized(locks.getOrPut(e.id+":"+e.episode) { Any() }) { loadLocked(e,force) }
+    private fun loadLocked(e: GdacsEvent,force: Boolean): GdacsDetail? {
+        val key=e.id+":"+e.episode
+        val have=cached(e)
+        if (memory.containsKey(key)) return have
+        if (!force && System.currentTimeMillis()-(tried[key] ?: 0L)<RetryMs) return have
+        val got=fetch(e)
+        tried[key]=System.currentTimeMillis()
+        if (got==null) return have
+        if (complete(e,got)) {
+            memory[key]=got; partial.remove(key)
+            val bytes=encodeGdacsDetail(got).toByteArray(Charsets.UTF_8)
+            NetCache.write(diskKey(key),bytes)
+            if (e.type==GdacsType.Cyclone) { last[e.id]=got; NetCache.write(lastKey(e.id),bytes) }
+            return got
+        }
+        val merged=got.copy(exposed=got.exposed ?: have?.exposed,track=got.track.ifEmpty { have?.track.orEmpty() },points=got.points.ifEmpty { have?.points.orEmpty() })
+        partial[key]=merged
+        return merged
+    }
+    /** The requests of one event: eventdata, and for a cyclone side by side its track, its timeline and the population. */
+    private fun fetch(e: GdacsEvent): GdacsDetail? {
         val num=e.id.substringAfter(':')
         val track=if (e.type==GdacsType.Cyclone) CompletableFuture.supplyAsync<List<List<Pair<Double,Double>>>?> {
-            runCatching { parseGdacsTrack(String(fetchBytes(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode),Charsets.UTF_8)) }.getOrNull()
+            runCatching { parseGdacsTrack(text(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode)) }.getOrNull()
         } else null
-        val answer=runCatching { parseGdacsDetail(String(fetchBytes(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num),Charsets.UTF_8)) }.getOrNull()
+        val answer=runCatching { parseGdacsDetail(text(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num)) }.getOrNull()
         var d=answer?.detail
         if (e.type==GdacsType.Cyclone) {
             // The timeline (up to 1 MB, the outlines of the wind areas) for the times and the winds of the track points.
             val timeline=answer?.timeline?.takeIf { it.startsWith(GdacsSite) }?.let { u -> CompletableFuture.supplyAsync<List<GdacsTrackPoint>?> {
-                runCatching { parseGdacsTimeline(String(fetchBytes(u),Charsets.UTF_8)) }.getOrNull()
+                runCatching { parseGdacsTimeline(text(u)) }.getOrNull()
             } }
-            answer?.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d?.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
+            answer?.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d?.copy(exposed=parseGdacsPopulation(text(u))) } }
             runCatching { timeline?.join() }.getOrNull()?.takeIf { it.size>=2 }?.let { p -> d=(d ?: GdacsDetail()).copy(points=p) }
             val path=runCatching { track?.join() }.getOrNull()
             if (!path.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(track=path)
         }
-        val got=d ?: return null
-        memory[key]=got
-        if (e.type!=GdacsType.Cyclone || (got.track.isNotEmpty() && got.points.isNotEmpty())) NetCache.write(diskKey(key),encodeGdacsDetail(got).toByteArray(Charsets.UTF_8))
-        return got
+        return d
     }
 }
 /** A count with thin groups: 15632 -> "15 632". */
