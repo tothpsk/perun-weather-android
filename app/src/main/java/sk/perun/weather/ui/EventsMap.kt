@@ -90,7 +90,12 @@ internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Ma
         JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
             .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
             .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
+            .also { o -> details[e.id]?.points?.takeIf { it.size>=2 }?.let { p -> o.put("nm",gdacsTitle(e)).put("tp",gdacsPointsJson(p)) } }
     }
+/** The track points for the page: [lat,lon,epoch s,actual,wind km/h,gust km/h,hPa,weakening,people], 0 for nothing. */
+internal fun gdacsPointsJson(points: List<GdacsTrackPoint>): JSONArray = JSONArray(points.map { p ->
+    JSONArray().put(p.latitude).put(p.longitude).put(p.time.epochSecond).put(if (p.actual) 1 else 0).put(p.windKmh ?: 0.0).put(p.gustKmh ?: 0.0)
+        .put(p.pressure ?: 0).put(if (p.weakening) 1 else 0).put(p.people ?: 0L) })
 // Disasters go first in the list below: the largest markers, under the others, so those stay visible and can be tapped.
 /** Earthquakes first, fires, then strikes: the page draws in this order, so the bolts are above the flames and the dots. */
 internal fun eventsMapJson(quakes: List<JSONObject>,strikes: List<JSONObject>,fires: List<JSONObject> = emptyList(),disasters: List<JSONObject> = emptyList()): String = JSONArray(disasters+quakes+fires+strikes).toString()
@@ -239,6 +244,10 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
     val labels=JSONObject().put("home",uiText(R.string.events_map_home)).put("world",uiText(R.string.events_map_world))
         .put("failed",uiText(R.string.ui_kniznicu_mapy_leaflet_sa_nepodarilo_nacitat_skontroluj_pri_a323dd2e)).put("map",description)
         .put("refresh",uiText(R.string.events_map_refresh)).put("legend",uiText(R.string.events_map_legend))
+        // The bubble of an arrow on the track of a cyclone: time in the zone of the place, the categories, the forecast.
+        .put("lang",appLocale().toLanguageTag()).put("tz",(runCatching { java.time.ZoneId.of(location.timezone) }.getOrNull() ?: java.time.ZoneId.systemDefault()).id)
+        .put("forecast",uiText(R.string.events_gdacs_forecast)).put("people",uiText(R.string.events_detail_exposed_population))
+        .put("cats",JSONArray(listOf(uiText(R.string.events_tc_td),uiText(R.string.events_tc_ts))+(1..5).map { uiText(R.string.events_tc_category,it) }))
     LaunchedEffect(ready,location,model) {
         val cfg=JSONObject().put("lat",location.latitude).put("lon",location.longitude).put("radiusKm",model.fitKm).put("circles",JSONArray(model.circles))
             .put("name",location.name).put("labels",labels).put("height",heightDp)

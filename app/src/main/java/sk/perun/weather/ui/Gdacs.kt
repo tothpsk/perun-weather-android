@@ -291,8 +291,15 @@ internal const val GdacsIssuer="GDACS \u2013 Global Disaster Alert and Coordinat
 private const val GdacsApi="https://www.gdacs.org/gdacsapi/api/"
 /** What the detail of an event adds; null where GDACS says nothing. track: segments of the path of a cyclone, latitude to longitude. */
 internal data class GdacsDetail(val vei: Int?=null,val deaths: Long?=null,val displaced: Long?=null,val exposed: Long?=null,
-    val track: List<List<Pair<Double,Double>>> = emptyList())
-internal class GdacsDetailAnswer(val detail: GdacsDetail,val buffer74: String?)
+    val track: List<List<Pair<Double,Double>>> = emptyList(),val points: List<GdacsTrackPoint> = emptyList())
+/**
+ * One point of the track of a cyclone from the timeline of GDACS (gettimeline): a bulletin (actual) or a forecast of the
+ * latest bulletin. Wind and gusts in km/h (GDACS gives m/s), pressure in hPa (GDACS gives 0 for a forecast), people in
+ * the area of the bulletin; null where GDACS says nothing.
+ */
+internal data class GdacsTrackPoint(val latitude: Double,val longitude: Double,val time: Instant,val actual: Boolean,val current: Boolean,
+    val windKmh: Double?=null,val gustKmh: Double?=null,val pressure: Int?=null,val weakening: Boolean=false,val people: Long?=null)
+internal class GdacsDetailAnswer(val detail: GdacsDetail,val buffer74: String?,val timeline: String?=null)
 /** geteventdata: additionalinfos.vei; the Sendai records added up by their name; the URL of the population in the 119 km/h buffer. */
 internal fun parseGdacsDetail(json: String): GdacsDetailAnswer {
     val p=JSONObject(json).optJSONObject("properties") ?: JSONObject()
@@ -306,13 +313,14 @@ internal fun parseGdacsDetail(json: String): GdacsDetailAnswer {
         if (listOf("dead","death","killed","fatal").any { it in name }) { deaths+=v; hasDeaths=true }
         else if ("displac" in name) { displaced+=v; hasDisplaced=true }
     }
-    var buffer: String?=null
+    var buffer: String?=null; var timeline: String?=null
     val imp=p.optJSONArray("impacts")
     if (imp!=null) for (i in 0 until imp.length()) {
-        val u=imp.optJSONObject(i)?.optJSONObject("resource")?.gdacsText("buffer74")
-        if (!u.isNullOrEmpty()) { buffer=u; break }
+        val r=imp.optJSONObject(i)?.optJSONObject("resource") ?: continue
+        if (buffer==null) r.gdacsText("buffer74").takeIf { it.isNotEmpty() }?.let { buffer=it }
+        if (timeline==null) r.gdacsText("timeline").takeIf { it.isNotEmpty() }?.let { timeline=it }
     }
-    return GdacsDetailAnswer(GdacsDetail(vei,deaths.takeIf { hasDeaths },displaced.takeIf { hasDisplaced }),buffer)
+    return GdacsDetailAnswer(GdacsDetail(vei,deaths.takeIf { hasDeaths },displaced.takeIf { hasDisplaced }),buffer,timeline)
 }
 /** getimpact: the first SUMPOP scalar, the people inside the buffer. */
 internal fun parseGdacsPopulation(json: String): Long? {
@@ -342,17 +350,47 @@ internal fun parseGdacsTrack(json: String): List<List<Pair<Double,Double>>> {
         } }.takeIf { it.size>=2 }
     }
 }
+/** "13 Dec 2026 00:00", UTC. */
+private val GdacsAdvisoryTime=java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy HH:mm",java.util.Locale.ENGLISH)
+/**
+ * gettimeline of a cyclone: one item per bulletin plus the forecast points of the latest one (actual False), oldest
+ * first. The outlines of the wind areas (wind39coordinates, most of the 1 MB) are not read. Sorted by time, one per time.
+ */
+internal fun parseGdacsTimeline(json: String): List<GdacsTrackPoint> {
+    val items=JSONObject(json).optJSONObject("channel")?.optJSONArray("item") ?: return emptyList()
+    val points=(0 until items.length()).mapNotNull { i ->
+        val o=items.optJSONObject(i) ?: return@mapNotNull null
+        val lat=o.gdacsText("latitude").toDoubleOrNull()?.takeIf { it.isFinite() && it in -90.0..90.0 } ?: return@mapNotNull null
+        val lon=o.gdacsText("longitude").toDoubleOrNull()?.takeIf { it.isFinite() && it in -180.0..180.0 } ?: return@mapNotNull null
+        val time=runCatching { LocalDateTime.parse(o.gdacsText("advisory_datetime"),GdacsAdvisoryTime).toInstant(ZoneOffset.UTC) }.getOrNull() ?: return@mapNotNull null
+        fun num(k: String)=o.gdacsText(k).toDoubleOrNull()?.takeIf { it.isFinite() && it>0.0 }
+        GdacsTrackPoint(lat,lon,time,o.gdacsText("actual").equals("true",ignoreCase=true),o.gdacsText("current").equals("true",ignoreCase=true),
+            num("wind_speed")?.times(3.6),num("wind_gusts")?.times(3.6),num("pressure")?.roundToInt(),
+            o.gdacsText("alertdecreased").equals("true",ignoreCase=true),num("pop")?.toLong())
+    }
+    return points.sortedBy { it.time }.distinctBy { it.time }
+}
+/** The points on disk: [lat,lon,epoch s,actual,current,wind,gust,pressure,weakening,people], -1 for nothing. */
+internal fun encodeGdacsPoints(points: List<GdacsTrackPoint>): org.json.JSONArray = org.json.JSONArray(points.map { p ->
+    org.json.JSONArray().put(p.latitude).put(p.longitude).put(p.time.epochSecond).put(if (p.actual) 1 else 0).put(if (p.current) 1 else 0)
+        .put(p.windKmh ?: -1.0).put(p.gustKmh ?: -1.0).put(p.pressure ?: -1).put(if (p.weakening) 1 else 0).put(p.people ?: -1L) })
+internal fun decodeGdacsPoints(a: org.json.JSONArray?): List<GdacsTrackPoint> = if (a==null) emptyList() else (0 until a.length()).map { i ->
+    val p=a.getJSONArray(i)
+    GdacsTrackPoint(p.getDouble(0),p.getDouble(1),Instant.ofEpochSecond(p.getLong(2)),p.getInt(3)==1,p.getInt(4)==1,
+        p.getDouble(5).takeIf { it>=0 },p.getDouble(6).takeIf { it>=0 },p.getInt(7).takeIf { it>=0 },p.getInt(8)==1,p.getLong(9).takeIf { it>=0 })
+}
 /** The detail as stored on disk: the numbers and the track as [[lat,lon],...] per segment. */
 internal fun encodeGdacsDetail(d: GdacsDetail): String = JSONObject().apply {
     d.vei?.let { put("vei",it) }; d.deaths?.let { put("deaths",it) }; d.displaced?.let { put("displaced",it) }; d.exposed?.let { put("exposed",it) }
     put("track",org.json.JSONArray().apply { d.track.forEach { s -> put(org.json.JSONArray().apply { s.forEach { (lat,lon) -> put(org.json.JSONArray().put(lat).put(lon)) } }) } })
+    if (d.points.isNotEmpty()) put("pts",encodeGdacsPoints(d.points))
 }.toString()
 internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
     val o=JSONObject(text)
     fun long(k: String): Long? = if (o.has(k)) o.getLong(k) else null
     val t=o.optJSONArray("track")
     GdacsDetail(if (o.has("vei")) o.getInt("vei") else null,long("deaths"),long("displaced"),long("exposed"),
-        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } })
+        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } },decodeGdacsPoints(o.optJSONArray("pts")))
 }.getOrNull()
 /**
  * The detail of an event, once per episode: in memory while the app runs and on disk for 2 days, so a restart does not
@@ -362,7 +400,7 @@ internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
 internal object GdacsDetails {
     private val memory=java.util.concurrent.ConcurrentHashMap<String,GdacsDetail>()
     private const val KeepSeconds=2*86400L
-    private fun diskKey(key: String)="gdacs-detail://"+key
+    private fun diskKey(key: String)="gdacs-detail2://"+key
     fun load(e: GdacsEvent): GdacsDetail? {
         val key=e.id+":"+e.episode
         memory[key]?.let { return it }
@@ -375,6 +413,11 @@ internal object GdacsDetails {
         var d=answer?.detail
         if (e.type==GdacsType.Cyclone) {
             answer?.buffer74?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching { d=d?.copy(exposed=parseGdacsPopulation(String(fetchBytes(u),Charsets.UTF_8))) } }
+            // The timeline (up to 1 MB, the outlines of the wind areas) for the times and the winds of the track points.
+            answer?.timeline?.takeIf { it.startsWith(GdacsSite) }?.let { u -> runCatching {
+                val points=parseGdacsTimeline(String(fetchBytes(u),Charsets.UTF_8))
+                if (points.size>=2) d=(d ?: GdacsDetail()).copy(points=points)
+            } }
             val path=runCatching { track?.join() }.getOrNull()
             if (!path.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(track=path)
         }
