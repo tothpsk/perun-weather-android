@@ -73,7 +73,7 @@ internal fun searchPlaces(query: String): List<Location> {
         val r = results.getJSONObject(i)
         Location(
             r.str("name"), r.str("country"), r.getDouble("latitude"), r.getDouble("longitude"),
-            if (r.has("elevation") && !r.isNull("elevation")) r.getDouble("elevation") else null,
+            if (r.has("elevation") && !r.isNull("elevation")) r.getDouble("elevation").takeIf { it.isFinite() && it in PlausibleElevation } else null,
             r.str("timezone").ifEmpty { "auto" }, r.str("country_code").uppercase(), r.str("admin1"), r.str("admin2"), r.str("admin3"),
         )
     }

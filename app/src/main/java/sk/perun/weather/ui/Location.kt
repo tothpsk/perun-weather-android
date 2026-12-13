@@ -39,7 +39,7 @@ internal class LocationStore(context: Context) {
                 val o = array.getJSONObject(i)
                 Location(
                     o.getString("name"), o.optString("country", ""), o.getDouble("latitude"), o.getDouble("longitude"),
-                    if (o.has("elevation") && !o.isNull("elevation")) o.getDouble("elevation") else null,
+                    if (o.has("elevation") && !o.isNull("elevation")) o.getDouble("elevation").takeIf { it.isFinite() && it in PlausibleElevation } else null,
                     o.optString("timezone", "auto"), o.optString("countryCode", ""), o.optString("region", ""), o.optString("admin", ""), o.optString("admin3", ""),
                     o.optBoolean("current", false),
                 )
