@@ -51,7 +51,18 @@ private val HOURLY_KEYS = listOf("is_day", "temperature_2m", "weather_code", "pr
 private class AirBundle(val now: OverviewAir, val hourlyAqi: Map<String, Double>)
 
 // Every network request in the app goes through here, so the shared cache (NetCache) applies to all screens.
-internal fun fetchBytes(url: String): ByteArray {
+/** The lowest and highest land on Earth, with a margin: the Dead Sea shore (-430 m) and Everest (8849 m). */
+internal val PlausibleElevation = -500.0..9000.0
+/** The URL without an elevation parameter outside [PlausibleElevation] (or not a number). */
+internal fun withSaneElevation(url: String): String =
+    Regex("([?&])elevation=([^&]*)(&?)").replace(url) { m ->
+        val v = m.groupValues[2].toDoubleOrNull()
+        if (v != null && v.isFinite() && v in PlausibleElevation) m.value
+        else if (m.groupValues[3].isNotEmpty()) m.groupValues[1] else ""
+    }
+
+internal fun fetchBytes(rawUrl: String): ByteArray {
+    val url = withSaneElevation(rawUrl)
     val cacheable = NetCache.cacheable(url)
     if (cacheable && !NetCache.forceNetwork) NetCache.read(url, NetCache.freshSeconds, honourInvalidation = true)?.let { return it }
     try {
