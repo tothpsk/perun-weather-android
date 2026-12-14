@@ -1,0 +1,51 @@
+name: Cleanup old Actions artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      delete_artifacts:
+        description: "Delete artifacts older than 14 days (unchecked = preview)"
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DELETE_ARTIFACTS: ${{ inputs.delete_artifacts }}
+    steps:
+      - name: List or delete old artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cutoff=$(date -u -d '14 days ago' '+%Y-%m-%dT%H:%M:%SZ')
+          endpoint="repos/$GITHUB_REPOSITORY/actions/artifacts"
+          candidates=$(mktemp)
+
+          gh api --paginate "$endpoint?per_page=100" |
+            jq -r --arg cutoff "$cutoff" '
+              .artifacts[]
+              | select(.expired == false and .created_at < $cutoff)
+              | [.id, .created_at, .size_in_bytes, .name]
+              | @tsv
+            ' > "$candidates"
+
+          echo "Cutoff (UTC): $cutoff"
+          echo "Candidates: $(wc -l < "$candidates")"
+          printf 'ID\tCreated (UTC)\tBytes\tName\n'
+          cat "$candidates"
+
+          if [[ "$DELETE_ARTIFACTS" != "true" ]]; then
+            echo "Preview only. Nothing was deleted."
+            exit 0
+          fi
+
+          while IFS=$'\t' read -r id rest; do
+            gh api --method DELETE "$endpoint/$id"
+            echo "Deleted artifact $id"
+          done < "$candidates"
