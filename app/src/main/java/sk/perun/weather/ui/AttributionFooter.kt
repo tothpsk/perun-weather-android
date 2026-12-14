@@ -27,10 +27,11 @@ internal const val EffisLicence="https://forest-fire.emergency.copernicus.eu/abo
  * when it shows MeteoAlarm alerts, EFFIS when it shows the EFFIS fire danger. Short names only, so the line stays
  * short; the licences and full credits (CC BY 4.0, EUMETNET, the EFFIS credit) are in the More sheet.
  */
-internal fun footerSources(openMeteo:Boolean,meteoAlarm:Boolean,effis:Boolean):List<FooterSource> = listOfNotNull(
+internal fun footerSources(openMeteo:Boolean,meteoAlarm:Boolean,effis:Boolean,noaa:Boolean=false):List<FooterSource> = listOfNotNull(
     FooterSource("Open-Meteo","https://open-meteo.com/").takeIf { openMeteo },
     FooterSource("MeteoAlarm","https://meteoalarm.org/en/live/").takeIf { meteoAlarm },
     FooterSource("EFFIS",EffisLicence).takeIf { effis },
+    FooterSource("NOAA SWPC","https://www.swpc.noaa.gov/").takeIf { noaa },
 )
 
 /**
@@ -48,11 +49,11 @@ internal fun footerLines(widths:List<Int>,sep:Int,max:Int):List<List<Int>> {
 
 // meteoAlarm: the screen shows MeteoAlarm alerts for this place; openMeteo: it shows Open-Meteo data (on the Alerts
 // screen only with the local estimates); effis: it shows the EFFIS fire danger (Alerts, the Now tile).
-@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false,openMeteo:Boolean=true,effis:Boolean=false) {
+@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false,openMeteo:Boolean=true,effis:Boolean=false,noaa:Boolean=false) {
     val uri=LocalUriHandler.current
     var open by remember { mutableStateOf(false) }
     if(note!=null) Text(note,Modifier.fillMaxWidth().padding(top=8.dp),color=ForecastMuted,fontSize=12.sp,textAlign=TextAlign.Center)
-    val sources=footerSources(openMeteo,meteoAlarm,effis)
+    val sources=footerSources(openMeteo,meteoAlarm,effis,noaa)
     // The sources and More flow as one centred line and wrap at the separators onto as many lines as needed.
     FooterLine(sources.size+1,Modifier.fillMaxWidth().padding(vertical=8.dp)) {
         sources.forEach { f ->
@@ -80,6 +81,7 @@ internal fun footerLines(widths:List<Int>,sep:Int,max:Int):List<List<Int>> {
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_foss_predvoleny_96081ceb),"KDE FOSS Public Alert Server","https://alerts.kde.org/")
             SourceEntry(uiText(R.string.ui_vystrahy_dalsi_zdroj_volitelny_9b32d6b9),"LibreWXR","https://librewxr.net/")
             Text(uiText(R.string.ui_vystrahy_doplnaju_aj_lokalne_odhady_z_predpovede_lokalny_o_cfa8a6ab),fontSize=12.sp)
+            SourceEntry(uiText(R.string.tile_aurora),"NOAA Space Weather Prediction Center","https://www.swpc.noaa.gov/")
             SourceEntry(uiText(R.string.sources_effis),"$EffisCredit (CC BY 4.0)",EffisLicence)
             // Satellite fires: Sentinel-3 detections come through EFFIS, VIIRS and MODIS from NASA FIRMS.
             Text(sentinelCreditText(LocalDate.now().year),fontSize=12.sp)

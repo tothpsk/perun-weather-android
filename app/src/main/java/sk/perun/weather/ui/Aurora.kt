@@ -161,3 +161,17 @@ internal fun loadKpOutlook():Map<java.time.LocalDate,Int> {
     return try { val b=fetchBytes(KpOutlookUrl);val o=from(b);if(o!=null) NetCache.write(KpOutlookUrl,b);o ?: from(NetCache.read(KpOutlookUrl,OutlookStaleSeconds)) ?: emptyMap() }
     catch(e:Exception) { from(NetCache.read(KpOutlookUrl,OutlookStaleSeconds)) ?: emptyMap() }
 }
+
+/** The Kp scale 0 to 9 of the tile, as high as the modifier: the white mark at the Kp the place needs, the dot at [kp]. */
+@Composable internal fun AuroraKpScale(kp:Int,needed:Int,chance:Boolean,modifier:Modifier,alpha:Float=1f) {
+    Canvas(modifier) {
+        val r=size.height/2f
+        val stops=(0..9).flatMap { i -> val c=(if(chance || i>=5) kpColor(i) else AuroraScaleOff).copy(alpha=alpha);listOf(i/10f to c,(i+1)/10f-0.0001f to c) }.toTypedArray()
+        drawRoundRect(brush=Brush.horizontalGradient(*stops),cornerRadius=CornerRadius(r,r))
+        val w=size.width-2*r
+        if(needed<=9) { val nx=r+w*needed/9f;drawLine(Color.White,Offset(nx,-1.dp.toPx()),Offset(nx,size.height+1.dp.toPx()),1.5.dp.toPx(),StrokeCap.Round) }
+        val x=r+w*kp/9f
+        drawCircle(Color.White.copy(alpha=alpha),r+1.dp.toPx(),Offset(x,r))
+        drawCircle((if(chance) kpColor(kp) else AuroraOff).copy(alpha=alpha),r-.5.dp.toPx(),Offset(x,r))
+    }
+}

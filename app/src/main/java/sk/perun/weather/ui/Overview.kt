@@ -166,7 +166,7 @@ private fun moonPhase(date:Instant):String {
                     Tiles(w,extra,units,selected,marineCells,fireBand,auroraKp) { help=it }
                 }
                 if(data==null && !loading) TileRows(marineCells)
-                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
+                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown,noaa=auroraShown)
             }
         }
     }

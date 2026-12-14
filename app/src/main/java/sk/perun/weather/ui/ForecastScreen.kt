@@ -84,6 +84,8 @@ private enum class FV(val label:String,val key:String) {
     Wind(uiText(R.string.ui_vietor_8a3ebf26),"wind_speed_10m"),Gust(uiText(R.string.ui_narazovy_vietor_ca701315),"wind_gusts_10m"),Direction(uiText(R.string.ui_smer_vetra_f7a54eb7),"wind_direction_10m"),Cloud(uiText(R.string.ui_oblacnost_b5a6e70c),"cloud_cover"),Uv(uiText(R.string.ui_uv_027fcbbc),"uv_index"),
     Humidity(uiText(R.string.ui_vlhkost_e06c751e),"relative_humidity_2m"),Dew(uiText(R.string.ui_rosny_bod_6caea4c6),"dew_point_2m"),Visibility(uiText(R.string.ui_viditelnost_7f90db41),"visibility"),Pressure(uiText(R.string.ui_tlak_vzduchu_cc4c1846),"pressure_msl"),Trend(uiText(R.string.ui_trend_tlaku_1e853b71),"pressure_trend"),Aurora(uiText(R.string.tile_aurora),"aurora_kp")
 }
+// The last chosen button, kept while the app runs: the screen is created anew for every location.
+private var LastForecastMode=FV.Temp
 private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Visibility,FV.Pressure,FV.Aurora)
 private fun unit(v:FV,u:WeatherUnits)=when(v) {
     FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
@@ -154,7 +156,8 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
     var loading by remember { mutableStateOf(true) };var refresh by remember { mutableIntStateOf(0) }
     var open by remember(location,prefs.model,targetDay) { mutableStateOf<LocalDate?>(runCatching { LocalDate.parse(targetDay) }.getOrNull()) }
     val listState=rememberLazyListState()
-    var mode by remember(targetGraph) { mutableStateOf(when(targetGraph) { "wind"->FV.Wind;"uv"->FV.Uv;"precipitation","probability"->FV.Rain;"cloud"->FV.Cloud;"pressure"->FV.Pressure;"humidity"->FV.Humidity;"visibility"->FV.Visibility;"aurora"->FV.Aurora;else->FV.Temp }) }
+    var mode by remember(targetGraph) { mutableStateOf(when(targetGraph) { "wind"->FV.Wind;"uv"->FV.Uv;"precipitation","probability"->FV.Rain;"cloud"->FV.Cloud;"pressure"->FV.Pressure;"humidity"->FV.Humidity;"visibility"->FV.Visibility;"aurora"->FV.Aurora;else->LastForecastMode }) }
+    LaunchedEffect(mode) { LastForecastMode=mode }
     LaunchedEffect(location,prefs.model,refresh) {
         loading=true;error=null
         try { data=forecastLoad(location,prefs.model) } catch(e:CancellationException) { throw e } catch(e:Exception) { error=e.message ?: uiText(R.string.ui_chyba_b622e8d6) } finally { loading=false }
@@ -188,7 +191,7 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
         if(bundle!=null) items(bundle.days,key={it.date.toString()}) { day->Surface(color=FPanel,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,FEdge)) {
             ForecastDayRow(day,bundle,mode,u,false) { open=day.date }
         } }
-        item { AttributionFooter(bundle?.filledNote) }
+        item { AttributionFooter(bundle?.filledNote,noaa=mode==FV.Aurora) }
     }
     }
 }
@@ -268,7 +271,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                     },maxLines=1)
                 }
             }
-        },scaleBar={ if(aurora!=null) AuroraDayBar(day,aurora) else ForecastDayScale(day,bundle,v) },bottom={
+        },scaleBar={ if(aurora!=null) AuroraDayBar(aurora) else ForecastDayScale(day,bundle,v) },bottom={
             when(v) {
                 FV.Temp->ForecastLine(uiText(R.string.ui_pocitovo_b1afb67c)+degrees(feelsPeriod(day,true),u)+" / "+degrees(feelsPeriod(day,false),u))
                 FV.Rain->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -281,7 +284,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                 FV.Pressure->ForecastLine(pressureBand(trend).name,tint(FV.Trend,trend))
                 FV.Uv->ForecastLine(uvLabel(a),color)
                 FV.Cloud->ForecastLine(forecastCloudName(a),FText)
-                FV.Aurora->ForecastLine(aurora?.line.orEmpty(),aurora?.lineColor ?: ForecastMuted)
+                FV.Aurora->if(aurora!=null && aurora.chance) AuroraChanceLine(aurora,bundle.zone) else ForecastLine(aurora?.line.orEmpty(),aurora?.lineColor ?: ForecastMuted)
                 else->ForecastLine("")
             }
         },graphic={
@@ -331,17 +334,26 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
 }
 // The day from midnight to midnight: an hour with a chance in the NOAA colour of its Kp, storm hours (Kp 5 and more) in their colour
 // also without a chance, the rest grey as the tile. An outlook day: one bar up to its Kp, half transparent.
-@Composable private fun AuroraDayBar(day:ForecastDay,info:AuroraDayInfo) {
-    Canvas(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50))) {
-        drawRect(FEdge)
-        val span=(day.end-day.start).toFloat().coerceAtLeast(1f)
-        if(info.outlook) { info.kp?.let { k -> drawRect(kpColor(k).copy(alpha=.5f),size=Size(size.width*(k/9f).coerceAtLeast(.06f),size.height)) };return@Canvas }
-        day.hours.forEach { h ->
-            val kp=h.v("aurora_kp");if(!kp.isFinite()) return@forEach
-            val k=kpInt(kp);if(h.time !in info.chanceAt && k<5) return@forEach
-            val x0=(h.time-day.start)/span*size.width
-            drawRect(kpColor(k),Offset(x0,0f),Size(size.width*3600f/span+.5f,size.height))
-        }
+@Composable private fun AuroraDayBar(info:AuroraDayInfo) {
+    val k=info.kp
+    if(k==null) Canvas(Modifier.fillMaxWidth().height(8.dp)) { drawRoundRect(FEdge,cornerRadius=CornerRadius(size.height/2f,size.height/2f)) }
+    else AuroraKpScale(k,info.need,info.chance,Modifier.fillMaxWidth().height(8.dp),if(info.outlook) .5f else 1f)
+}
+// "may be visible 21:00–24:00, 03:00–06:00" on one line: as many windows of the day as fit, the rest as +N.
+@Composable private fun AuroraChanceLine(info:AuroraDayInfo,zone:ZoneId) {
+    val f=DateTimeFormatter.ofPattern("HH:mm")
+    val windows=mutableListOf<Pair<Long,Long>>()
+    for(t in info.chanceAt.sorted()) { val l=windows.lastOrNull();if(l!=null && l.second==t) windows[windows.lastIndex]=l.first to t+3600 else windows+=t to t+3600 }
+    fun clock(t:Long,end:Boolean)=Instant.ofEpochSecond(t).atZone(zone).format(f).let { if(end && it=="00:00") "24:00" else it }
+    val parts=windows.map { (a,b) -> clock(a,false)+"–"+clock(b,true) }
+    val lead=uiText(R.string.aurora_day_chance)
+    val tm=rememberTextMeasurer();val style=TextStyle(fontSize=12.sp)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val max=constraints.maxWidth
+        val text=(parts.size downTo 1).asSequence()
+            .map { n -> lead+" "+parts.take(n).joinToString(", ")+(if(n<parts.size) " +"+(parts.size-n) else "") }
+            .firstOrNull { tm.measure(it,style).size.width<=max } ?: (lead+(if(parts.isNotEmpty()) " +"+parts.size else ""))
+        ForecastLine(text,info.lineColor)
     }
 }
 @Composable private fun AuroraDayGraphic(info:AuroraDayInfo) {
