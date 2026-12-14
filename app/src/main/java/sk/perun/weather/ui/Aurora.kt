@@ -102,7 +102,7 @@ internal fun auroraBlock(kp:Int,needed:Int,sunAltitude:Double,cloud:Double):Auro
 
 /** The aurora colours of the glyph when there is a chance: green at the ribbon, through teal to violet at the tips of the rays. */
 internal val AuroraGlow=listOf(Color(0xFFB47CFF),Color(0xFF3FD8D0),Color(0xFF5CF2A0))
-private val AuroraOff=Color(0xFF8A94A6)
+internal val AuroraOff=Color(0xFF8A94A6)
 private val AuroraScaleOff=Color(0xFF4B586C)
 
 /** The aurora of the tile, variant A: a wavy ribbon in the 24 grid with rays of different lengths rising from it; in one brush. */

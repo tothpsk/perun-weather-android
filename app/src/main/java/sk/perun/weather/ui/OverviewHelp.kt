@@ -120,6 +120,7 @@ private fun bftRange(i:Int):String {
         OverviewTileId.Aurora -> {
             HelpText(uiText(R.string.aurora_help))
             for((k,label) in listOf(4 to "Kp 0–4",5 to "Kp 5 · G1",6 to "Kp 6 · G2",7 to "Kp 7 · G3",8 to "Kp 8 · G4",9 to "Kp 9 · G5")) HelpRow(kpColor(k),label)
+            HelpRow(AuroraOff,uiText(R.string.aurora_state_weak))
             HelpText(uiText(R.string.aurora_help_source))
         }
         OverviewTileId.Alerts -> {
