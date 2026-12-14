@@ -183,7 +183,8 @@ private inline fun DrawScope.fitted(b:Rect,line:Float,content:DrawScope.(k:Float
                     else -> { val a=PI*(1-l/arcLength);Offset((cx+r*cos(a)).toFloat(),(base-r*sin(a)).toFloat()) }
                 }
                 // Nothing of the Sun below the horizon; the line of the horizon is drawn again over the Sun, so that it stands in front of it.
-                clipRect(0f,0f,w,base) {
+                // Only the horizon cuts the Sun off: the glow at the ends of the arc reaches past the sides of the drawing.
+                clipRect(-w,-size.height,2*w,base) {
                     drawCircle(Color(0x55FFD166),d*1.9f,pos)
                     drawCircle(Color(0xFFFFD166),d,pos)
                 }
