@@ -99,7 +99,8 @@ private fun decimals(v:FV,u:WeatherUnits)=when(v) { FV.Rain->if(u.precipitation=
 private fun value(v:FV,x:Double,u:WeatherUnits)=weatherUnitNumber(convert(v,x,u),decimals(v,u))+" "+unit(v,u)
 private fun degrees(x:Double,u:WeatherUnits)=weatherUnitNumber(u.temperature.fromCelsius(x),0)+"°"
 private fun tint(v:FV,x:Double,dew:Double=Double.NaN):Color=if(!x.isFinite()) ForecastMuted else when(v) {
-    FV.Temp,FV.Feels,FV.Dew->tempDotColor(x);FV.Rain,FV.Prob->RainBlue;FV.Wind,FV.Gust->fw(x);FV.Uv->uvColor(x)
+    FV.Aurora->kpColor(kpInt(x))
+        FV.Temp,FV.Feels,FV.Dew->tempDotColor(x);FV.Rain,FV.Prob->RainBlue;FV.Wind,FV.Gust->fw(x);FV.Uv->uvColor(x)
     FV.Humidity->humidityBand(x,dew)?.color ?: ForecastMuted;FV.Visibility->visibilityBand(x)?.color ?: ForecastMuted;FV.Trend->pressureBand(x).color;FV.Cloud->Color(0xFF8294AD);FV.Pressure->Color(0xFFBA9EDB);else->ForecastMuted
 }
 private fun aggregate(day:ForecastDay,v:FV)=when(v) {
@@ -405,7 +406,7 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
     }
 }
 private data class ForecastPlotRow(val v:FV,val key:String,val label:String)
-private val ForecastPlotRows=FV.entries.filter { it !in listOf(FV.Feels,FV.Trend,FV.Aurora) }.map { ForecastPlotRow(it,it.key,it.label) }
+private val ForecastPlotRows=FV.entries.filter { it !in listOf(FV.Feels,FV.Trend) }.map { ForecastPlotRow(it,it.key,it.label) }
 private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.v("showers"),h.v("snowfall")) ?: RainBlue
 @Composable private fun ForecastPrecipGlyph(h:ForecastHour?,dimension:androidx.compose.ui.unit.Dp,tint:Color?=null) {
     val snow=h?.v("snowfall") ?: Double.NaN
@@ -490,7 +491,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 // Temperature and dew point: a day with differences under 4 °C keeps its curve in the middle of a 4 °C scale,
                 // so small changes look small.
                 val tempScale=if(v==FV.Temp || v==FV.Dew) dayRowScale(values,u.temperature.fromCelsius(4.0)-u.temperature.fromCelsius(0.0)) else null
-                val low=tempScale?.first ?: if(v in listOf(FV.Rain,FV.Prob,FV.Wind,FV.Gust,FV.Cloud,FV.Uv,FV.Humidity)) 0.0 else values.minOrNull() ?: 0.0
+                val low=tempScale?.first ?: if(v in listOf(FV.Rain,FV.Prob,FV.Wind,FV.Gust,FV.Cloud,FV.Uv,FV.Humidity,FV.Aurora)) 0.0 else values.minOrNull() ?: 0.0
                 val high=tempScale?.second ?: (values.maxOrNull() ?: (low+1)).coerceAtLeast(low+1)
                 // The scale starts at the bottom of the row; the precipitation row of a day with snow keeps the room for the marks under the bars.
                 val base=(if(v==FV.Rain && day.hours.any { it.v("snowfall")>0 }) 15 else 3).dp.toPx()
