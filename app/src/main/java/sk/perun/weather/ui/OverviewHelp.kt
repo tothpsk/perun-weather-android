@@ -117,6 +117,11 @@ private fun bftRange(i:Int):String {
             HelpText(uiText(R.string.tile_fire_danger_help))
             for(c in FireDangerClass.entries) HelpRow(Color(c.argb),uiText(c.label).replaceFirstChar { it.titlecase(appLocale()) },"FWI "+(FwiIndex.FWI.bounds.getOrNull(c.ordinal-1)?.let { "≥ "+FwiIndex.FWI.format(it) } ?: "< "+FwiIndex.FWI.format(FwiIndex.FWI.bounds.first())))
         }
+        OverviewTileId.Aurora -> {
+            HelpText(uiText(R.string.aurora_help))
+            for((k,label) in listOf(4 to "Kp 0–4",5 to "Kp 5 · G1",6 to "Kp 6 · G2",7 to "Kp 7 · G3",8 to "Kp 8 · G4",9 to "Kp 9 · G5")) HelpRow(kpColor(k),label)
+            HelpText(uiText(R.string.aurora_help_source))
+        }
         OverviewTileId.Alerts -> {
             HelpText(uiText(R.string.ui_oficialne_vystrahy_a_lokalne_odhady_z_predpovede_farba_zod_2d393e9d))
             HelpRow(Color(0xFFFDD835),uiText(R.string.ui_zlta_64273c3a),uiText(R.string.ui_bud_pozorny_fe1c266c))

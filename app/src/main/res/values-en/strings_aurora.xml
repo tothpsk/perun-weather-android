@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_aurora">Aurora</string>
+    <string name="aurora_none">No data</string>
+    <string name="aurora_needed">needs Kp %1$d</string>
+    <string name="aurora_day">daylight</string>
+    <string name="aurora_clouds">overcast %1$d %%</string>
+    <string name="aurora_state_chance">Chance – dark, clear and active enough</string>
+    <string name="aurora_state_weak">No chance – activity too weak for this place</string>
+    <string name="aurora_state_day">No chance – daylight</string>
+    <string name="aurora_state_clouds">No chance – overcast</string>
+    <string name="aurora_help">The planetary Kp index (0 to 9) of NOAA SWPC in the current 3-hour block, rounded to a whole number. The mark on the scale is the Kp this place needs: an estimate from the geomagnetic latitude, about (66 − geomagnetic latitude) / 2. The aurora can be seen when Kp reaches that value, it is dark (the Sun at least 6° below the horizon) and it is not overcast. The dot is grey when any of this is missing, otherwise it has the colour of the NOAA scale.</string>
+    <string name="aurora_help_source">Source: NOAA Space Weather Prediction Center. This is a rough estimate, not a warning; city lights and hills to the north can hide the aurora.</string>
+</resources>

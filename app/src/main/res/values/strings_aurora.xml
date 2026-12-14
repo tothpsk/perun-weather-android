@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_aurora">Polárna žiara</string>
+    <string name="aurora_none">Bez údajov</string>
+    <string name="aurora_needed">potrebné Kp %1$d</string>
+    <string name="aurora_day">deň – je svetlo</string>
+    <string name="aurora_clouds">zamračené %1$d %%</string>
+    <string name="aurora_state_chance">Šanca – tma, jasno a dosť silná aktivita</string>
+    <string name="aurora_state_weak">Bez šance – aktivita je na toto miesto slabá</string>
+    <string name="aurora_state_day">Bez šance – je svetlo</string>
+    <string name="aurora_state_clouds">Bez šance – zamračené</string>
+    <string name="aurora_help">Planetárny index Kp (0 až 9) z NOAA SWPC v aktuálnom 3-hodinovom úseku, zaokrúhlený na celé číslo. Ryska na stupnici je Kp potrebné pre toto miesto: odhad z geomagnetickej šírky, asi (66 − geomagnetická šírka) / 2. Žiaru možno vidieť, keď Kp dosiahne potrebnú hodnotu, je tma (slnko aspoň 6° pod obzorom) a nie je zamračené. Bodka je sivá, keď niečo z toho chýba, inak má farbu stupnice NOAA.</string>
+    <string name="aurora_help_source">Zdroj: NOAA Space Weather Prediction Center. Je to orientačný odhad, nie výstraha; svetlo z miest a hory na severe môžu žiaru zakryť.</string>
+</resources>
