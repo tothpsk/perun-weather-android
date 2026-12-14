@@ -6,9 +6,9 @@
     <string name="aurora_day">deň – je svetlo</string>
     <string name="aurora_clouds">zamračené %1$d %%</string>
     <string name="aurora_state_chance">Šanca – tma, jasno a dosť silná aktivita</string>
-    <string name="aurora_state_weak">Bez šance – aktivita je na toto miesto slabá</string>
-    <string name="aurora_state_day">Bez šance – je svetlo</string>
-    <string name="aurora_state_clouds">Bez šance – zamračené</string>
-    <string name="aurora_help">Planetárny index Kp (0 až 9) z NOAA SWPC v aktuálnom 3-hodinovom úseku, zaokrúhlený na celé číslo. Ryska na stupnici je Kp potrebné pre toto miesto: odhad z geomagnetickej šírky, asi (66 − geomagnetická šírka) / 2. Žiaru možno vidieť, keď Kp dosiahne potrebnú hodnotu, je tma (slnko aspoň 6° pod obzorom) a nie je zamračené. Bodka je sivá, keď niečo z toho chýba, inak má farbu stupnice NOAA.</string>
+    <string name="aurora_state_weak">Bez šance pre toto miesto</string>
+    <string name="aurora_state_day">Bez šance pre toto miesto</string>
+    <string name="aurora_state_clouds">Bez šance pre toto miesto</string>
+    <string name="aurora_help">Planetárny index Kp (0 až 9) z NOAA SWPC v aktuálnom 3-hodinovom úseku, zaokrúhlený na celé číslo. Biela ryska na stupnici je Kp potrebné pre toto miesto: odhad z geomagnetickej šírky, asi (66 − geomagnetická šírka) / 2; biela bodka je Kp teraz. Žiaru možno vidieť, keď Kp dosiahne potrebnú hodnotu, je tma (slnko aspoň 6° pod obzorom) a nie je zamračené. Keď niečo z toho chýba, je bez šance: bodka, číslo, stupnica aj žiara sú sivé a pod číslom je dôvod. Pri šanci majú číslo a stupnica farby NOAA a žiara sa rozžiari zeleno až fialovo.</string>
     <string name="aurora_help_source">Zdroj: NOAA Space Weather Prediction Center. Je to orientačný odhad, nie výstraha; svetlo z miest a hory na severe môžu žiaru zakryť.</string>
 </resources>

@@ -6,9 +6,9 @@
     <string name="aurora_day">daylight</string>
     <string name="aurora_clouds">overcast %1$d %%</string>
     <string name="aurora_state_chance">Chance – dark, clear and active enough</string>
-    <string name="aurora_state_weak">No chance – activity too weak for this place</string>
-    <string name="aurora_state_day">No chance – daylight</string>
-    <string name="aurora_state_clouds">No chance – overcast</string>
-    <string name="aurora_help">The planetary Kp index (0 to 9) of NOAA SWPC in the current 3-hour block, rounded to a whole number. The mark on the scale is the Kp this place needs: an estimate from the geomagnetic latitude, about (66 − geomagnetic latitude) / 2. The aurora can be seen when Kp reaches that value, it is dark (the Sun at least 6° below the horizon) and it is not overcast. The dot is grey when any of this is missing, otherwise it has the colour of the NOAA scale.</string>
+    <string name="aurora_state_weak">No chance for this place</string>
+    <string name="aurora_state_day">No chance for this place</string>
+    <string name="aurora_state_clouds">No chance for this place</string>
+    <string name="aurora_help">The planetary Kp index (0 to 9) of NOAA SWPC in the current 3-hour block, rounded to a whole number. The white mark on the scale is the Kp this place needs: an estimate from the geomagnetic latitude, about (66 − geomagnetic latitude) / 2; the white dot is the Kp now. The aurora can be seen when Kp reaches that value, it is dark (the Sun at least 6° below the horizon) and it is not overcast. When any of this is missing there is no chance: the dot, the number, the scale and the aurora are grey and the reason is under the number. With a chance the number and the scale have the NOAA colours and the aurora lights up green to violet.</string>
     <string name="aurora_help_source">Source: NOAA Space Weather Prediction Center. This is a rough estimate, not a warning; city lights and hills to the north can hide the aurora.</string>
 </resources>

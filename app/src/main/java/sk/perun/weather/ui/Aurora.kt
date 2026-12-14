@@ -7,7 +7,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -97,8 +100,13 @@ internal fun auroraBlock(kp:Int,needed:Int,sunAltitude:Double,cloud:Double):Auro
     else -> null
 }
 
-/** The aurora of the tile, variant A: a wavy ribbon in the 24 grid with rays of different lengths rising from it. */
-@Composable internal fun AuroraGlyph(color:Color,size:Dp) {
+/** The aurora colours of the glyph when there is a chance: green at the ribbon, through teal to violet at the tips of the rays. */
+internal val AuroraGlow=listOf(Color(0xFFB47CFF),Color(0xFF3FD8D0),Color(0xFF5CF2A0))
+private val AuroraOff=Color(0xFF8A94A6)
+private val AuroraScaleOff=Color(0xFF4B586C)
+
+/** The aurora of the tile, variant A: a wavy ribbon in the 24 grid with rays of different lengths rising from it; in one brush. */
+@Composable internal fun AuroraGlyph(brush:Brush,size:Dp) {
     Canvas(Modifier.size(size)) {
         val k=this.size.minDimension/24f
         val line=GlyphLine*k
@@ -107,27 +115,27 @@ internal fun auroraBlock(kp:Int,needed:Int,sunAltitude:Double,cloud:Double):Auro
         var x=3f
         ribbon.moveTo(x*k,y(x)*k)
         while(x<21f) { x=minOf(21f,x+0.5f);ribbon.lineTo(x*k,y(x)*k) }
-        val stroke=Stroke(line,cap=StrokeCap.Round,join=StrokeJoin.Round)
-        drawPath(ribbon,color,style=stroke)
+        drawPath(ribbon,brush,style=Stroke(line,cap=StrokeCap.Round,join=StrokeJoin.Round))
         val rays=listOf(4.4f to 9f,7.6f to 7f,10.8f to 10f,13.9f to 6f,17f to 8f,19.9f to 5f)
-        for((rx,len) in rays) drawLine(color,Offset(rx*k,(y(rx)-line/k/2f)*k),Offset(rx*k,(y(rx)-len)*k),line,StrokeCap.Round)
+        for((rx,len) in rays) drawLine(brush,Offset(rx*k,(y(rx)-line/k/2f)*k),Offset(rx*k,(y(rx)-len)*k),line,StrokeCap.Round)
     }
 }
 
-/** 64 x 40 dp: the aurora 26 dp high, 4 dp, the Kp scale 0 to 9 in the NOAA colours with a mark at the Kp the place needs and the dot at the Kp now. */
-@Composable internal fun TkAuroraGraphic(kp:Int,needed:Int,tint:Color) {
+/**
+ * 64 x 40 dp as the UV and air quality tiles: the aurora 26 dp high, 4 dp, the Kp scale 0 to 9, 10 dp high with round ends, in the NOAA colours.
+ * The white mark is the Kp the place needs, the dot the Kp now. Without a chance the glyph and the scale are grey.
+ */
+@Composable internal fun TkAuroraGraphic(kp:Int,needed:Int,chance:Boolean) {
     Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        AuroraGlyph(tint,26.dp)
+        AuroraGlyph(if(chance) Brush.verticalGradient(AuroraGlow) else SolidColor(AuroraOff),26.dp)
         Canvas(Modifier.fillMaxWidth().height(10.dp)) {
-            val r=size.height/2f;val cell=(size.width-2*r)/9f
-            for(i in 0..9) {
-                val left=if(i==0) 0f else r+(i-0.5f)*cell;val right=if(i==9) size.width else r+(i+0.5f)*cell
-                drawRect(kpColor(i),Offset(left,1.5.dp.toPx()),Size(right-left,size.height-3.dp.toPx()))
-            }
-            if(needed<=9) { val nx=r+needed*cell;drawLine(Color.White,Offset(nx,0f),Offset(nx,size.height),1.5.dp.toPx(),StrokeCap.Round) }
-            val x=r+kp*cell
+            val r=size.height/2f
+            val stops=(0..9).flatMap { i -> val c=if(chance) kpColor(i) else AuroraScaleOff;listOf(i/10f to c,(i+1)/10f-0.0001f to c) }.toTypedArray()
+            drawRoundRect(brush=Brush.horizontalGradient(*stops),cornerRadius=CornerRadius(r,r))
+            val x=(r+(size.width-2*r)*kp/9f)
+            if(needed<=9) { val nx=r+(size.width-2*r)*needed/9f;drawLine(Color.White,Offset(nx,-1.dp.toPx()),Offset(nx,size.height+1.dp.toPx()),1.5.dp.toPx(),StrokeCap.Round) }
             drawCircle(Color.White,r,Offset(x,size.height/2f))
-            drawCircle(kpColor(kp),r-1.5.dp.toPx(),Offset(x,size.height/2f))
+            drawCircle(if(chance) kpColor(kp) else AuroraOff,r-1.5.dp.toPx(),Offset(x,size.height/2f))
         }
     }
 }
