@@ -123,14 +123,14 @@ private val AuroraScaleOff=Color(0xFF4B586C)
 
 /**
  * 64 x 40 dp as the UV and air quality tiles: the aurora 26 dp high, 4 dp, the Kp scale 0 to 9, 10 dp high with round ends, in the NOAA colours.
- * The white mark is the Kp the place needs, the dot the Kp now. Without a chance the glyph and the scale are grey.
+ * The white mark is the Kp the place needs, the dot the Kp now. Without a chance the glyph and the Kp 0 to 4 part of the scale are grey; G1 to G5 keep their colours.
  */
 @Composable internal fun TkAuroraGraphic(kp:Int,needed:Int,chance:Boolean) {
     Column(Modifier.width(64.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)) {
         AuroraGlyph(if(chance) Brush.verticalGradient(AuroraGlow) else SolidColor(AuroraOff),26.dp)
         Canvas(Modifier.fillMaxWidth().height(10.dp)) {
             val r=size.height/2f
-            val stops=(0..9).flatMap { i -> val c=if(chance) kpColor(i) else AuroraScaleOff;listOf(i/10f to c,(i+1)/10f-0.0001f to c) }.toTypedArray()
+            val stops=(0..9).flatMap { i -> val c=if(chance || i>=5) kpColor(i) else AuroraScaleOff;listOf(i/10f to c,(i+1)/10f-0.0001f to c) }.toTypedArray()
             drawRoundRect(brush=Brush.horizontalGradient(*stops),cornerRadius=CornerRadius(r,r))
             val x=(r+(size.width-2*r)*kp/9f)
             if(needed<=9) { val nx=r+(size.width-2*r)*needed/9f;drawLine(Color.White,Offset(nx,-1.dp.toPx()),Offset(nx,size.height+1.dp.toPx()),1.5.dp.toPx(),StrokeCap.Round) }
