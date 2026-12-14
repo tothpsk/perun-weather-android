@@ -139,3 +139,25 @@ private val AuroraScaleOff=Color(0xFF4B586C)
         }
     }
 }
+
+/** The 27-day outlook of NOAA, weekly: the largest Kp of each day, in UTC days. */
+internal const val KpOutlookUrl="https://services.swpc.noaa.gov/text/27-day-outlook.txt"
+private const val OutlookFreshSeconds=6*3600L
+private const val OutlookStaleSeconds=8*86400L
+private val OutlookLine=Regex("""^\s*(\d{4})\s+([A-Za-z]{3})\s+(\d{1,2})\s+\d+\s+\d+\s+(\d)\s*$""")
+
+/** Lines such as "2026 Dec 15     155          8          3": the date, the radio flux, the Ap index and the largest Kp. */
+internal fun parseKpOutlook(text:String):Map<java.time.LocalDate,Int> {
+    val f=java.time.format.DateTimeFormatter.ofPattern("yyyy MMM d",java.util.Locale.ENGLISH)
+    return text.lineSequence().mapNotNull { line -> OutlookLine.find(line)?.let { m ->
+        runCatching { java.time.LocalDate.parse(m.groupValues[1]+" "+m.groupValues[2]+" "+m.groupValues[3].toInt(),f) to m.groupValues[4].toInt().coerceIn(0,9) }.getOrNull()
+    } }.toMap()
+}
+
+/** The outlook from the cache for 6 hours, otherwise from NOAA; when NOAA fails, one up to 8 days old. Blocking. */
+internal fun loadKpOutlook():Map<java.time.LocalDate,Int> {
+    fun from(b:ByteArray?)=b?.let { runCatching { parseKpOutlook(String(it,Charsets.UTF_8)) }.getOrNull() }?.takeIf { it.isNotEmpty() }
+    from(NetCache.read(KpOutlookUrl,OutlookFreshSeconds,honourInvalidation=true))?.let { return it }
+    return try { val b=fetchBytes(KpOutlookUrl);val o=from(b);if(o!=null) NetCache.write(KpOutlookUrl,b);o ?: from(NetCache.read(KpOutlookUrl,OutlookStaleSeconds)) ?: emptyMap() }
+    catch(e:Exception) { from(NetCache.read(KpOutlookUrl,OutlookStaleSeconds)) ?: emptyMap() }
+}

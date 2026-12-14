@@ -555,7 +555,7 @@ private fun auroraTile(kp:AuroraKp?,w:OverviewData):TkSpec {
         AuroraBlock.Clouds -> uiText(R.string.aurora_clouds,w.cloud.roundToInt())
         else -> uiText(R.string.aurora_needed,need)
     }
-    return TkSpec(OverviewTileId.Aurora,title,dot,state,null) {
+    return TkSpec(OverviewTileId.Aurora,title,dot,state,"aurora") {
         TileBody(graphic={ TkAuroraGraphic(k,need,block==null) }) {
             Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                 Text(k.toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=if(block==null) kpColor(k) else ForecastMuted,maxLines=1,softWrap=false)

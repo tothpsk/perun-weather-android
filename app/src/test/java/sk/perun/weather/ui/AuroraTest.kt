@@ -47,4 +47,11 @@ class AuroraTest {
         assertNull(auroraBlock(5,4,-20.0,20.0))
         assertNull(auroraBlock(4,4,-20.0,Double.NaN))
     }
+    @Test fun parsesTheOutlook() {
+        val text=":Product: 27-day Space Weather Outlook Table\n#   UTC      Radio Flux   Planetary   Largest\n#  Date       10.7 cm      A Index    Kp Index\n2026 Dec 15     155          8          3\n2026 Dec 16     150         18          5\n"
+        val o=parseKpOutlook(text)
+        assertEquals(2,o.size)
+        assertEquals(3,o[java.time.LocalDate.of(2026,12,15)])
+        assertEquals(5,o[java.time.LocalDate.of(2026,12,16)])
+    }
 }
