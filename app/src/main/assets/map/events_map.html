@@ -220,12 +220,22 @@ function tpTime(sec,dayOnly){
   try{const f=Fmt[k]||(Fmt[k]=new Intl.DateTimeFormat(L0.lang||undefined,dayOnly?{timeZone:L0.tz||undefined,day:'numeric',month:'numeric'}:{timeZone:L0.tz||undefined,weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}));return f.format(new Date(sec*1000))}
   catch(e){return new Date(sec*1000).toLocaleString()}
 }
+function trackPopupTime(sec){
+  const {lang,tz}=S.labels||{},english=/^en(?:-|$)/i.test(lang||'');
+  const key='popup|'+(lang||'')+'|'+(tz||'');
+  try {
+    const fmt=Fmt[key]||(Fmt[key]=new Intl.DateTimeFormat(lang||undefined,{timeZone:tz||undefined,day:'numeric',month:english?'short':'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+    const parts=Object.fromEntries(fmt.formatToParts(new Date(sec*1000)).map(p=>[p.type,p.value]));
+    const date=english?parts.day+' '+parts.month:parts.day+'. '+parts.month+'.';
+    return date+' '+parts.hour+':'+parts.minute;
+  } catch(e){return tpTime(sec)}
+}
 function tpCat(w){const c=(S.labels||{}).cats||[];if(!(w>0)||c.length<7)return '';return w<63?c[0]:w<119?c[1]:w<154?c[2]:w<178?c[3]:w<209?c[4]:w<252?c[5]:c[6]}
 function trackPopup(q,p){
   if(!S.map)return;
   const L0=S.labels||{},now=Date.now()/1000,el=div('qp');el.setAttribute('role','button');
   el.appendChild(div('qt',q.nm||''));
-  let when=tpTime(p.t);
+  let when=trackPopupTime(p.t);
   if(p.fc)when+=' \u00b7 '+(L0.forecast||'')+(p.t<now&&q.iss?' ('+tpTime(q.iss,true)+')':'');
   el.appendChild(div('ql',when));
   // The state in words (tropical depression, tropical storm, category) in the colour of the level, the wind and the gusts.
@@ -323,7 +333,7 @@ function popupContent(q){
   el.appendChild(t);
   // The icon of the event as in the app's pills and cards (path from the app, outline in the colour, 14 px, centred with
   // the text), then the magnitude or "blesk"/"pozar" and the time (sep from the app).
-  const l=div('ql');if(q.icon)l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(String(q.sep!=null?q.sep:' \u00b7 ').replace(/ /g,'\u00a0')+q.time));el.appendChild(l);
+  const l=div('ql');if(q.icon){l.insertAdjacentHTML('beforeend',iconSvg(q.icon,q.c));if(String(q.id).startsWith('D:'))l.firstElementChild.style.transform='translateY(-1px)'}const m=document.createElement('b');m.textContent=q.mag;m.style.color=q.c;l.appendChild(m);l.appendChild(document.createTextNode(String(q.sep!=null?q.sep:' \u00b7 ').replace(/ /g,'\u00a0')+q.time));el.appendChild(l);
   // A tap on the bubble opens the detail in the list.
   el.addEventListener('click',ev=>{ev.stopPropagation();call('open',q.id)});
   return el;
