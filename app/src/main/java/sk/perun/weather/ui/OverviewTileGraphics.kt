@@ -3,6 +3,16 @@ package sk.perun.weather.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.Text
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
+import android.content.pm.ApplicationInfo
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -125,32 +135,65 @@ private inline fun DrawScope.fitted(b:Rect,line:Float,content:DrawScope.(k:Float
 // The day arc of the Sun and Moon widget (arc in SkyWidget.kt), with its colours and proportions: a faint arc over the horizon
 // from the sunrise on the left to the sunset on the right. The part of the day that has passed is in the colour of the Sun
 // and the Sun stands at its end; at night the arc stays empty.
+// The Sun follows the clock of the phone, not the time of the loaded data, with the sunrise and the sunset of Open-Meteo (SunPath):
+// the glow comes up from behind the horizon first, then the disc; at the sunset they go down behind it. The horizon is in front of the Sun.
 // 64 x 40 dp; the dots, the Sun with its glow and the horizon grow with the width (drawn first for 58 dp), the track has
 // the line of the tile graphics.
-@Composable internal fun TkSunArc(sunrise:Instant?,sunset:Instant?,now:Instant) {
-    Canvas(Modifier.size(64.dp,40.dp)) {
-        val w=size.width
-        val q=w/58.dp.toPx()
-        val base=size.height-3.dp.toPx()*q
-        val r=min(w/2f-5.dp.toPx()*q,base-7.5.dp.toPx()*q).coerceAtLeast(1f)
-        val cx=w/2f
-        val thick=TileLine.toPx()
-        val corner=Offset(cx-r,base-r)
-        val box=Size(2*r,2*r)
-        drawArc(Color(0x33FFFFFF),180f,180f,false,topLeft=corner,size=box,style=Stroke(thick,cap=StrokeCap.Round))
-        drawLine(Color(0xFFBBC4D2),Offset(cx-r-5.dp.toPx()*q,base),Offset(cx+r+5.dp.toPx()*q,base),maxOf(1.3.dp.toPx(),1.dp.toPx()*q),StrokeCap.Round)
-        // The dots of the sunrise and the sunset first, so that the Sun is drawn over them.
-        drawCircle(Color(0xFF66D17A),2.5.dp.toPx()*q,Offset(cx-r,base))
-        drawCircle(Color(0xFFFF8F6B),2.5.dp.toPx()*q,Offset(cx+r,base))
-        if(sunrise!=null && sunset!=null && sunset.isAfter(sunrise) && !now.isBefore(sunrise) && !now.isAfter(sunset)) {
-            val f=((now.epochSecond-sunrise.epochSecond).toFloat()/(sunset.epochSecond-sunrise.epochSecond)).coerceIn(0f,1f)
-            drawArc(Color(0xFFFFD166),180f,180f*f,false,topLeft=corner,size=box,style=Stroke(thick,cap=StrokeCap.Round))
-            val a=PI*(1-f)
-            val pos=Offset((cx+r*cos(a)).toFloat(),(base-r*sin(a)).toFloat())
-            val d=maxOf(3.5.dp.toPx()*q,r*0.13f)
-            drawCircle(Color(0x55FFD166),d*1.9f,pos)
-            drawCircle(Color(0xFFFFD166),d,pos)
+// In the debug build a long press on the arc steps through moments around the sunrise, the noon and the sunset, and back to the real time.
+@Suppress("UNUSED_PARAMETER")
+@Composable internal fun TkSunArc(sunrise:Instant?,sunset:Instant?,dataNow:Instant) {
+    val live=remember { mutableStateOf(Instant.now()) }
+    LaunchedEffect(sunrise,sunset) {
+        while(true) {
+            live.value=Instant.now()
+            delay(SunPath.tickSeconds(sunrise,sunset,live.value)*1000L)
         }
+    }
+    val debug=(LocalContext.current.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE)!=0
+    val moments=remember(sunrise,sunset,debug) { if(debug) sunTestMoments(sunrise,sunset) else emptyList() }
+    val pick=remember(sunrise,sunset) { mutableStateOf(0) }
+    val press=if(moments.isNotEmpty()) Modifier.pointerInput(moments) { detectTapGestures(onLongPress={ pick.value=(pick.value+1)%(moments.size+1) }) } else Modifier
+    Box(Modifier.size(64.dp,40.dp).then(press)) {
+        Canvas(Modifier.size(64.dp,40.dp)) {
+            val now=if(pick.value in 1..moments.size) moments[pick.value-1].time else live.value
+            val w=size.width
+            val q=w/58.dp.toPx()
+            val base=size.height-3.dp.toPx()*q
+            val r=min(w/2f-5.dp.toPx()*q,base-7.5.dp.toPx()*q).coerceAtLeast(1f)
+            val cx=w/2f
+            val thick=TileLine.toPx()
+            val corner=Offset(cx-r,base-r)
+            val box=Size(2*r,2*r)
+            val horizon=maxOf(1.3.dp.toPx(),1.dp.toPx()*q)
+            drawArc(Color(0x33FFFFFF),180f,180f,false,topLeft=corner,size=box,style=Stroke(thick,cap=StrokeCap.Round))
+            drawLine(Color(0xFFBBC4D2),Offset(cx-r-5.dp.toPx()*q,base),Offset(cx+r+5.dp.toPx()*q,base),horizon,StrokeCap.Round)
+            // The dots of the sunrise and the sunset first, so that the Sun is drawn over them.
+            drawCircle(Color(0xFF66D17A),2.5.dp.toPx()*q,Offset(cx-r,base))
+            drawCircle(Color(0xFFFF8F6B),2.5.dp.toPx()*q,Offset(cx+r,base))
+            val d=maxOf(3.5.dp.toPx()*q,r*0.13f)
+            val arcLength=(PI*r).toFloat()
+            val along=SunPath.position(now,sunrise,sunset,PI*r/d)
+            if(along!=null) {
+                val l=(along*d).toFloat()
+                val sweep=180f*(l.coerceIn(0f,arcLength)/arcLength)
+                if(sweep>0f) drawArc(Color(0xFFFFD166),180f,sweep,false,topLeft=corner,size=box,style=Stroke(thick,cap=StrokeCap.Round))
+                val pos=when {
+                    l<0f -> Offset(cx-r,base-l)
+                    l>arcLength -> Offset(cx+r,base+(l-arcLength))
+                    else -> { val a=PI*(1-l/arcLength);Offset((cx+r*cos(a)).toFloat(),(base-r*sin(a)).toFloat()) }
+                }
+                // Nothing of the Sun below the horizon; the line of the horizon is drawn again over the Sun, so that it stands in front of it.
+                // Only the horizon cuts the Sun off: the glow at the ends of the arc reaches past the sides of the drawing.
+                clipRect(-w,-size.height,2*w,base) {
+                    drawCircle(Color(0x55FFD166),d*1.9f,pos)
+                    drawCircle(Color(0xFFFFD166),d,pos)
+                }
+                clipRect(pos.x-d*1.9f-1f,base-horizon,pos.x+d*1.9f+1f,base+horizon) {
+                    drawLine(Color(0xFFBBC4D2),Offset(cx-r-5.dp.toPx()*q,base),Offset(cx+r+5.dp.toPx()*q,base),horizon,StrokeCap.Round)
+                }
+            }
+        }
+        if(pick.value in 1..moments.size) Text(moments[pick.value-1].label,fontSize=8.sp,color=Color(0xFFFFB74D),modifier=Modifier.align(Alignment.TopCenter))
     }
 }
 
