@@ -88,7 +88,7 @@ private enum class FV(val label:String,val key:String) {
 private var LastForecastMode=FV.Temp
 private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Visibility,FV.Pressure,FV.Aurora)
 private fun unit(v:FV,u:WeatherUnits)=when(v) {
-    FV.Aurora->"Kp";FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
+    FV.Aurora->"Kp";FV.Aurora->"Kp";FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
     FV.Prob,FV.Cloud,FV.Humidity->"%";FV.Direction->"°";FV.Visibility->"km";FV.Pressure->u.pressure.symbol;FV.Trend->u.pressure.symbol+uiText(R.string.ui_3_h_a8c2ce7c);else->""
 }
 private fun convert(v:FV,x:Double,u:WeatherUnits)=when(v) {
@@ -377,6 +377,22 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
         }
     }
 }
+// The hours with a chance under the Kp row of the meteogram, as the precipitation marks under its row: the small aurora
+// in its colours under every such hour. Nothing under the hours without a chance.
+@Composable private fun AuroraMeteogramMarks(day:ForecastDay,bundle:ForecastBundle,rowDp:Float) {
+    val info=auroraDayInfo(day,bundle)
+    if(info.chanceAt.isEmpty()) return
+    val rows=ForecastPlotRows.size
+    val bottom=(68+rows*rowDp).dp
+    BoxWithConstraints(Modifier.fillMaxWidth().height((98+rows*rowDp).dp)) {
+        val left=36.dp;val width=(maxWidth-48.dp).coerceAtLeast(1.dp);val span=(day.end-day.start).toFloat().coerceAtLeast(1f)
+        val mark=(width/24).coerceIn(8.dp,12.dp)
+        fun x(t:Long)=left+width*((t+1800-day.start)/span).coerceIn(0f,1f)
+        info.chanceAt.sorted().forEach { t ->
+            Box(Modifier.offset(x=x(t)-mark/2,y=bottom-mark-2.dp).size(mark)) { AuroraGlyph(Brush.verticalGradient(AuroraGlow),mark) }
+        }
+    }
+}
 // As the precipitation tile of the Now screen: the drop filled by the sum (full at 20 mm), the flake for snow alone
 // (stronger up to 10 cm), both for rain with snow.
 @Composable private fun ForecastRainGraphic(day:ForecastDay,sum:Double) {
@@ -444,6 +460,7 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 // The first hour of the next day closes the curves at 24:00.
                 val next=bundle.days.getOrNull(bundle.days.indexOf(day)+1)?.hours?.firstOrNull()?.takeIf { it.time==day.end }
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value,next,bundle.latitude,bundle.longitude)
+                AuroraMeteogramMarks(day,bundle,rowHeight.value)
                 AuroraMeteogramMarks(day,bundle,rowHeight.value) }
             }
         }
