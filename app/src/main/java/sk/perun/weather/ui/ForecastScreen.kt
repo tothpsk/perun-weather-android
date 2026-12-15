@@ -361,8 +361,8 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
     if(info.kp==null) Text("—",color=ForecastMuted,fontSize=24.sp)
     else AuroraGlyph(if(info.chance) Brush.verticalGradient(AuroraGlow) else SolidColor(AuroraOff),40.dp)
 }
-// The hours with a chance under the Kp row of the meteogram, as the precipitation marks under its row: a thin band in the
-// aurora colours through those hours and the small aurora at the start of each window. Nothing when there is no chance.
+// The hours with a chance under the Kp row of the meteogram, as the precipitation marks under its row: the small aurora
+// in its colours under every such hour. Nothing under the hours without a chance.
 @Composable private fun AuroraMeteogramMarks(day:ForecastDay,bundle:ForecastBundle,rowDp:Float) {
     val info=auroraDayInfo(day,bundle)
     if(info.chanceAt.isEmpty()) return
@@ -370,16 +370,10 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
     val bottom=(68+rows*rowDp).dp
     BoxWithConstraints(Modifier.fillMaxWidth().height((98+rows*rowDp).dp)) {
         val left=36.dp;val width=(maxWidth-48.dp).coerceAtLeast(1.dp);val span=(day.end-day.start).toFloat().coerceAtLeast(1f)
-        fun x(t:Long)=left+width*((t-day.start)/span).coerceIn(0f,1f)
-        val hours=info.chanceAt.sorted()
-        Canvas(Modifier.fillMaxSize()) {
-            hours.forEach { t ->
-                val a=x(t).toPx();val b=x(t+3600).toPx()
-                drawRect(Brush.horizontalGradient(AuroraGlow.reversed()),Offset(a,(bottom-5.dp).toPx()),Size((b-a).coerceAtLeast(1f),3.dp.toPx()))
-            }
-        }
-        hours.filter { it-3600 !in info.chanceAt }.forEach { t ->
-            Box(Modifier.offset(x=x(t),y=bottom-19.dp).size(12.dp)) { AuroraGlyph(Brush.verticalGradient(AuroraGlow),12.dp) }
+        val mark=(width/24).coerceIn(8.dp,12.dp)
+        fun x(t:Long)=left+width*((t+1800-day.start)/span).coerceIn(0f,1f)
+        info.chanceAt.sorted().forEach { t ->
+            Box(Modifier.offset(x=x(t)-mark/2,y=bottom-mark-2.dp).size(mark)) { AuroraGlyph(Brush.verticalGradient(AuroraGlow),mark) }
         }
     }
 }
