@@ -88,7 +88,7 @@ private enum class FV(val label:String,val key:String) {
 private var LastForecastMode=FV.Temp
 private val ForecastModes=listOf(FV.Temp,FV.Rain,FV.Wind,FV.Cloud,FV.Uv,FV.Humidity,FV.Visibility,FV.Pressure,FV.Aurora)
 private fun unit(v:FV,u:WeatherUnits)=when(v) {
-    FV.Aurora->"Kp";FV.Aurora->"Kp";FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
+    FV.Aurora->"Kp";FV.Temp,FV.Feels,FV.Dew->u.temperature.symbol;FV.Rain->u.precipitation.liquidSymbol;FV.Wind,FV.Gust->u.wind.symbol
     FV.Prob,FV.Cloud,FV.Humidity->"%";FV.Direction->"°";FV.Visibility->"km";FV.Pressure->u.pressure.symbol;FV.Trend->u.pressure.symbol+uiText(R.string.ui_3_h_a8c2ce7c);else->""
 }
 private fun convert(v:FV,x:Double,u:WeatherUnits)=when(v) {
@@ -285,7 +285,7 @@ private fun forecastDayName(date:LocalDate,zone:ZoneId):String {
                 FV.Pressure->ForecastLine(pressureBand(trend).name,tint(FV.Trend,trend))
                 FV.Uv->ForecastLine(uvLabel(a),color)
                 FV.Cloud->ForecastLine(forecastCloudName(a),FText)
-                FV.Aurora->if(aurora!=null && aurora.chance) AuroraChanceLine(aurora,bundle.zone) else ForecastLine(aurora?.line.orEmpty(),aurora?.lineColor ?: ForecastMuted)
+                FV.Aurora->if(aurora!=null && aurora.chance) AuroraChanceLineFit(aurora,bundle.zone) else ForecastLine(aurora?.line.orEmpty(),aurora?.lineColor ?: ForecastMuted)
                 else->ForecastLine("")
             }
         },graphic={
@@ -377,20 +377,22 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
         }
     }
 }
-// The hours with a chance under the Kp row of the meteogram, as the precipitation marks under its row: the small aurora
-// in its colours under every such hour. Nothing under the hours without a chance.
-@Composable private fun AuroraMeteogramMarks(day:ForecastDay,bundle:ForecastBundle,rowDp:Float) {
-    val info=auroraDayInfo(day,bundle)
-    if(info.chanceAt.isEmpty()) return
-    val rows=ForecastPlotRows.size
-    val bottom=(68+rows*rowDp).dp
-    BoxWithConstraints(Modifier.fillMaxWidth().height((98+rows*rowDp).dp)) {
-        val left=36.dp;val width=(maxWidth-48.dp).coerceAtLeast(1.dp);val span=(day.end-day.start).toFloat().coerceAtLeast(1f)
-        val mark=(width/24).coerceIn(8.dp,12.dp)
-        fun x(t:Long)=left+width*((t+1800-day.start)/span).coerceIn(0f,1f)
-        info.chanceAt.sorted().forEach { t ->
-            Box(Modifier.offset(x=x(t)-mark/2,y=bottom-mark-2.dp).size(mark)) { AuroraGlyph(Brush.verticalGradient(AuroraGlow),mark) }
-        }
+// "may be visible at 21:00–24:00, 03:00–06:00": on one line as many windows of the day as fit, the rest as +N. Measured with
+// the style the line is drawn in (LocalTextStyle with 12 sp), so the +N comes before the line would run out.
+@Composable private fun AuroraChanceLineFit(info:AuroraDayInfo,zone:ZoneId) {
+    val f=DateTimeFormatter.ofPattern("HH:mm")
+    val windows=mutableListOf<Pair<Long,Long>>()
+    for(t in info.chanceAt.sorted()) { val l=windows.lastOrNull(); if(l!=null && l.second==t) windows[windows.lastIndex]=l.first to t+3600 else windows+=t to t+3600 }
+    fun clock(t:Long,end:Boolean)=Instant.ofEpochSecond(t).atZone(zone).format(f).let { if(end && it=="00:00") "24:00" else it }
+    val parts=windows.map { (a,b) -> clock(a,false)+"–"+clock(b,true) }
+    val lead=uiText(R.string.aurora_day_chance)
+    val tm=rememberTextMeasurer()
+    val style=LocalTextStyle.current.merge(TextStyle(fontSize=12.sp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val max=constraints.maxWidth
+        val text=(parts.size downTo 1).asSequence().map { n -> lead+" "+parts.take(n).joinToString(", ")+(if(n<parts.size) " +${parts.size-n}" else "") }
+            .firstOrNull { tm.measure(it,style,maxLines=1,softWrap=false).size.width<=max } ?: (lead+if(parts.isNotEmpty()) " +${parts.size}" else "")
+        ForecastLine(text,info.lineColor)
     }
 }
 // As the precipitation tile of the Now screen: the drop filled by the sum (full at 20 mm), the flake for snow alone
@@ -460,7 +462,6 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                 // The first hour of the next day closes the curves at 24:00.
                 val next=bundle.days.getOrNull(bundle.days.indexOf(day)+1)?.hours?.firstOrNull()?.takeIf { it.time==day.end }
                 Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { ForecastMeteogram(day,bundle.zone,u,rowHeight.value,next,bundle.latitude,bundle.longitude)
-                AuroraMeteogramMarks(day,bundle,rowHeight.value)
                 AuroraMeteogramMarks(day,bundle,rowHeight.value) }
             }
         }
@@ -557,7 +558,13 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
                         val snowText=weatherUnitNumber(u.precipitation.fromSnowCentimetres(snow),1)+" "+u.precipitation.snowSymbol
                         return if(snow>0 && wet>0) weatherUnitNumber(convert(v,wet,u),decimals(v,u))+" "+unit(v,u)+uiText(R.string.ui_sneh_bbd0d4e8)+snowText else if(snow>0) snowText else number(h)+" "+unit(v,u)
                     }
-                    if(v==FV.Direction) return number(h)+"°"
+                    if(v==FV.Aurora && lat.isFinite() && lon.isFinite()) {
+            // At the cursor an hour with a chance says so after its Kp.
+            val k=h.v(FV.Aurora.key)
+            val sun=runCatching { SunMoonMath.position(Instant.ofEpochSecond(h.time),lat,lon).sun }.getOrDefault(0.0)
+            if(k.isFinite() && auroraBlock(kpInt(k),neededKp(lat,lon),sun,h.v(FV.Cloud.key))==null) return value(v,k,u).trim()+" · "+uiText(R.string.aurora_state_chance).lowercase(appLocale)
+        }
+        if(v==FV.Direction) return number(h)+"°"
                     return value(v,h.v(row.key),u).trim()
                 }
                 val chosenLabel=selectedHour?.let { label(it,true) }
