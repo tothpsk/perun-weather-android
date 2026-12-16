@@ -23,7 +23,7 @@ private val EditorMuted=Color(0xFFBBC4D2)
 private val EditorAccent=Color(0xFF4FC3F7)
 private val EditorEdge=Color(0xFF4B586C)
 
-private enum class SourceSection { Weather,Ensemble,Nowcast,Alerts }
+private enum class SourceSection { Weather,Ensemble,Nowcast,Alerts,Aurora }
 private val NowcastChoices=listOf(LocationModelChoice("libre","LibreWXR (radar)"),LocationModelChoice("openmeteo","Open-Meteo (model)"))
 private fun alertChoices()=listOf(LocationModelChoice("local",uiText(R.string.alert_source_local)),LocationModelChoice("meteo",uiText(R.string.alert_source_meteo)),LocationModelChoice("libre",uiText(R.string.alert_source_libre)),LocationModelChoice("kde",uiText(R.string.alert_source_kde)))
 private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert_source_local_short);"meteo"->"MeteoAlarm";"libre"->"LibreWXR";else->"FOSS"}
@@ -43,6 +43,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
     var ensemble by remember(key,saved) {mutableStateOf(saved.ensembleModel)}
     var alerts by remember(key,saved) {mutableStateOf(saved.alertSource)}
     var nowcast by remember(key,saved) {mutableStateOf(saved.nowcastSource)}
+    var aurora by remember(key,saved) {mutableStateOf(saved.aurora)}
     var section by remember(key) {mutableStateOf<SourceSection?>(null)}
     // What was saved last in this editor, to tell whether the choices differ from it.
     var baseline by remember(key) {mutableStateOf(saved)}
@@ -64,7 +65,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
         }
     }
     val valid=weatherStatus==ModelStatus.Available && ensembleStatus==ModelStatus.Available
-    val choices=LocationSourcePreferences(weather,ensemble,alerts,nowcast)
+    val choices=LocationSourcePreferences(weather,ensemble,alerts,nowcast,aurora)
     val dirty=choices!=baseline
     LaunchedEffect(choices) { if(dirty) savedNote=false }
     fun save() { store.save(location,choices);baseline=choices;savedNote=true }
@@ -77,12 +78,14 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
     fun ensembleLabel()=LocationModelCatalogue.ensemble.firstOrNull {it.id==ensemble}?.label ?: ensemble
     fun alertsLabel():String {val ids=alertSourceSet(alerts);return if(ids.isEmpty()) uiText(R.string.alert_sources_off) else AlertSourceIds.filter {it in ids}.joinToString(", ") {alertSourceShort(it)}}
     fun nowcastLabel()=NowcastChoices.firstOrNull {it.id==nowcast}?.label ?: nowcast
+    val auroraOn=auroraEnabled(location,choices)
     val title=when(section) {
         null->uiText(R.string.ui_zdroje_35dc0f31)+location.name
         SourceSection.Weather->uiText(R.string.ui_predpovedny_model_666f632c)
         SourceSection.Ensemble->uiText(R.string.ui_ensemble_model_b09a8627)
         SourceSection.Nowcast->uiText(R.string.ui_nowcast_zrazok_753057c8)
         SourceSection.Alerts->uiText(R.string.ui_vystrahy_d88f15ec)
+        SourceSection.Aurora->uiText(R.string.tile_aurora)
     }
     AlertDialog(onDismissRequest=close,containerColor=EditorPanel,titleContentColor=EditorText,textContentColor=EditorText,title={
         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -101,6 +104,8 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                     SourceHubRow(uiText(R.string.ui_nowcast_zrazok_753057c8),nowcastLabel(),false) {section=SourceSection.Nowcast}
                     HorizontalDivider(color=EditorEdge.copy(alpha=.6f))
                     SourceHubRow(uiText(R.string.ui_vystrahy_d88f15ec),alertsLabel(),false) {section=SourceSection.Alerts}
+                    HorizontalDivider(color=EditorEdge.copy(alpha=.6f))
+                    SourceHubRow(uiText(R.string.tile_aurora),uiText(if(auroraOn) R.string.aurora_source_on else R.string.aurora_source_off),false) {section=SourceSection.Aurora}
                     note?.let {Text(it,Modifier.padding(top=10.dp),fontSize=12.sp,color=Color(0xFFFFB74D))}
                     if(savedNote) Text(uiText(R.string.src_saved),Modifier.padding(top=10.dp),fontSize=12.sp,color=EditorAccent)
                 }
@@ -111,6 +116,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                     SourceChoiceRow(m.label,ensemble==m.id,ensemble==m.id && ensembleStatus==ModelStatus.Checking) {note=null;ensemble=m.id;controller.check(m.id,true)}
                 }
                 SourceSection.Nowcast->NowcastChoices.forEach {c->SourceChoiceRow(c.label,nowcast==c.id,false) {nowcast=c.id}}
+                SourceSection.Aurora->SourceCheckRow(uiText(R.string.tile_aurora),auroraOn,uiText(R.string.aurora_source_info)) {aurora=if(auroraOn) "off" else "on"}
                 SourceSection.Alerts->{
                     val ids=alertSourceSet(alerts)
                     alertChoices().forEach {c->SourceCheckRow(c.label,c.id in ids,when(c.id) {"libre"->uiText(R.string.alert_source_libre_info);"kde"->uiText(R.string.alert_source_kde_info);else->null}) {alerts=alertSourceValue(if(c.id in ids) ids-c.id else ids+c.id)}}

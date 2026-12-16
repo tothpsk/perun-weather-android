@@ -14,4 +14,7 @@
     <string name="aurora_day_chance">môže byť viditeľná o</string>
     <string name="aurora_clouds_day">zamračené</string>
     <string name="aurora_outlook">výhľad NOAA</string>
+    <string name="aurora_source_on">Zapnuté</string>
+    <string name="aurora_source_off">Vypnuté</string>
+    <string name="aurora_source_info">Zapnuté stiahne Kp z NOAA SWPC a ukáže dlaždicu Polárna žiara a graf Kp v Predpovedi. Predvolene je zapnuté tam, kde môže byť žiara viditeľná (potrebné Kp najviac 6).</string>
 </resources>

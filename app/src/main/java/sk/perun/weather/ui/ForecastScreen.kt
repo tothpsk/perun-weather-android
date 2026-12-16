@@ -112,7 +112,7 @@ private fun feelsPeriod(day:ForecastDay,daytime:Boolean):Double {
     val xs=day.hours.filter { it.v("is_day")==if(daytime) 1.0 else 0.0 }.map { it.v("apparent_temperature") }.filter(Double::isFinite)
     return (if(daytime) xs.maxOrNull() else xs.minOrNull()) ?: Double.NaN
 }
-private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withContext(Dispatchers.IO) {
+private suspend fun forecastLoad(l:Location,model:String,aurora:Boolean=true):ForecastBundle=withContext(Dispatchers.IO) {
     val keys=FV.entries.filter { it!=FV.Trend && it!=FV.Aurora }.map { it.key }+listOf("snowfall","rain","showers","weather_code","is_day")
     val q="latitude=${l.latitude}&longitude=${l.longitude}&timezone="+URLEncoder.encode(l.timezone.ifBlank { "auto" },"UTF-8")+"&timeformat=unixtime&forecast_days=16&past_days=1&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm"+(l.elevation?.let { "&elevation=$it" } ?: "")
     fun request(extra:String)=JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$q$extra"),Charsets.UTF_8))
@@ -141,9 +141,9 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
     val ix=hours.associateBy { it.time }
     hours=hours.map { it.copy(values=it.values+("pressure_trend" to forecastTrend(it,ix))) }
     // Aurora: the Kp of NOAA for each hour of its 3-hour block, and the outlook for the days after the list.
-    val kp=runCatching { loadKp() }.getOrNull()
+    val kp=if(aurora) runCatching { loadKp() }.getOrNull() else null
     if(kp!=null) hours=hours.map { row->kp.at(Instant.ofEpochSecond(row.time))?.let { p->row.copy(values=row.values+("aurora_kp" to p.kp)) } ?: row }
-    val outlook=runCatching { loadKpOutlook() }.getOrDefault(emptyMap())
+    val outlook=if(aurora) runCatching { loadKpOutlook() }.getOrDefault(emptyMap()) else emptyMap<LocalDate,Int>()
     val days=hours.filter { it.time>=start }.groupBy { Instant.ofEpochSecond(it.time).atZone(z).toLocalDate() }.toSortedMap().map { (date,rows)->ForecastDay(date,date.atStartOfDay(z).toEpochSecond(),date.plusDays(1).atStartOfDay(z).toEpochSecond(),rows) }
     ForecastBundle(days,z,note,listOfNotNull(fromBestMatch,fromGfs).joinToString("\n").ifEmpty { null },l.latitude,l.longitude,outlook)
 }
@@ -152,6 +152,10 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
 @OptIn(ExperimentalLayoutApi::class,ExperimentalMaterial3Api::class)
 @Composable internal fun ForecastScreen(location:Location,targetGraph:String="",targetDay:String="") {
     val prefs=rememberForecastPreferences();val u=prefs.units
+    // The Aurora data, button and row only where the source is on for the place.
+    val locSources=rememberLocationSourcePreferences(location);val auroraOn=auroraEnabled(location,locSources)
+    val modes=if(auroraOn) ForecastModes else (ForecastModes-FV.Aurora)
+    ForecastAuroraRow=auroraOn
     var data by remember(location,prefs.model) { mutableStateOf<ForecastBundle?>(null) }
     var error by remember(location,prefs.model) { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) };var refresh by remember { mutableIntStateOf(0) }
@@ -159,9 +163,10 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
     val listState=rememberLazyListState()
     var mode by remember(targetGraph) { mutableStateOf(when(targetGraph) { "wind"->FV.Wind;"uv"->FV.Uv;"precipitation","probability"->FV.Rain;"cloud"->FV.Cloud;"pressure"->FV.Pressure;"humidity"->FV.Humidity;"visibility"->FV.Visibility;"aurora"->FV.Aurora;else->LastForecastMode }) }
     LaunchedEffect(mode) { LastForecastMode=mode }
-    LaunchedEffect(location,prefs.model,refresh) {
+    LaunchedEffect(auroraOn) { if(!auroraOn && mode==FV.Aurora) mode=FV.Temp }
+    LaunchedEffect(location,prefs.model,refresh,auroraOn) {
         loading=true;error=null
-        try { data=forecastLoad(location,prefs.model) } catch(e:CancellationException) { throw e } catch(e:Exception) { error=e.message ?: uiText(R.string.ui_chyba_b622e8d6) } finally { loading=false }
+        try { data=forecastLoad(location,prefs.model,auroraOn) } catch(e:CancellationException) { throw e } catch(e:Exception) { error=e.message ?: uiText(R.string.ui_chyba_b622e8d6) } finally { loading=false }
     }
     val bundle=data
     val expanded=bundle?.days?.firstOrNull { it.date==open }
@@ -171,11 +176,11 @@ private suspend fun forecastLoad(l:Location,model:String):ForecastBundle=withCon
         return
     }
     PullToRefreshBox(isRefreshing=loading,onRefresh={if(!loading) { NetCache.invalidate();loading=true;refresh++ }},modifier=Modifier.fillMaxSize().background(Color(0xFF323E4F))) {
-    LazyColumn(Modifier.fillMaxSize().horizontalSwipe(Unit) { step -> mode=ForecastModes[(ForecastModes.indexOf(mode)+step).coerceIn(0,ForecastModes.lastIndex)] }.padding(horizontal=12.dp),state=listState,contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize().horizontalSwipe(Unit) { step -> mode=modes[(modes.indexOf(mode)+step).coerceIn(0,modes.lastIndex)] }.padding(horizontal=12.dp),state=listState,contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item {
             error?.let { Text(uiText(R.string.ui_nacitanie_zlyhalo_value_pripadne_zobrazene_udaje_su_zo_sko_1395c1e9, it),color=Color(0xFFFFB74D)) }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                ForecastModes.forEach { v->
+                modes.forEach { v->
                     val active=mode==v;val shape=RoundedCornerShape(50)
                     Box(Modifier.size(48.dp).clip(shape).background(if(active) Color(0xFF4FC3F7) else FPanel).border(1.dp,if(active) Color(0xFF4FC3F7) else FEdge,shape)
                         .selectable(selected=active,role=Role.RadioButton,onClick={mode=v}).semantics { contentDescription=v.label },contentAlignment=Alignment.Center) {
@@ -440,7 +445,10 @@ private fun auroraDayInfo(day:ForecastDay,bundle:ForecastBundle):AuroraDayInfo {
     }
 }
 private data class ForecastPlotRow(val v:FV,val key:String,val label:String)
-private val ForecastPlotRows=FV.entries.filter { it !in listOf(FV.Feels,FV.Trend) }.map { ForecastPlotRow(it,it.key,it.label) }
+private val ForecastPlotRowsAll=FV.entries.filter { it !in listOf(FV.Feels,FV.Trend) }.map { ForecastPlotRow(it,it.key,it.label) }
+// The Kp row only where the aurora is on for the place.
+private var ForecastAuroraRow=true
+private val ForecastPlotRows get()=if(ForecastAuroraRow) ForecastPlotRowsAll else ForecastPlotRowsAll.filter { it.v!=FV.Aurora }
 private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.v("showers"),h.v("snowfall")) ?: RainBlue
 @Composable private fun ForecastPrecipGlyph(h:ForecastHour?,dimension:androidx.compose.ui.unit.Dp,tint:Color?=null) {
     val snow=h?.v("snowfall") ?: Double.NaN

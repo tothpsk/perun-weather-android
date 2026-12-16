@@ -130,7 +130,7 @@ private fun moonPhase(date:Instant):String {
     }
     // Aurora of the tile: the Kp list of NOAA, the same for every place.
     var auroraKp by remember { mutableStateOf<AuroraKp?>(null) }
-    val auroraShown=OverviewTileId.Aurora in selected
+    val auroraShown=OverviewTileId.Aurora in selected && auroraEnabled(location,rememberLocationSourcePreferences(location))
     LaunchedEffect(refresh,auroraShown) {
         if(!auroraShown) return@LaunchedEffect
         try { auroraKp=withContext(Dispatchers.IO) { loadKp() } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
@@ -163,7 +163,7 @@ private fun moonPhase(date:Instant):String {
                     val n=nowcast
                     if(n!=null && n.wet) NowcastTile(n,w.zone) { help=it }
                     if(n!=null && n.storm.active) StormTile(n.storm) { help=it }
-                    Tiles(w,extra,units,selected,marineCells,fireBand,auroraKp) { help=it }
+                    Tiles(w,extra,units,if(auroraShown) selected else selected-OverviewTileId.Aurora,marineCells,fireBand,auroraKp) { help=it }
                 }
                 if(data==null && !loading) TileRows(marineCells)
                 if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown,noaa=auroraShown)

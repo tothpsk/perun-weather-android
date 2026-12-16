@@ -14,4 +14,7 @@
     <string name="aurora_day_chance">may be visible at</string>
     <string name="aurora_clouds_day">overcast</string>
     <string name="aurora_outlook">NOAA outlook</string>
+    <string name="aurora_source_on">On</string>
+    <string name="aurora_source_off">Off</string>
+    <string name="aurora_source_info">On downloads Kp from NOAA SWPC and shows the Aurora tile and the Kp chart in Forecast. It is on by default where the aurora can be seen (needed Kp 6 or less).</string>
 </resources>

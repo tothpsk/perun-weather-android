@@ -12,6 +12,8 @@ internal data class LocationSourcePreferences(
     val ensembleModel:String=LocationModelCatalogue.AutomaticEnsemble,
     val alertSource:String=AlertSourceDefaults.value,
     val nowcastSource:String="libre",
+    // "auto": on where the aurora can be seen (needed Kp 6 or less), "on" and "off" are the choice of the user.
+    val aurora:String="auto",
 )
 internal val AlertSourceIds=listOf("local","meteo","libre","kde")
 // "v2:" plus comma-separated ids. Older values ("kde" or "libre") meant local estimates, MeteoAlarm and that one source.
@@ -43,6 +45,7 @@ internal class LocationSourceStore(context:Context) {
                 o.optString("ensembleModel",LocationModelCatalogue.AutomaticEnsemble).takeIf {it in LocationModelCatalogue.ensembleIds} ?: LocationModelCatalogue.AutomaticEnsemble,
                 normalizeAlertSource(o.optString("alertSource",AlertSourceDefaults.value)),
                 o.optString("nowcastSource","libre").takeIf {it in setOf("libre","openmeteo")} ?: "libre",
+                o.optString("aurora","auto").takeIf {it in setOf("auto","on","off")} ?: "auto",
             )
         }.getOrDefault(LocationSourcePreferences())
     }
@@ -51,7 +54,8 @@ internal class LocationSourceStore(context:Context) {
         require(value.ensembleModel in LocationModelCatalogue.ensembleIds)
         require(value.alertSource.length<=64)
         require(value.nowcastSource in setOf("libre","openmeteo"))
-        val raw=JSONObject().put("version",1).put("weatherModel",value.weatherModel).put("ensembleModel",value.ensembleModel).put("alertSource",normalizeAlertSource(value.alertSource)).put("nowcastSource",value.nowcastSource).toString()
+        require(value.aurora in setOf("auto","on","off"))
+        val raw=JSONObject().put("version",1).put("weatherModel",value.weatherModel).put("ensembleModel",value.ensembleModel).put("alertSource",normalizeAlertSource(value.alertSource)).put("nowcastSource",value.nowcastSource).put("aurora",value.aurora).toString()
         preferences.edit().putString(locationSourceKey(location),raw).apply()
     }
 }
@@ -68,4 +72,10 @@ internal val LocalLocationSourcePreferences=staticCompositionLocalOf<LocationSou
         onDispose {store.preferences.unregisterOnSharedPreferenceChangeListener(listener)}
     }
     return value
+}
+
+internal fun auroraEnabled(location:Location,p:LocationSourcePreferences):Boolean=when(p.aurora) {
+    "on"->true
+    "off"->false
+    else->location.latitude.isFinite() && location.longitude.isFinite() && neededKp(location.latitude,location.longitude)<=6
 }
