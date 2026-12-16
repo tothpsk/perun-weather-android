@@ -562,9 +562,9 @@ private fun forecastPrecipColor(h:ForecastHour)=precipitationType(h.v("rain"),h.
             // At the cursor an hour with a chance says so after its Kp.
             val k=h.v(FV.Aurora.key)
             val sun=runCatching { SunMoonMath.position(Instant.ofEpochSecond(h.time),lat,lon).sun }.getOrDefault(0.0)
-            if(k.isFinite() && auroraBlock(kpInt(k),neededKp(lat,lon),sun,h.v(FV.Cloud.key))==null) return value(v,k,u).trim()+" · "+uiText(R.string.aurora_state_chance).lowercase(appLocale)
+            if(k.isFinite() && auroraBlock(kpInt(k),neededKp(lat,lon),sun,h.v(FV.Cloud.key))==null) return value(v,k,u).trim()+" · "+uiText(R.string.aurora_state_chance).lowercase(appLocale())
         }
-        if(v==FV.Direction) return number(h)+"°"
+                    if(v==FV.Direction) return number(h)+"°"
                     return value(v,h.v(row.key),u).trim()
                 }
                 val chosenLabel=selectedHour?.let { label(it,true) }
