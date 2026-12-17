@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 
 private fun iconPath(d:String):Path = PathParser().parsePathString(d).toNodes().toPath()
 
-internal fun widgetIconBitmap(key:String,color:Int,size:Int,dp:Float=18f):Bitmap = glyphPicture(widgetGlyph(key),color,size,dp)
+internal fun widgetIconBitmap(key:String,color:Int,size:Int,dp:Float=18f):Bitmap = if(key=="aurora" || key=="aurora_on") auroraIconBitmap(key=="aurora_on",color,size) else glyphPicture(widgetGlyph(key),color,size,dp)
 
 /** The glyph of a quantity in the widgets and the notifications: the drawings of the app (PerunGlyphs.kt). */
 internal fun widgetGlyph(key:String):Glyph = when(key) {

@@ -104,6 +104,7 @@ internal object SixDayWidgets {
         "visibility"->num((ex?.visibility ?: Double.NaN)/1000.0,1)+" km"
         "dew"->t(u,ex?.dewPoint ?: Double.NaN)
         "feels"->t(u,d.apparent)
+        "aurora"->WidgetAurora.text(d)
         else->"-"
     }
     /** The hourly forecast of 16 days, the same request as the Forecast screen, so that both share one cached response. */
@@ -131,6 +132,7 @@ internal object SixDayWidgets {
         val src=LocationSourceStore(c).read(l)
         val d=loadOverview(l,src.alertSource,src.weatherModel)
         val ex:OverviewExtra?=loadOverviewExtra(l,src.weatherModel)
+        if("aurora" in cfg.params) WidgetAurora.prepare(l,auroraEnabled(l,src),d)
         val days=withContext(Dispatchers.IO) { load(l,src.weatherModel) }
         val dark=cfg.text=="dark"
         val fg=if(dark) 0xFF14161A.toInt() else 0xFFFFFFFF.toInt()
@@ -147,7 +149,7 @@ internal object SixDayWidgets {
         v.setViewVisibility(R.id.wg_c3,if(wide) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.wg_c3s,if(wide) View.VISIBLE else View.GONE)
         cfg.params.take(if(wide) 4 else 3).forEachIndexed { i,key ->
-            v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="rain" && snowing) "snow" else key,fg,48,ex?.pressureChange ?: Double.NaN))
+            v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="aurora") (if(WidgetAurora.chance(d)) "aurora_on" else "aurora") else if(key=="rain" && snowing) "snow" else key,fg,48,ex?.pressureChange ?: Double.NaN))
             v.setTextViewText(CellValue[i],param(key,d,ex,u))
             widgetWindArrowView(v,CellArrow[i],key,d.direction,fg)
         }
