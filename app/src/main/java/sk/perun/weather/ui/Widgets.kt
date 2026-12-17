@@ -72,7 +72,7 @@ internal object PerunWidgets {
     /** Every widget of the app, for the settings page. 6 days, Day by hours, Air and pollen and Sun and Moon are drawn by their own workers. */
     val Listed:List<Class<*>> = listOf(CompactWidget::class.java,NowWidget::class.java,MeteogramWidget::class.java,SixDayWidget::class.java,DayHoursWidget::class.java,AirWidget::class.java,SkyWidget::class.java,ClockWidget::class.java,ClockDaysWidget::class.java,ClockHoursWidget::class.java,StormWidget::class.java)
     val ParamOptions=Notifier.CurrentOptions+"aurora"
-    val MeteoOptions=listOf("temp","feels","dew","precip","prob","humidity","cloud","wind","gust","direction","pressure","uv","visibility")
+    val MeteoOptions=listOf("temp","feels","dew","precip","prob","humidity","cloud","wind","gust","direction","pressure","uv","visibility","aurora")
     /** The background of a widget. "glass" is the translucent dark one (its key is kept for the saved widgets); "frost" is the frosted glass. */
     val Backgrounds=listOf("dark","glass","light","opaque","frost")
     /** The look of the clock: light, regular, bold or condensed figures. */
@@ -159,6 +159,7 @@ internal class WidgetWorker(context:Context,params:WorkerParameters):CoroutineWo
                 }
                 if(data==null) { failed=true;continue }
                 if("aurora" in cfg.params || cfg.extra=="aurora") WidgetAurora.prepare(l,auroraEnabled(l,sources.read(l)),data.first)
+                if("aurora" in cfg.meteo && auroraEnabled(l,sources.read(l))) withContext(Dispatchers.IO) { runCatching { loadKp() } }
                 val views=try {
                     // Hourly values the overview does not load, only for a meteogram that shows one of them.
                     val more=if(kind==MeteogramWidget::class.java && cfg.meteo.any { it in MeteoExtraKeys || it=="precip" }) loadMeteogramExtra(l,sources.read(l).weatherModel,cfg.meteo) else emptyMap()
@@ -457,7 +458,7 @@ internal object WidgetRender {
         val hDp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it>0 } ?: 160
         val cw=((wDp-20)*dn).roundToInt().coerceIn(200,1400)
         val ch=((hDp-51)*dn).roundToInt().coerceIn((40*dn).roundToInt(),(420*dn).roundToInt())
-        v.setImageViewBitmap(R.id.wg_chart,meteogramBitmap(c,d,u,w.hours,w.meteo,pal.muted,pal.dark,cw,ch,more))
+        v.setImageViewBitmap(R.id.wg_chart,meteogramBitmap(c,d,u,w.hours,w.meteo.filter { it!="aurora" || auroraEnabled(l,LocationSourceStore(c).read(l)) },pal.muted,pal.dark,cw,ch,more))
         return v
     }
 }
@@ -497,6 +498,7 @@ private fun meteoLabel(key:String):String = when(key) {
     "temp"->uiText(R.string.nt_metric_temp);"precip"->uiText(R.string.nt_metric_precip);"prob"->uiText(R.string.nt_metric_prob)
     "cloud"->LongMetric.Cloud.label;"wind"->uiText(R.string.nt_metric_wind);"gust"->uiText(R.string.nt_metric_gust)
     "direction"->uiText(R.string.wg_param_direction)
+    "aurora"->uiText(R.string.tile_aurora)
     else->Notifier.paramLabel(key)
 }
 
@@ -537,7 +539,7 @@ private fun meteoLabel(key:String):String = when(key) {
             }
         }
         if(kind.endsWith("CompactWidget") || kind.endsWith(".ClockWidget")) {
-            val extras=listOf("none")+(if(kind.endsWith(".ClockWidget")) Notifier.CurrentOptions else options)
+            val extras=listOf("none")+options
             label(R.string.wg_extra)
             PerunChips(listOf(uiText(R.string.wg_none))+extras.drop(1).map { widgetParamLabel(it) },extras.indexOf(extra).coerceAtLeast(0),{ extra=extras[it] })
         }
