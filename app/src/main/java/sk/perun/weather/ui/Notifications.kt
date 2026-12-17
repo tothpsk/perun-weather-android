@@ -75,6 +75,7 @@ internal data class NotificationSettings(
     val status:Boolean=false,val statusParam:String="feels",val statusLoc:String="active",
     val dailyLoc:String="active",val tomorrowLoc:String="active",
     val alertsOngoing:Boolean=false,
+    val aurora:Boolean=false,
 )
 private const val K_TEMP=0
 private const val K_WIND=1
@@ -291,6 +292,7 @@ internal object Notifier {
             padded,p.getBoolean("status",false),(p.getString("statusParam","feels") ?: "feels").takeIf { it in StatusOptions } ?: "feels",
             p.getString("statusLoc","active") ?: "active",p.getString("dailyLoc","active") ?: "active",p.getString("tomorrowLoc","active") ?: "active",
             p.getBoolean("alertsOngoing",false),
+            p.getBoolean("aurora",false),
         )
     }
     fun writeRules(p:SharedPreferences,rules:List<NotifyRule>) {
@@ -298,7 +300,7 @@ internal object Notifier {
         p.edit().putString("rules",a.toString()).apply()
     }
     /** True when something enabled here can only work through background refreshes. */
-    fun needsBackground(c:Context):Boolean { val s=read(prefs(c));return s.enabled && (s.current || s.alerts || s.rules.isNotEmpty() || s.status) }
+    fun needsBackground(c:Context):Boolean { val s=read(prefs(c));return s.enabled && (s.current || s.alerts || s.rules.isNotEmpty() || s.status || s.aurora) }
     /** Locations the worker must load: the refresh scope plus every place a notification is configured for. */
     fun workerLocations(c:Context,base:List<Location>):List<Location> {
         val s=read(prefs(c))
@@ -579,6 +581,7 @@ internal object Notifier {
         // A place without warning notifications: two or more rule notifications are grouped under the header of the place.
         if(alertLines==0) { if(ruleIds.size>=2) postRuleSummary(c,l,ruleIds.size) else NotificationManagerCompat.from(c).cancel(alertSummaryId(key)) }
         if(nearby.isNotEmpty()) checkNearby(c,l,nearby,p)
+        if(s.enabled && s.aurora) checkAurora(c,l,p)
     }
 
     // Nearby event notifications stand alone (not in the group of the place, so its counts stay as they are), in the
@@ -1135,6 +1138,10 @@ private val DialogEdge=Color(0xFF4B586C)
     if(s.rules.isEmpty()) Note(uiText(R.string.nt_rules_empty))
     OutlinedButton(onClick={ adding=true },modifier=Modifier.fillMaxWidth()) { Text(uiText(R.string.nt_rule_add)) }
     HorizontalDivider(color=divider)
+    if(locations.any { auroraEnabled(it,LocationSourceStore(context).read(it)) }) {
+        SwitchRow(uiText(R.string.nt_aurora),s.aurora,uiText(R.string.nt_aurora_note)) { edit(true) { putBoolean("aurora",it) } }
+        HorizontalDivider(color=divider)
+    }
     SwitchRow(uiText(R.string.nt_daily),s.daily,uiText(R.string.nt_summary_note)) { edit { putBoolean("daily",it) } }
     if(s.daily) {
         PerunChips(Notifier.DailyHours.map { hourLabel(it) },Notifier.DailyHours.indexOf(s.dailyHour).coerceAtLeast(0),{ edit { putInt("dailyHour",Notifier.DailyHours[it]) } })

@@ -17,4 +17,8 @@
     <string name="aurora_source_on">On</string>
     <string name="aurora_source_off">Off</string>
     <string name="aurora_source_info">On downloads Kp from NOAA SWPC and shows the Aurora tile and the Kp chart in Forecast. It is on by default where the aurora can be seen (needed Kp 6 or less).</string>
+    <string name="nt_aurora">Aurora</string>
+    <string name="nt_aurora_note">Notifies when a chance to see the aurora appears in the next 24 hours. At most once a night and place, for places with the Aurora source on.</string>
+    <string name="nt_aurora_channel">Aurora</string>
+    <string name="nt_aurora_text">Aurora may be visible %1$s (Kp %2$d)</string>
 </resources>
