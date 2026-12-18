@@ -2,4 +2,6 @@
     <string name="sky_map_title" formatted="false">"Mapa dňa a noci"</string>
     <string name="sky_mode_map" formatted="false">"Zobraziť mapu dňa a noci"</string>
     <string name="sky_mode_chart" formatted="false">"Zobraziť graf výšky na oblohe"</string>
+    <string name="sky_credit" formatted="false">"Mapové podklady: Natural Earth · naturalearthdata.com · 1 : 110 000 000"</string>
+    <string name="sky_controls" formatted="false">"Červený pin označuje lokalitu. Potiahnutím po mape plynulo meníte miestny čas. Vedľa času vyberte krok pre šípky pri dátume. Ťuknutím na dátum otvoríte kalendár. Teraz obnoví aktuálny čas. Kruhovým tlačidlom prepnete na graf."</string>
 </resources>

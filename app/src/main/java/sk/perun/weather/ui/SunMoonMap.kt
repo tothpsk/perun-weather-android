@@ -30,7 +30,7 @@ private fun landPath(input:DataInputStream):Path = with(input) {
     p
 }
 
-@Composable internal fun SkyWorld(l:Location,time:Instant,modifier:Modifier,sun:@Composable (Modifier)->Unit) {
+@Composable internal fun SkyWorld(l:Location,time:Instant,modifier:Modifier,sun:@Composable (Modifier)->Unit,info:@Composable ()->Unit) {
     val assets=LocalContext.current.assets
     var land by remember(assets) { mutableStateOf<Path?>(null) }
     LaunchedEffect(assets) {
@@ -49,22 +49,35 @@ private fun landPath(input:DataInputStream):Path = with(input) {
                 scale(size.width/360f,size.height/180f,Offset.Zero) {
                     land?.let { drawPath(it,Color(0xff608579));drawPath(it,Color(0xff93adab),style=Stroke(0.4f)) }
                 }
-                val step=size.height/360f
-                val dec=Math.toRadians(world.sunLat)
-                val limit=sin(Math.toRadians(-0.833))
-                for(i in 0 until 360) {
-                    val lat=Math.toRadians(89.75-i*0.5)
-                    val c=(limit-sin(lat)*sin(dec))/(cos(lat)*cos(dec))
-                    val half=acos(c.coerceIn(-1.0,1.0))/ (2*PI)
-                    val center=(world.sunLon+180)/360
-                    for(k in -1..0) {
-                        val a=max(0.0,center+k+half);val b=min(1.0,center+k+1-half)
-                        if(b>a) drawRect(Color(0xb0080d20),Offset(size.width*a.toFloat(),i*step),Size(size.width*(b-a).toFloat(),step))
-                    }
+                val width=size.width;val height=size.height
+                val grid=Color.White.copy(alpha=.24f)
+                for(f in listOf(.25f,.5f,.75f)) drawLine(grid,Offset(width*f,0f),Offset(width*f,height),if(f==.5f) .6.dp.toPx() else .35.dp.toPx())
+                val dash=PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(),2.dp.toPx()))
+                for(lat in listOf(-66.56f,-23.44f,0f,23.44f,66.56f)) {
+                    val yy=height*(90-lat)/180
+                    drawLine(grid,Offset(0f,yy),Offset(width,yy),.5.dp.toPx(),pathEffect=if(lat==0f) null else dash)
                 }
+                val dec=Math.toRadians(world.sunLat);val limit=sin(Math.toRadians(-.833))
+                val center=(world.sunLon+180)/360
+                val night=Path()
+                val half=DoubleArray(721) { i->
+                    val lat=Math.toRadians(90.0-i*.25)
+                    acos(((limit-sin(lat)*sin(dec))/(cos(lat)*cos(dec))).coerceIn(-1.0,1.0))/(2*PI)
+                }
+                for(k in -1..0) {
+                    fun edge(i:Int,right:Boolean) {
+                        val f=center+k+(if(right) 1-half[i] else half[i])
+                        val px=width*f.coerceIn(0.0,1.0).toFloat();val py=height*i/720f
+                        if(i==0 && !right) night.moveTo(px,py) else night.lineTo(px,py)
+                    }
+                    for(i in 0..720) edge(i,false)
+                    for(i in 720 downTo 0) edge(i,true)
+                    night.close()
+                }
+                drawPath(night,Color(0xb0080d20))
             }
             for(k in -1..1) {
-                fun marker(lat:Double,lon:Double)=Modifier.absoluteOffset(x(lon)+w*k.toFloat()-11.dp,y(lat)-11.dp).size(22.dp)
+                fun marker(lat:Double,lon:Double)=Modifier.absoluteOffset(x(lon)+w*k.toFloat()-9.dp,y(lat)-9.dp).size(18.dp)
                 sun(marker(world.sunLat,world.sunLon))
                 MoonGraphic(light,world.waxing,l.latitude<0,marker(world.moonLat,world.moonLon))
             }
@@ -77,6 +90,7 @@ private fun landPath(input:DataInputStream):Path = with(input) {
                     }
                 }
             }
+            Box(Modifier.align(Alignment.BottomEnd)) { info() }
         }
     }
 }
