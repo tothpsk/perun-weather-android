@@ -329,7 +329,7 @@ internal object DayWidgets {
                     val k=kp?.at(Instant.ofEpochSecond(h.time))?.let { kpInt(it.kp) } ?: return@forEach
                     val sun=if(known) runCatching { SunMoonMath.position(Instant.ofEpochSecond(h.time),lat,lon).sun }.getOrDefault(0.0) else 0.0
                     val chance=auroraBlock(k,need,sun,h.v("cloud_cover"))==null
-                    val tone=if(chance || k>=5) kpColor(k).toArgb() else Muted
+                    val tone=kpColor(k).toArgb()
                     val lx=x(h.time);val ly=base-room*k/high
                     p.style=Paint.Style.STROKE;p.strokeWidth=1.4f*dn;p.color=tone
                     if(!prevX.isNaN()) cv.drawLine(prevX,prevY,lx,ly,p)
