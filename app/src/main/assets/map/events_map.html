@@ -304,7 +304,7 @@ function selectDot(q){
   S.ring=L.circleMarker(at,{radius:(q.r||6)+5,color:'#FFFFFF',weight:2.5,fill:false,interactive:false}).addTo(S.map);
   if(q.zoom){touched=true;S.map.flyTo(at,Math.max(S.map.getZoom(),q.zoom),{duration:.8})}
 }
-$('bHome').addEventListener('click',()=>{touched=false;home(true)});
+$('bHome').addEventListener('click',()=>{touched=false;home(true);call('home')});
 $('bWorld').addEventListener('click',()=>{touched=true;if(S.map)S.map.flyTo([25,10],1,{duration:.8})});
 // Reload of earthquakes and lightning, as pull-to-refresh; the app answers with setLoading.
 $('bRefresh').addEventListener('click',()=>{if(!$('bRefresh').classList.contains('busy'))call('refresh')});

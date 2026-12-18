@@ -135,11 +135,12 @@ internal data class MapModel(val circles: List<Int>,val fitKm: Int,val data: Str
 // The page reports readiness, a tapped dot or bolt and a request for its detail; everything else goes in as JSON via evaluateJavascript.
 // tap: a dot was tapped (the app answers with the popup); open: the popup or a long press asks for the detail.
 private class EventsBridge(private val view: ()->WebView?,private val onReady: ()->Unit,private val onTap: (String)->Unit,private val onOpen: (String)->Unit,
-    private val onRefresh: ()->Unit) {
+    private val onRefresh: ()->Unit,private val onHome: ()->Unit = {}) {
     @JavascriptInterface fun refresh() { view()?.post { onRefresh() } }
     @JavascriptInterface fun ready() { view()?.post { onReady() } }
     @JavascriptInterface fun tap(id: String) { view()?.post { onTap(id) } }
     @JavascriptInterface fun open(id: String) { view()?.post { onOpen(id) } }
+    @JavascriptInterface fun home() { view()?.post { onHome() } }
 }
 
 /**
@@ -192,13 +193,13 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
  */
 @SuppressLint("SetJavaScriptEnabled","AddJavascriptInterface","JavascriptInterface","ClickableViewAccessibility")
 @Composable internal fun EventsMap(location: Location,model: MapModel,focus: MapFocus,popup: String?,onTap: (String)->Unit,onOpen: (String)->Unit,heightDp: Int,
-    loading: Boolean=false,onRefresh: ()->Unit={},modifier: Modifier=Modifier) {
+    loading: Boolean=false,onRefresh: ()->Unit={},onHome: ()->Unit={},modifier: Modifier=Modifier) {
     var ready by remember { mutableStateOf(false) }
     val views=remember { arrayOfNulls<WebView>(1) }
     // The last calls for the page (init, data, selection), sent on ready and again on onPageFinished; init is idempotent.
     val calls=remember { arrayOfNulls<String>(4) }
     fun push() { val v=views[0] ?: return; calls.forEach { js -> if (js!=null) v.evaluateJavascript(js,null) } }
-    val tap by rememberUpdatedState(onTap); val openDetail by rememberUpdatedState(onOpen); val refresh by rememberUpdatedState(onRefresh)
+    val tap by rememberUpdatedState(onTap); val openDetail by rememberUpdatedState(onOpen); val refresh by rememberUpdatedState(onRefresh); val goHome by rememberUpdatedState(onHome)
     DisposableEffect(Unit) {
         onDispose {
             views[0]?.let { v -> v.removeJavascriptInterface("PerunEvents"); v.stopLoading(); (v.parent as? ViewGroup)?.removeView(v); v.destroy() }
@@ -240,7 +241,7 @@ internal class MapFocus(val target: MapTarget?,val zoom: Int?,val tick: Int)
                 }
                 override fun onRenderProcessGone(view: WebView,detail: RenderProcessGoneDetail): Boolean=true
             }
-            addJavascriptInterface(EventsBridge({ views[0] },{ ready=true },{ tap(it) },{ openDetail(it) },{ refresh() }),"PerunEvents")
+            addJavascriptInterface(EventsBridge({ views[0] },{ ready=true },{ tap(it) },{ openDetail(it) },{ refresh() },{ goHome() }),"PerunEvents")
             loadUrl(EventsPage)
         }
     })
