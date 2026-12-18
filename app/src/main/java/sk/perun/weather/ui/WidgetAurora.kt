@@ -44,7 +44,7 @@ internal object WidgetAurora {
         return AuroraNow(kp,auroraBlock(kp,neededKp(l.latitude,l.longitude),sun,d.cloud)==null)
     }
     fun chance(d:OverviewData):Boolean = byData[d]?.chance ?: false
-    fun text(d:OverviewData):String = byData[d]?.let { "Kp "+it.kp } ?: "-"
+    fun text(d:OverviewData):String = byData[d]?.let { it.kp.toString()+" Kp" } ?: "-"
 }
 
 internal fun widgetParamLabel(key:String):String = if(key=="aurora") uiText(R.string.tile_aurora) else Notifier.paramLabel(key)

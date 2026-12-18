@@ -323,17 +323,22 @@ internal object DayWidgets {
                 val need=if(known) neededKp(lat,lon) else 10
                 val ms=min(10*dn,rh*.32f).roundToInt().coerceAtLeast(6)
                 val base=y1-ms-2*dn;val topY=y0+11*dn;val room=(base-topY).coerceAtLeast(1f)
-                val barW=(x(day.start+3600)-x(day.start))*.7f
+                val high=day.hours.mapNotNull { h -> kp?.at(Instant.ofEpochSecond(h.time))?.let { kpInt(it.kp) } }.maxOrNull()?.coerceAtLeast(1) ?: 1
+                var prevX=Float.NaN;var prevY=Float.NaN
                 day.hours.forEach { h ->
                     val k=kp?.at(Instant.ofEpochSecond(h.time))?.let { kpInt(it.kp) } ?: return@forEach
                     val sun=if(known) runCatching { SunMoonMath.position(Instant.ofEpochSecond(h.time),lat,lon).sun }.getOrDefault(0.0) else 0.0
                     val chance=auroraBlock(k,need,sun,h.v("cloud_cover"))==null
                     val tone=if(chance || k>=5) kpColor(k).toArgb() else Muted
-                    val bh=(room*k/9f).coerceAtLeast(dn)
-                    rect(tone,(x(h.time)-barW/2).coerceAtLeast(left),base-bh,(x(h.time)+barW/2).coerceAtMost(right),base)
+                    val lx=x(h.time);val ly=base-room*k/high
+                    p.style=Paint.Style.STROKE;p.strokeWidth=1.4f*dn;p.color=tone
+                    if(!prevX.isNaN()) cv.drawLine(prevX,prevY,lx,ly,p)
+                    p.style=Paint.Style.FILL;cv.drawCircle(lx,ly,1.3f*dn,p)
+                    prevX=lx;prevY=ly
                     if(chance) cv.drawBitmap(auroraIconBitmap(true,0,ms),(x(h.time)-ms/2f).coerceIn(left,(right-ms).coerceAtLeast(left)),y1-ms-dn,null)
                     if(hourOf(h)%3==0) { val s=k.toString();p.style=Paint.Style.FILL;p.color=tone;cv.drawText(s,x(h.time).coerceIn(left,(right-p.measureText(s)).coerceAtLeast(left)),y0+10*dn,p) }
                 }
+                p.style=Paint.Style.FILL
                 return@forEachIndexed
             }
             if(row=="direction") {
