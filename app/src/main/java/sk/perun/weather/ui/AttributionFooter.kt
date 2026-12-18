@@ -49,11 +49,12 @@ internal fun footerLines(widths:List<Int>,sep:Int,max:Int):List<List<Int>> {
 
 // meteoAlarm: the screen shows MeteoAlarm alerts for this place; openMeteo: it shows Open-Meteo data (on the Alerts
 // screen only with the local estimates); effis: it shows the EFFIS fire danger (Alerts, the Now tile).
-@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false,openMeteo:Boolean=true,effis:Boolean=false,noaa:Boolean=false) {
+@Composable internal fun AttributionFooter(note:String?=null,meteoAlarm:Boolean=false,openMeteo:Boolean=true,effis:Boolean=false,noaa:Boolean=false,naturalEarth:Boolean=false) {
     val uri=LocalUriHandler.current
     var open by remember { mutableStateOf(false) }
     if(note!=null) Text(note,Modifier.fillMaxWidth().padding(top=8.dp),color=ForecastMuted,fontSize=12.sp,textAlign=TextAlign.Center)
-    val sources=footerSources(openMeteo,meteoAlarm,effis,noaa)
+    val earth=FooterSource(uiText(R.string.sky_credit),"https://www.naturalearthdata.com/downloads/110m-physical-vectors/")
+    val sources=footerSources(openMeteo,meteoAlarm,effis,noaa)+if(naturalEarth) listOf(earth) else emptyList()
     // The sources and More flow as one centred line and wrap at the separators onto as many lines as needed.
     FooterLine(sources.size+1,Modifier.fillMaxWidth().padding(vertical=8.dp)) {
         sources.forEach { f ->
@@ -69,6 +70,7 @@ internal fun footerLines(widths:List<Int>,sep:Int,max:Int):List<List<Int>> {
         textContentColor=ForecastMuted,
         title={Text(uiText(R.string.ui_zdroje_udajov_dbbe1dcb))},
         text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(18.dp)) {
+            if(naturalEarth) SourceEntry(uiText(R.string.sky_map_title),uiText(R.string.sky_earth_full),earth.url)
             SourceEntry(uiText(R.string.ui_aktualne_pocasie_e2638e4d),"Open-Meteo (CC BY 4.0)","https://open-meteo.com/")
             SourceEntry(uiText(R.string.ui_predpoved_20fdfd9d),"Open-Meteo (CC BY 4.0)","https://open-meteo.com/")
             SourceEntry(uiText(R.string.ui_kvalita_ovzdusia_08946dda),"Open-Meteo · CAMS/Copernicus","https://open-meteo.com/en/docs/air-quality-api")
