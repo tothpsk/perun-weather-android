@@ -1,5 +1,6 @@
 package sk.perun.weather.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import sk.perun.weather.R
 
 import androidx.compose.foundation.*
@@ -179,7 +180,6 @@ private val SkyTipPosition=object:PopupPositionProvider {
     fun instant()=picked ?: Instant.ofEpochSecond(now).atZone(zone).with(date).toInstant()
     fun choose(day:LocalDate) { val v=if(day<SkyMin) SkyMin else if(day>SkyMax) SkyMax else day;picked=instant().atZone(zone).with(v).toInstant();date=v;startSec=v.atStartOfDay(zone).toEpochSecond().toDouble().coerceIn(minSec,maxSec);cursor=null }
     var step by remember { mutableIntStateOf(2) }
-    var menu by remember { mutableStateOf(false) }
     val labels=listOf("15 min","1 h","1 d","7 d")
     fun target(n:Long):ZonedDateTime {
         val z=instant().atZone(zone)
@@ -197,10 +197,17 @@ private val SkyTipPosition=object:PopupPositionProvider {
         Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min=28.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text(uiText(R.string.sky_map_title),Modifier.weight(1f),color=SkyText,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-                Box {
-                    Text(labels[step]+" ▾",Modifier.clickable { menu=true }.padding(horizontal=10.dp,vertical=5.dp),color=SkyBlue,fontSize=14.sp)
-                    DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
-                        labels.forEachIndexed { i,v -> DropdownMenuItem(text={Text(v)},onClick={step=i;menu=false}) }
+                val shape=RoundedCornerShape(50)
+                Row(Modifier.padding(end=8.dp).height(28.dp).clip(shape).background(SkyPanel).border(1.dp,SkyGrid,shape),verticalAlignment=Alignment.CenterVertically) {
+                    for(delta in listOf(-1,1)) {
+                        if(delta==1) Box(contentAlignment=Alignment.Center) {
+                            Text(labels.first(),Modifier.padding(horizontal=2.dp).alpha(0f).clearAndSetSemantics {},color=SkyText,fontSize=13.sp,fontWeight=FontWeight.SemiBold,softWrap=false)
+                            Text(labels[step],color=SkyText,fontSize=13.sp,fontWeight=FontWeight.SemiBold,softWrap=false)
+                        }
+                        val desc=uiText(if(delta<0) R.string.sky_step_prev else R.string.sky_step_next)
+                        Box(Modifier.size(28.dp).clickable(role=Role.Button) { step=(step+delta+labels.size)%labels.size },contentAlignment=Alignment.Center) {
+                            Icon(PerunIcons.Back,contentDescription=desc,tint=SkyBlue,modifier=Modifier.size(17.dp).rotate(if(delta<0) 0f else 180f))
+                        }
                     }
                 }
                 Text(t.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),color=SkyBlue,fontSize=14.sp)

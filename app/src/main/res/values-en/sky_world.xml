@@ -4,4 +4,6 @@
     <string name="sky_mode_chart" formatted="false">"Show altitude chart"</string>
     <string name="sky_credit" formatted="false">"Map data: Natural Earth · naturalearthdata.com · 1 : 110 000 000"</string>
     <string name="sky_controls" formatted="false">"The red pin marks your location. Drag the map to change local time smoothly. Select the step beside the time for the date arrows. Tap the date for the calendar, Now for the current time or the round button for the chart."</string>
+    <string name="sky_step_prev" formatted="false">"Previous time step"</string>
+    <string name="sky_step_next" formatted="false">"Next time step"</string>
 </resources>

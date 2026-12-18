@@ -4,4 +4,6 @@
     <string name="sky_mode_chart" formatted="false">"Zobraziť graf výšky na oblohe"</string>
     <string name="sky_credit" formatted="false">"Mapové podklady: Natural Earth · naturalearthdata.com · 1 : 110 000 000"</string>
     <string name="sky_controls" formatted="false">"Červený pin označuje lokalitu. Potiahnutím po mape plynulo meníte miestny čas. Vedľa času vyberte krok pre šípky pri dátume. Ťuknutím na dátum otvoríte kalendár. Teraz obnoví aktuálny čas. Kruhovým tlačidlom prepnete na graf."</string>
+    <string name="sky_step_prev" formatted="false">"Predchádzajúci časový krok"</string>
+    <string name="sky_step_next" formatted="false">"Nasledujúci časový krok"</string>
 </resources>
