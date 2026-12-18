@@ -274,9 +274,9 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                 onOpen={ id -> itemFor(id)?.let { item ->
                     open(item,null)
                     if (items.none { it.id==item.id }) { outside=item; if (item.needsPlace()) resolver.want(item.placePoint()) }
-                } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
+                } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,onHome={ selected=null; outside=null; focus=MapFocus(null,null,focus.tick+1) },modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
-        TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,disasters?.nearby?.size,onTypes)
+        TypePills(types,quakes?.events?.size,storms?.storms?.size,fires?.fires?.size,disasters?.nearby?.size) { next -> if (selected!=null) { val itm=itemFor(selected!!); if (itm!=null && itm.itemType !in next) { selected=null; outside=null; focus=MapFocus(null,null,focus.tick+1) } }; onTypes(next) }
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { ListTitle(uiText(R.string.events_list_title)) }
             // The row is as tall as the title, as "Prehlad vystrah" on the Alerts tab; the 48 dp targets reach over the gaps.
