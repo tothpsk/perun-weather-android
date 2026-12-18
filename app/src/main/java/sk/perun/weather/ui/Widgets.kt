@@ -71,7 +71,8 @@ internal object PerunWidgets {
     val Kinds:List<Class<*>> = listOf(CompactWidget::class.java,NowWidget::class.java,MeteogramWidget::class.java,ClockWidget::class.java,ClockDaysWidget::class.java,ClockHoursWidget::class.java)
     /** Every widget of the app, for the settings page. 6 days, Day by hours, Air and pollen and Sun and Moon are drawn by their own workers. */
     val Listed:List<Class<*>> = listOf(CompactWidget::class.java,NowWidget::class.java,MeteogramWidget::class.java,SixDayWidget::class.java,DayHoursWidget::class.java,AirWidget::class.java,SkyWidget::class.java,ClockWidget::class.java,ClockDaysWidget::class.java,ClockHoursWidget::class.java,StormWidget::class.java)
-    val MeteoOptions=listOf("temp","feels","dew","precip","prob","humidity","cloud","wind","gust","direction","pressure","uv","visibility")
+    val ParamOptions=Notifier.CurrentOptions+"aurora"
+    val MeteoOptions=listOf("temp","feels","dew","precip","prob","humidity","cloud","wind","gust","direction","pressure","uv","visibility","aurora")
     /** The background of a widget. "glass" is the translucent dark one (its key is kept for the saved widgets); "frost" is the frosted glass. */
     val Backgrounds=listOf("dark","glass","light","opaque","frost")
     /** The look of the clock: light, regular, bold or condensed figures. */
@@ -81,7 +82,7 @@ internal object PerunWidgets {
     private fun prefs(c:Context) = c.applicationContext.getSharedPreferences(Prefs,Context.MODE_PRIVATE)
     fun read(c:Context,id:Int):WidgetConfig {
         val p=prefs(c)
-        val params=(p.getString("params_$id","") ?: "").split(",").filter { it in Notifier.CurrentOptions }.distinct().take(4)
+        val params=(p.getString("params_$id","") ?: "").split(",").filter { it in ParamOptions }.distinct().take(4)
         val padded=(params+listOf("wind","rain","uv","humidity").filter { it !in params }).take(4)
         val meteo=(p.getString("meteo_$id","temp,precip,cloud") ?: "").split(",").filter { it in MeteoOptions }
         val bg=(p.getString("bg_$id",null) ?: if(p.getBoolean("glass_$id",false)) "glass" else "dark").takeIf { it in Backgrounds } ?: "dark"
@@ -157,6 +158,8 @@ internal class WidgetWorker(context:Context,params:WorkerParameters):CoroutineWo
                     loaded
                 }
                 if(data==null) { failed=true;continue }
+                if("aurora" in cfg.params || cfg.extra=="aurora") WidgetAurora.prepare(l,auroraEnabled(l,sources.read(l)),data.first)
+                if("aurora" in cfg.meteo && auroraEnabled(l,sources.read(l))) withContext(Dispatchers.IO) { runCatching { loadKp() } }
                 val views=try {
                     // Hourly values the overview does not load, only for a meteogram that shows one of them.
                     val more=if(kind==MeteogramWidget::class.java && cfg.meteo.any { it in MeteoExtraKeys || it=="precip" }) loadMeteogramExtra(l,sources.read(l).weatherModel,cfg.meteo) else emptyMap()
@@ -229,13 +232,14 @@ internal object WidgetRender {
         "visibility"->num((ex?.visibility ?: Double.NaN)/1000.0,1)+" km"
         "dew"->t(u,ex?.dewPoint ?: Double.NaN)
         "feels"->t(u,d.apparent)
+        "aurora"->WidgetAurora.text(d)
         else->"-"
     }
     /** The row of chosen values (wg_cells) of the 6 days and 6 hours with clock, filled as in the Next 6 hours widget. */
     internal fun cells(v:RemoteViews,w:WidgetConfig,d:OverviewData,ex:OverviewExtra?,u:WeatherUnits,pal:Palette,wide:Boolean) {
         v.setViewVisibility(R.id.wg_c3,if(wide) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.wg_c3s,if(wide) View.VISIBLE else View.GONE)
-        w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="rain" && snowing(d)) "snow" else key,pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));v.setTextColor(CellValue[i],pal.fg);widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
+        w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(widgetCellKey(key,d),pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));v.setTextColor(CellValue[i],pal.fg);widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
     }
     /** The warning of the shown period (widgetAlert) as a symbol in the colour of its level; local model estimates are left to the app. */
     private fun alert(v:RemoteViews,d:OverviewData,hours:Long) {
@@ -269,7 +273,7 @@ internal object WidgetRender {
         val dn=c.resources.displayMetrics.density
         // The next 24 hours.
         val a=widgetNextDay().let { (from,to)->widgetAlert(d.alerts,from,to) }
-        val extraKey=w.extra.takeIf { it!="none" && it in Notifier.CurrentOptions }
+        val extraKey=w.extra.takeIf { it!="none" && it in PerunWidgets.ParamOptions }
         val temp=t(u,d.temperature)
         val (bmp,refresh)=compactBitmap(dn,((wDp-20)*dn).roundToInt().coerceIn(40,1400),((hDp-(if(row) 16 else 20))*dn).roundToInt().coerceIn(40,900),row,cells,d,l.name,temp,extraKey,extraKey?.let { param(it,d,ex,u)+(if((it=="wind" || it=="gust") && d.direction.isFinite()) "\u2003\u2005" else "") },a,uiText(R.string.wg_updated,d.time.format(Hm)),pal,ex?.pressureChange ?: Double.NaN,gps=l.current)
         v.setImageViewBitmap(R.id.wg_compact_img,bmp)
@@ -305,7 +309,7 @@ internal object WidgetRender {
         }
         fun pic(b:Bitmap,x:Float,y:Float,size:Float) { p.color=0xFFFFFFFF.toInt();cv.drawBitmap(b,null,RectF(x,y,x+size,y+size),p) }
         fun weather(x:Float,y:Float,size:Float) = pic(widgetSymbolBitmap(d.code,d.isDayFlag,size.roundToInt().coerceAtLeast(1)),x,y,size)
-        fun glyph(key:String,x:Float,y:Float,size:Float) = pic(widgetParamIcon(key,pal.fg,size.roundToInt().coerceAtLeast(1),pressureChange,size/dn),x,y,size)
+        fun glyph(key:String,x:Float,y:Float,size:Float) = pic(widgetParamIcon(if(key=="aurora" && WidgetAurora.chance(d)) "aurora_on" else key,pal.fg,size.roundToInt().coerceAtLeast(1),pressureChange,size/dn),x,y,size)
         val hasAlert=alert!=null
         fun warn(x:Float,y:Float,size:Float) { if(alert!=null) pic(widgetAlertBitmap(alert,size.roundToInt().coerceAtLeast(1)),x,y,size) }
         // The place at 15 sp, bold and in the colour of the text, with the 18 dp warning 6 dp behind it, as in the Next 6 hours widget; the warning stands alone when the place is left out.
@@ -387,7 +391,7 @@ internal object WidgetRender {
             val room=w-(x0+width(temp,ts,true)+10*dn)
             if(room>=40*dn) {
                 if(extra!=null && extraKey!=null) {
-                    text(fit(Notifier.paramLabel(extraKey),10f,false,room),w,area/2-6*dn,10f,pal.muted,false,Paint.Align.RIGHT)
+                    text(fit(widgetParamLabel(extraKey),10f,false,room),w,area/2-6*dn,10f,pal.muted,false,Paint.Align.RIGHT)
                     val value=fit(extra,17f,true,room-22*dn)
                     text(value,w,area/2+14*dn,17f,pal.fg,true,Paint.Align.RIGHT)
                     glyph(extraKey,w-width(value,17f,true)-21*dn,area/2-1*dn,17*dn)
@@ -406,7 +410,7 @@ internal object WidgetRender {
         val wide=(o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it>0 } ?: 250)>=PerunWidgets.WideDp
         v.setViewVisibility(R.id.wg_c3,if(wide) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.wg_c3s,if(wide) View.VISIBLE else View.GONE)
-        w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(if(key=="rain" && snowing(d)) "snow" else key,pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
+        w.params.take(if(wide) 4 else 3).forEachIndexed { i,key -> v.setImageViewBitmap(CellIcon[i],widgetParamIcon(widgetCellKey(key,d),pal.fg,48,ex?.pressureChange ?: Double.NaN));v.setTextViewText(CellValue[i],param(key,d,ex,u));widgetWindArrowView(v,CellArrow[i],key,d.direction,pal.fg) }
         compactRows(c,v,o,ColumnsNeedHours)
         d.hours.take(6).forEachIndexed { i,h ->
             v.setTextViewText(HourTime[i],h.time.format(Hm))
@@ -454,7 +458,7 @@ internal object WidgetRender {
         val hDp=o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it>0 } ?: 160
         val cw=((wDp-20)*dn).roundToInt().coerceIn(200,1400)
         val ch=((hDp-51)*dn).roundToInt().coerceIn((40*dn).roundToInt(),(420*dn).roundToInt())
-        v.setImageViewBitmap(R.id.wg_chart,meteogramBitmap(c,d,u,w.hours,w.meteo,pal.muted,pal.dark,cw,ch,more))
+        v.setImageViewBitmap(R.id.wg_chart,meteogramBitmap(c,d,u,w.hours,w.meteo.filter { it!="aurora" || auroraEnabled(l,LocationSourceStore(c).read(l)) },pal.muted,pal.dark,cw,ch,more))
         return v
     }
 }
@@ -494,6 +498,7 @@ private fun meteoLabel(key:String):String = when(key) {
     "temp"->uiText(R.string.nt_metric_temp);"precip"->uiText(R.string.nt_metric_precip);"prob"->uiText(R.string.nt_metric_prob)
     "cloud"->LongMetric.Cloud.label;"wind"->uiText(R.string.nt_metric_wind);"gust"->uiText(R.string.nt_metric_gust)
     "direction"->uiText(R.string.wg_param_direction)
+    "aurora"->uiText(R.string.tile_aurora)
     else->Notifier.paramLabel(key)
 }
 
@@ -510,8 +515,8 @@ private fun meteoLabel(key:String):String = when(key) {
     var date by remember { mutableStateOf(initial.date) }
     val keys=listOf("active")+pickerLocations(locations).map { BackgroundRefresh.locationKey(it) }
     val names=listOf(uiText(R.string.wg_loc_active))+pickerLocations(locations).map { pickerName(it) }
-    val options=Notifier.CurrentOptions
-    val labels=options.map { Notifier.paramLabel(it) }
+    val options=PerunWidgets.ParamOptions
+    val labels=options.map { widgetParamLabel(it) }
     val muted=Color(0xFFBBC4D2)
     // Every section but the first starts with a divider, like the rows of the main list of the settings.
     @Composable fun label(res:Int,first:Boolean=false) { if(!first) HorizontalDivider(color=Color(0x804B586C));Text(uiText(res),style=MaterialTheme.typography.labelLarge,color=muted) }
@@ -536,7 +541,7 @@ private fun meteoLabel(key:String):String = when(key) {
         if(kind.endsWith("CompactWidget") || kind.endsWith(".ClockWidget")) {
             val extras=listOf("none")+options
             label(R.string.wg_extra)
-            PerunChips(listOf(uiText(R.string.wg_none))+labels,extras.indexOf(extra).coerceAtLeast(0),{ extra=extras[it] })
+            PerunChips(listOf(uiText(R.string.wg_none))+extras.drop(1).map { widgetParamLabel(it) },extras.indexOf(extra).coerceAtLeast(0),{ extra=extras[it] })
         }
         if(kind.endsWith("ClockWidget") || kind.endsWith("ClockDaysWidget") || kind.endsWith("ClockHoursWidget")) {
             label(R.string.wg_clock_style)

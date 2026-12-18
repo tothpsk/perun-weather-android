@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_aurora">Aurora</string>
+    <string name="aurora_none">No data</string>
+    <string name="aurora_needed">needs Kp %1$d</string>
+    <string name="aurora_day">too much light</string>
+    <string name="aurora_clouds">overcast %1$d %%</string>
+    <string name="aurora_state_chance">May be visible</string>
+    <string name="aurora_state_weak">Not visible now</string>
+    <string name="aurora_state_day">Not visible now</string>
+    <string name="aurora_state_clouds">Not visible now</string>
+    <string name="aurora_help">The planetary Kp index (0 to 9) of NOAA SWPC in the current 3-hour block, rounded to a whole number. The white mark on the scale is the Kp this place needs: an estimate from the geomagnetic latitude, about (66 − geomagnetic latitude) / 2; the white dot is the Kp now. The aurora can be seen when Kp reaches that value, it is dark (the Sun at least 6° below the horizon) and it is not overcast. When any of this is missing there is no chance: the dot, the number, the aurora and the green part of the scale (Kp 0–4) are grey and the reason is under the number; the storm colours G1 to G5 stay. With a chance the number and the scale have the NOAA colours and the aurora lights up green to violet.</string>
+    <string name="aurora_help_source">Source: NOAA Space Weather Prediction Center. This is a rough estimate, not a warning; city lights and hills to the north can hide the aurora.</string>
+    <string name="aurora_day_chance">may be visible at</string>
+    <string name="aurora_clouds_day">overcast</string>
+    <string name="aurora_outlook">NOAA outlook</string>
+    <string name="aurora_source_on">On</string>
+    <string name="aurora_source_off">Off</string>
+    <string name="aurora_source_info">On downloads Kp from NOAA SWPC and shows the Aurora tile and the Kp chart in Forecast. It is on by default where the aurora can be seen (needed Kp 6 or less).</string>
+    <string name="nt_aurora">Aurora</string>
+    <string name="nt_aurora_note">Notifies when a chance to see the aurora appears in the next 24 hours. At most once a night and place, for places with the Aurora source on.</string>
+    <string name="nt_aurora_channel">Aurora</string>
+    <string name="nt_aurora_text">Aurora may be visible %1$s (Kp %2$d)</string>
+</resources>

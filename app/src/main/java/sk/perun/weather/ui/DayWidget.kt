@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Rows of the hourly chart, in the order of the expanded day on the Forecast screen. */
-internal val DayWidgetRows=listOf("temp","rain","prob","wind","gust","direction","cloud","uv","humidity","dew","visibility","pressure")
+internal val DayWidgetRows=listOf("temp","rain","prob","wind","gust","direction","cloud","uv","humidity","dew","visibility","pressure","aurora")
 private const val DayWidgetFixedDp=45
 private const val DayWidgetMinRowDp=24
 /** As many rows as fit under the now badge and the icon strip and above the time axis, at least one. */
@@ -104,7 +104,7 @@ internal object DayWidgets {
     fun ids(c:Context):IntArray = AppWidgetManager.getInstance(c).getAppWidgetIds(ComponentName(c,DayHoursWidget::class.java))
     fun loc(c:Context,id:Int):String = prefs(c).getString("loc_$id","active") ?: "active"
     fun rows(c:Context,id:Int):List<String> {
-        val saved=(prefs(c).getString("rows_$id",null) ?: return DayWidgetRows).split(",")
+        val saved=(prefs(c).getString("rows_$id",null) ?: return DayWidgetRows.filter { it!="aurora" }).split(",")
         return DayWidgetRows.filter { it in saved }.ifEmpty { DayWidgetRows }
     }
     fun write(c:Context,id:Int,loc:String,rows:List<String>) {
@@ -251,7 +251,7 @@ internal object DayWidgets {
         val fit=Math.sqrt(1_500_000.0/(cw.toDouble()*fullH)).coerceAtMost(1.0).toFloat()
         val bw=(cw*fit).roundToInt().coerceAtLeast(1);val ch=(fullH*fit).roundToInt().coerceAtLeast(1)
         val units=readForecastPreferences(c.getSharedPreferences("perun_forecast",Context.MODE_PRIVATE)).units
-        val chosen=rows(c,id)
+        val chosen=rows(c,id).filter { it!="aurora" || (l!=null && auroraEnabled(l,LocationSourceStore(c).read(l))) }
         v.setImageViewBitmap(R.id.wg_chart,chart(data.day(date),data.zone,units,data.hours.firstOrNull { it.time==data.day(date).end },data.latitude,data.longitude,chosen.take(dayWidgetRowCount(chartDp,chosen.size)),bw,ch,dn*fit))
         manager.updateAppWidget(id,v)
     }
@@ -302,7 +302,7 @@ internal object DayWidgets {
         daylight.forEach { (a,b) -> rect(0xFF25303C.toInt(),x(a),badge,x(b),top) }
         p.textSize=9*dn;p.textAlign=Paint.Align.LEFT
         rows.forEachIndexed { ri,row ->
-            val y0=top+ri*rh;val y1=y0+rh;val key=RowKey.getValue(row)
+            val y0=top+ri*rh;val y1=y0+rh;val key=RowKey[row] ?: ""
             rect(if(ri%2==0) Panel else PanelAlt,0f,y0,wPx.toFloat(),y1)
             daylight.forEach { (a,b) -> rect(0x06FFFFFF,x(a),y0,x(b),y1) }
             rect(Divider,0f,y0,wPx.toFloat(),y0+dn)
@@ -316,6 +316,31 @@ internal object DayWidgets {
                 else->rowGlyph(row,Color.White,gs,gs/dn)
             }
             cv.drawBitmap(icon,(left-icon.width)/2f,y0+(rh-icon.height)/2f,null)
+            if(row=="aurora") {
+                // The Kp of NOAA for every hour: a bar up to Kp 9 in the colour of the scale where there is a chance to see the aurora or the Kp is 5 and more, grey otherwise; the aurora under the hours with a chance.
+                val kp=cachedAuroraKp()
+                val known=lat.isFinite() && lon.isFinite()
+                val need=if(known) neededKp(lat,lon) else 10
+                val ms=min(10*dn,rh*.32f).roundToInt().coerceAtLeast(6)
+                val base=y1-ms-2*dn;val topY=y0+11*dn;val room=(base-topY).coerceAtLeast(1f)
+                val high=day.hours.mapNotNull { h -> kp?.at(Instant.ofEpochSecond(h.time))?.let { kpInt(it.kp) } }.maxOrNull()?.coerceAtLeast(1) ?: 1
+                var prevX=Float.NaN;var prevY=Float.NaN
+                day.hours.forEach { h ->
+                    val k=kp?.at(Instant.ofEpochSecond(h.time))?.let { kpInt(it.kp) } ?: return@forEach
+                    val sun=if(known) runCatching { SunMoonMath.position(Instant.ofEpochSecond(h.time),lat,lon).sun }.getOrDefault(0.0) else 0.0
+                    val chance=auroraBlock(k,need,sun,h.v("cloud_cover"))==null
+                    val tone=kpColor(k).toArgb()
+                    val lx=x(h.time);val ly=base-room*k/high
+                    p.style=Paint.Style.STROKE;p.strokeWidth=1.4f*dn;p.color=tone
+                    if(!prevX.isNaN()) cv.drawLine(prevX,prevY,lx,ly,p)
+                    p.style=Paint.Style.FILL;cv.drawCircle(lx,ly,1.3f*dn,p)
+                    prevX=lx;prevY=ly
+                    if(chance) cv.drawBitmap(auroraIconBitmap(true,0,ms),(x(h.time)-ms/2f).coerceIn(left,(right-ms).coerceAtLeast(left)),y1-ms-dn,null)
+                    if(hourOf(h)%3==0) { val s=k.toString();p.style=Paint.Style.FILL;p.color=tone;cv.drawText(s,x(h.time).coerceIn(left,(right-p.measureText(s)).coerceAtLeast(left)),y0+10*dn,p) }
+                }
+                p.style=Paint.Style.FILL
+                return@forEachIndexed
+            }
             if(row=="direction") {
                 val arrowSize=min(7*dn,rh/2-2*dn).coerceAtLeast(3*dn)
                 day.hours.forEach { h -> val deg=h.v(key);if(deg.isFinite() && hourOf(h)%3==0) arrow(x(h.time).coerceIn(left+6*dn,right-6*dn),y0+rh/2,deg,arrowSize) }
@@ -433,6 +458,7 @@ internal class DayWidgetWorker(context:Context,params:WorkerParameters):Coroutin
             for(id in DayWidgets.ids(c)) {
                 val l=DayWidgets.place(c,id)
                 if(l!=null && (force || DayWidgets.stale(c,id,l))) try { DayWidgets.download(c,id,l) } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+                if(l!=null && "aurora" in DayWidgets.rows(c,id) && auroraEnabled(l,LocationSourceStore(c).read(l))) withContext(Dispatchers.IO) { runCatching { loadKp() } }
                 try { DayWidgets.draw(c,id) } catch(e:CancellationException) { throw e } catch(e:Exception) { }
             }
         } finally { if(force) NetCache.forceNetwork=false }
@@ -444,7 +470,7 @@ private fun dayWidgetRowLabel(key:String):String = uiText(when(key) {
     "temp"->R.string.ui_teplota_4b720579;"rain"->R.string.ui_zrazky_66d17319;"prob"->R.string.ui_pravdepodobnost_zrazok_c9b0a84a
     "wind"->R.string.ui_vietor_8a3ebf26;"gust"->R.string.ui_narazovy_vietor_ca701315;"direction"->R.string.ui_smer_vetra_f7a54eb7
     "cloud"->R.string.ui_oblacnost_b5a6e70c;"uv"->R.string.ui_uv_027fcbbc;"humidity"->R.string.ui_vlhkost_e06c751e
-    "dew"->R.string.ui_rosny_bod_6caea4c6;"visibility"->R.string.ui_viditelnost_7f90db41;else->R.string.ui_tlak_vzduchu_cc4c1846
+    "dew"->R.string.ui_rosny_bod_6caea4c6;"visibility"->R.string.ui_viditelnost_7f90db41;"aurora"->R.string.tile_aurora;else->R.string.ui_tlak_vzduchu_cc4c1846
 })
 
 class DayWidgetConfigActivity:ComponentActivity() {

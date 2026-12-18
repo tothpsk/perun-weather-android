@@ -37,7 +37,7 @@ internal enum class OverviewTileId(val key:String,val label:String) {
     Precipitation("precipitation",uiText(R.string.ui_zrazky_66d17319)), Wind("wind",uiText(R.string.ui_vietor_8a3ebf26)), Cloud("cloud",uiText(R.string.ui_oblacnost_b5a6e70c)), Uv("uv",uiText(R.string.ui_uv_027fcbbc)),
     Humidity("humidity",uiText(R.string.ui_vlhkost_e06c751e)), Pressure("pressure",uiText(R.string.ui_tlak_vzduchu_cc4c1846)), Visibility("visibility",uiText(R.string.ui_viditelnost_7f90db41)),
     Sun("sun",uiText(R.string.ui_slnko_dnes_4d65cb81)), Moon("moon",uiText(R.string.ui_mesiac_dnes_0e15b5c9)), Air("air",uiText(R.string.ui_kvalita_ovzdusia_08946dda)), Pollen("pollen",uiText(R.string.ui_pel_aktualne_0fd4a0ea)),
-    FireDanger("fire_danger",uiText(R.string.tile_fire_danger)), Alerts("alerts",uiText(R.string.ui_vystrahy_d88f15ec))
+    FireDanger("fire_danger",uiText(R.string.tile_fire_danger)), Aurora("aurora",uiText(R.string.tile_aurora)), Alerts("alerts",uiText(R.string.ui_vystrahy_d88f15ec))
 }
 // Marine tiles share one ordered list with the weather tiles; their order keys carry the "marine:" prefix.
 internal enum class MarineOverviewTileId(val key:String,val label:String) {

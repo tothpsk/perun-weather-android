@@ -128,6 +128,13 @@ private fun moonPhase(date:Instant):String {
         if(!fireShown) return@LaunchedEffect
         try { fireBand=withContext(Dispatchers.IO) { loadDanger(location) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
     }
+    // Aurora of the tile: the Kp list of NOAA, the same for every place.
+    var auroraKp by remember { mutableStateOf<AuroraKp?>(null) }
+    val auroraShown=OverviewTileId.Aurora in selected && auroraEnabled(location,rememberLocationSourcePreferences(location))
+    LaunchedEffect(refresh,auroraShown) {
+        if(!auroraShown) return@LaunchedEffect
+        try { auroraKp=withContext(Dispatchers.IO) { loadKp() } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+    }
     val nowcastSource=rememberLocationSourcePreferences(location).nowcastSource
     LaunchedEffect(location,refresh,nowcastSource) {
         while(isActive) {
@@ -156,10 +163,10 @@ private fun moonPhase(date:Instant):String {
                     val n=nowcast
                     if(n!=null && n.wet) NowcastTile(n,w.zone) { help=it }
                     if(n!=null && n.storm.active) StormTile(n.storm) { help=it }
-                    Tiles(w,extra,units,selected,marineCells,fireBand) { help=it }
+                    Tiles(w,extra,units,if(auroraShown) selected else selected-OverviewTileId.Aurora,marineCells,fireBand,auroraKp) { help=it }
                 }
                 if(data==null && !loading) TileRows(marineCells)
-                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown)
+                if(data!=null || marine!=null) AttributionFooter(fallbackNote(data,extra),"meteo" in alertSourceSet(alertSource) && hasMeteoAlarm(location.countryCode),effis=fireShown,noaa=auroraShown)
             }
         }
     }
@@ -345,7 +352,7 @@ private fun pressureDelta(u:PressureUnit,change:Double):String {
 
 private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val tooltip:String,val chart:String?,val ring:Boolean=false,val open:(()->Unit)?=null,val content:@Composable ColumnScope.()->Unit)
 
-@Composable private fun Tiles(w:OverviewData,ex:OverviewExtra?,u:WeatherUnits,selected:Set<OverviewTileId>,marineCells:List<OverviewCell>,fireBand:FireDangerBand?,onHelp:(HelpSpec)->Unit) {
+@Composable private fun Tiles(w:OverviewData,ex:OverviewExtra?,u:WeatherUnits,selected:Set<OverviewTileId>,marineCells:List<OverviewCell>,fireBand:FireDangerBand?,auroraKp:AuroraKp?,onHelp:(HelpSpec)->Unit) {
     val navigation=LocalOverviewNavigation.current
     val today=w.days.firstOrNull()
     val now=w.time.atZone(w.zone).toInstant();val day=dayState(w);val night=day==false
@@ -486,6 +493,7 @@ private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val to
             }
         },
         fireTile(fireBand,navigation),
+        auroraTile(auroraKp,w),
     )
     TileRows(specs.filter { it.id in selected }.map { s->OverviewCell("overview:${s.id.name}",tileCell(s,navigation,onHelp)) }+marineCells)
 }
@@ -518,6 +526,42 @@ private fun fireTile(band:FireDangerBand?,navigation:OverviewNavigation):TkSpec 
                 Text(look.unit,fontSize=13.sp,color=ForecastMuted,maxLines=1,softWrap=false)
             }
             Sub(name,Color(look.text))
+        }
+    }
+}
+
+/**
+ * Aurora: the Kp of NOAA in the current 3-hour block as a whole number in the colour of the NOAA scale, the Kp the place needs
+ * or what blocks the view (daylight, overcast) under it, the aurora and the Kp scale on the right. The dot is grey when there is no chance.
+ */
+private fun auroraTile(kp:AuroraKp?,w:OverviewData):TkSpec {
+    val title=uiText(R.string.tile_aurora)
+    val now=Instant.now()
+    val point=kp?.at(now)
+    if(point==null) return TkSpec(OverviewTileId.Aurora,title,Grey,uiText(R.string.aurora_none),null) { Text(uiText(R.string.aurora_none),color=ForecastMuted,fontSize=13.sp) }
+    val need=neededKp(w.latitude,w.longitude)
+    val k=kpInt(point.kp)
+    val sun=runCatching { SunMoonMath.position(now,w.latitude,w.longitude).sun }.getOrDefault(0.0)
+    val block=auroraBlock(k,need,sun,w.cloud)
+    val dot=if(block==null) kpColor(k) else Grey
+    val state=when(block) {
+        AuroraBlock.Weak -> uiText(R.string.aurora_state_weak)
+        AuroraBlock.Day -> uiText(R.string.aurora_state_day)
+        AuroraBlock.Clouds -> uiText(R.string.aurora_state_clouds)
+        null -> uiText(R.string.aurora_state_chance)
+    }
+    val sub=when(block) {
+        AuroraBlock.Day -> uiText(R.string.aurora_day)
+        AuroraBlock.Clouds -> uiText(R.string.aurora_clouds,w.cloud.roundToInt())
+        else -> uiText(R.string.aurora_needed,need)
+    }
+    return TkSpec(OverviewTileId.Aurora,title,dot,state,"aurora") {
+        TileBody(graphic={ TkAuroraGraphic(k,need,block==null) }) {
+            Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                Text(k.toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,color=if(block==null) kpColor(k) else ForecastMuted,maxLines=1,softWrap=false)
+                Text("Kp",fontSize=13.sp,color=ForecastMuted,maxLines=1,softWrap=false)
+            }
+            Sub(sub,if(block==AuroraBlock.Clouds) Color(0xFFFFB74D) else ForecastMuted)
         }
     }
 }

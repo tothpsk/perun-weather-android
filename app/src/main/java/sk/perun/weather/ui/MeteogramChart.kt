@@ -145,6 +145,14 @@ internal fun meteogramBitmap(c:Context,d:OverviewData,u:WeatherUnits,hours:Int,s
         val axis=meteoAxis(0.0,high(listOf(it)),true,4,10.0)
         own+=MeteoAxis("visibility",muted,axis.first,axis.second,decimalsOf(axis.second),"",listOf(it))
     }
+    // The Kp of NOAA on an axis of its own, 0 to 12 in steps of 3, from the cache only; the widget worker keeps the cache fresh.
+    if("aurora" in show) {
+        val kp=cachedAuroraKp()
+        if(kp!=null) {
+            val values=s.map { h -> kp.at(h.time.atZone(d.zone).toInstant())?.kp ?: Double.NaN }
+            if(values.any { it.isFinite() }) own+=MeteoAxis("aurora",0xFF5CF2A0.toInt(),0.0,3.0,0,"",listOf(MeteoLine("aurora",0xFF5CF2A0.toInt(),values,false,1.8f*dn)))
+        }
+    }
     own.forEach { if(left.size<=right.size) left+=it else right+=it }
 
     // Every axis is as wide as its longest number.

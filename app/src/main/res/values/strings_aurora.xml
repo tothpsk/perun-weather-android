@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_aurora">Polárna žiara</string>
+    <string name="aurora_none">Bez údajov</string>
+    <string name="aurora_needed">potrebné Kp %1$d</string>
+    <string name="aurora_day">príliš svetlo</string>
+    <string name="aurora_clouds">zamračené %1$d %%</string>
+    <string name="aurora_state_chance">Môže byť viditeľná</string>
+    <string name="aurora_state_weak">Teraz nie je viditeľná</string>
+    <string name="aurora_state_day">Teraz nie je viditeľná</string>
+    <string name="aurora_state_clouds">Teraz nie je viditeľná</string>
+    <string name="aurora_help">Planetárny index Kp (0 až 9) z NOAA SWPC v aktuálnom 3-hodinovom úseku, zaokrúhlený na celé číslo. Biela ryska na stupnici je Kp potrebné pre toto miesto: odhad z geomagnetickej šírky, asi (66 − geomagnetická šírka) / 2; biela bodka je Kp teraz. Žiaru možno vidieť, keď Kp dosiahne potrebnú hodnotu, je tma (slnko aspoň 6° pod obzorom) a nie je zamračené. Keď niečo z toho chýba, je bez šance: bodka, číslo, žiara a zelená časť stupnice (Kp 0–4) sú sivé a pod číslom je dôvod; farby búrok G1 až G5 zostávajú. Pri šanci majú číslo a stupnica farby NOAA a žiara sa rozžiari zeleno až fialovo.</string>
+    <string name="aurora_help_source">Zdroj: NOAA Space Weather Prediction Center. Je to orientačný odhad, nie výstraha; svetlo z miest a hory na severe môžu žiaru zakryť.</string>
+    <string name="aurora_day_chance">môže byť viditeľná o</string>
+    <string name="aurora_clouds_day">zamračené</string>
+    <string name="aurora_outlook">výhľad NOAA</string>
+    <string name="aurora_source_on">Zapnuté</string>
+    <string name="aurora_source_off">Vypnuté</string>
+    <string name="aurora_source_info">Zapnuté stiahne Kp z NOAA SWPC a ukáže dlaždicu Polárna žiara a graf Kp v Predpovedi. Predvolene je zapnuté tam, kde môže byť žiara viditeľná (potrebné Kp najviac 6).</string>
+    <string name="nt_aurora">Polárna žiara</string>
+    <string name="nt_aurora_note">Upozorní, keď sa v najbližších 24 hodinách objaví šanca vidieť polárnu žiaru. Najviac raz za noc a lokalitu, pre lokality so zapnutým zdrojom Polárna žiara.</string>
+    <string name="nt_aurora_channel">Polárna žiara</string>
+    <string name="nt_aurora_text">Polárna žiara môže byť viditeľná %1$s (Kp %2$d)</string>
+</resources>

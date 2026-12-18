@@ -165,7 +165,7 @@ internal object ClockRender {
         val alarm=alarmSet(c)
         val art=ClockArt(dn,pal,d,ex,u,l)
         val updated=uiText(R.string.wg_updated,d.time.format(Hm))
-        val extra=w.extra.takeIf { it!="none" && it in Notifier.CurrentOptions }
+        val extra=w.extra.takeIf { it!="none" && it in PerunWidgets.ParamOptions }
         v.setInt(R.id.wg_refresh,"setColorFilter",pal.muted)
         if(kind==ClockWidget::class.java) {
             val a=widgetNextDay().let { (from,to)->widgetAlert(d.alerts,from,to) }
@@ -377,7 +377,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
         if(arrow(key)) { val a=sp*dn;pic(cv,widgetWindArrowBitmap(d.direction,pal.fg,(a).roundToInt().coerceAtLeast(1),sp),x-a,cy-a/2,a);x-=a+2f*dn }
         text(cv,value,x,cy,sp,pal.fg,true,Paint.Align.RIGHT)
         x-=width(value,sp,true)+3f*dn
-        val icon=if(key=="rain" && WidgetRender.snowing(d)) "snow" else key
+        val icon=widgetCellKey(key,d)
         pic(cv,widgetParamIcon(icon,pal.fg,(sp*dn).roundToInt().coerceAtLeast(1),ex?.pressureChange ?: Double.NaN,sp),x-sp*dn,cy-sp*dn/2,sp*dn)
     }
     /** The place in bold with the location mark of the Current location and the warning behind it. */
@@ -480,7 +480,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
         val s=if(extraKey!=null) min(if(big) 48f else 44f,topH-extraH-4f) else min(if(big) 56f else 50f,topH*0.85f-condH)
         val tw=width(temp,ts,true)/dn
         val cond=overviewCondition(d.code)
-        val ew=if(extraKey!=null) max(extraWidth(extraKey,es),width(Notifier.paramLabel(extraKey),10f,false))/dn else 0f
+        val ew=if(extraKey!=null) max(extraWidth(extraKey,es),width(widgetParamLabel(extraKey),10f,false))/dn else 0f
         val cw=if(extraKey==null) width(cond,condSp,false)/dn else 0f
         val ww=min(maxOf(s+6f+tw,ew,cw),roomDp)
         // The icon centred on the time where the value under it still fits.
@@ -492,7 +492,7 @@ private class ClockArt(val dn:Float,val pal:Palette,val d:OverviewData,val ex:Ov
         weather(cv,d.code,d.isDayFlag,w-(tw+6f+s)*dn,cy-s/2*dn,s*dn)
         val y=cy+(s/2+6f)*dn
         if(extraKey!=null) {
-            text(cv,fit(Notifier.paramLabel(extraKey),10f,false,w),w,y+5f*dn,10f,pal.muted,false,Paint.Align.RIGHT)
+            text(cv,fit(widgetParamLabel(extraKey),10f,false,w),w,y+5f*dn,10f,pal.muted,false,Paint.Align.RIGHT)
             extra(cv,extraKey,w,y+10f*dn+es*dn*0.75f,es)
         } else text(cv,fit(cond,condSp,false,w),w,y+condSp*dn*0.55f,condSp,pal.muted,false,Paint.Align.RIGHT)
         return b
