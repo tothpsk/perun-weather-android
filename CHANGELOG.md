@@ -4,6 +4,23 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-18
+
+### Added
+
+- Nearby events: view disaster reports from GDACS on the map and in the event list.
+- Aurora: explore geomagnetic activity using NOAA Space Weather Prediction Center data.
+- Location settings: choose aurora and sea data sources separately for each place.
+- Sun and Moon: explore daylight and darkness on a world map with the Sun, Moon and selected location. Drag to move through time or step by 15 minutes, 1 hour, 1 day or 7 days. Tap Now to return to the present. Map data: Natural Earth.
+
+### Changed
+
+- Nearby events: updated map popups and enlarged the disaster icon.
+
+### Fixed
+
+- Nearby events: fixed unintended refocusing when zooming the map.
+
 ## [1.6.2] - 2026-12-10
 
 ### Fixed
