@@ -271,3 +271,11 @@ internal fun MoonGraphic(illumination: Int, waxing: Boolean, southern: Boolean, 
 
 @Composable
 internal fun Umbrella(color: Color, dimension: Dp = 22.dp) { GlyphIcon(Glyph.Umbrella, color, dimension) }
+
+@androidx.compose.runtime.Composable internal fun SkyMapSun(m:androidx.compose.ui.Modifier) {
+    androidx.compose.foundation.Canvas(m) {
+        val k=size.minDimension/100f
+        drawContext.canvas.save()
+        try { drawContext.canvas.scale(k,k);sunShape(0f,1f) } finally { drawContext.canvas.restore() }
+    }
+}

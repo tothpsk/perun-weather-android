@@ -1,0 +1,5 @@
+<resources>
+    <string name="sky_map_title" formatted="false">"Day and night map"</string>
+    <string name="sky_mode_map" formatted="false">"Show day and night map"</string>
+    <string name="sky_mode_chart" formatted="false">"Show altitude chart"</string>
+</resources>

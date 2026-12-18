@@ -173,8 +173,28 @@ private val SkyTipPosition=object:PopupPositionProvider {
     var startSec by remember(zone) { mutableDoubleStateOf(today().atStartOfDay(zone).toEpochSecond().toDouble()) }
     var cursor by remember(zone) { mutableStateOf<Long?>(null) }
     var picker by remember { mutableStateOf(false) }
-    fun choose(day:LocalDate) { val v=if(day<SkyMin) SkyMin else if(day>SkyMax) SkyMax else day;date=v;startSec=v.atStartOfDay(zone).toEpochSecond().toDouble().coerceIn(minSec,maxSec);cursor=null }
-    SkyChart(zone,l,now,startSec,{ seconds->startSec=(startSec+seconds).coerceIn(minSec,maxSec) },cursor,{ cursor=it },span)
+    val sunState=remember { mutableStateOf(true) };val moonState=remember { mutableStateOf(true) }
+    var mapMode by remember { mutableStateOf(false) }
+    var picked by remember(zone) { mutableStateOf<Instant?>(null) }
+    fun instant()=picked ?: Instant.ofEpochSecond(now).atZone(zone).with(date).toInstant()
+    fun choose(day:LocalDate) { val v=if(day<SkyMin) SkyMin else if(day>SkyMax) SkyMax else day;picked=instant().atZone(zone).with(v).toInstant();date=v;startSec=v.atStartOfDay(zone).toEpochSecond().toDouble().coerceIn(minSec,maxSec);cursor=null }
+    if(!mapMode) SkyChart(zone,l,now,startSec,{ seconds->startSec=(startSec+seconds).coerceIn(minSec,maxSec) },cursor,{ cursor=it;if(it!=null) picked=Instant.ofEpochSecond(it) },span,sunState,moonState)
+    else Surface(color=SkyPanel,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,SkyGrid)) {
+        val t=instant()
+        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min=28.dp),verticalAlignment=Alignment.CenterVertically) {
+                Text(uiText(R.string.sky_map_title),Modifier.weight(1f),color=SkyText,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text(t.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),color=SkyBlue,fontSize=14.sp)
+            }
+            SkyWorld(l,t,Modifier.fillMaxWidth().height(234.dp).pointerInput(zone) {
+                detectHorizontalDragGestures { _,dx ->
+                    val next=instant().plusSeconds((-dx*86400.0/size.width).roundToLong())
+                    val day=next.atZone(zone).toLocalDate()
+                    if(day in SkyMin..SkyMax) { if(day!=date) choose(day);picked=next }
+                }
+            }) { m-> SkyMapSun(m) }
+        }
+    }
     val pill=RoundedCornerShape(50)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
         Row(Modifier.weight(1f).height(48.dp).clip(pill).background(SkyPanel).border(1.dp,SkyGrid,pill),verticalAlignment=Alignment.CenterVertically) {
@@ -182,7 +202,12 @@ private val SkyTipPosition=object:PopupPositionProvider {
             Text(date.format(DateTimeFormatter.ofPattern(appPattern("EEEE d. M. yyyy"),SkyLocale)).replaceFirstChar { it.titlecase(SkyLocale) },Modifier.weight(1f).clickable(role=Role.Button,onClickLabel=uiText(R.string.ui_vybrat_datum_767dda06),onClick={ picker=true }).padding(vertical=12.dp),color=SkyText,fontSize=14.sp,fontWeight=FontWeight.SemiBold,textAlign=TextAlign.Center,maxLines=1,overflow=TextOverflow.Ellipsis)
             Box(Modifier.size(48.dp).alpha(if(date<SkyMax) 1f else .35f).clickable(enabled=date<SkyMax,role=Role.Button,onClickLabel=uiText(R.string.ui_nasledujuci_den_3872abbe),onClick={ choose(date.plusDays(1)) }),contentAlignment=Alignment.Center) { Icon(PerunIcons.Back,contentDescription=null,tint=SkyBlue,modifier=Modifier.size(22.dp).rotate(180f)) }
         }
-        Box(Modifier.height(48.dp).clip(pill).background(SkyPanel).border(1.dp,SkyGrid,pill).clickable(role=Role.Button,onClickLabel=uiText(R.string.ui_dnesok_e2299229),onClick={ choose(today()) }).padding(horizontal=18.dp),contentAlignment=Alignment.Center) { Text(uiText(R.string.ui_teraz_6172392c),color=SkyBlue,fontSize=14.sp,fontWeight=FontWeight.SemiBold) }
+        val label=uiText(if(mapMode) R.string.sky_mode_chart else R.string.sky_mode_map)
+        Box(Modifier.size(48.dp).clip(pill).background(SkyPanel).border(1.dp,SkyGrid,pill).clickable(role=Role.Button,onClickLabel=label) {
+            if(!mapMode) { val d=instant().atZone(zone).toLocalDate();if(d!=date) choose(d) }
+            mapMode=!mapMode
+        },contentAlignment=Alignment.Center) { Icon(if(mapMode) PerunIcons.Chart else PerunIcons.Map,label,Modifier.size(22.dp),tint=SkyBlue) }
+        Box(Modifier.height(48.dp).clip(pill).background(SkyPanel).border(1.dp,SkyGrid,pill).clickable(role=Role.Button,onClickLabel=uiText(R.string.ui_dnesok_e2299229),onClick={ choose(today());picked=null }).padding(horizontal=18.dp),contentAlignment=Alignment.Center) { Text(uiText(R.string.ui_teraz_6172392c),color=SkyBlue,fontSize=14.sp,fontWeight=FontWeight.SemiBold) }
     }
     if(picker) {
         fun utc(day:LocalDate)=day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
@@ -268,9 +293,9 @@ private val SkyTipPosition=object:PopupPositionProvider {
     }
 }
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun SkyChart(zone:ZoneId,l:Location,now:Long,startSec:Double,move:(Double)->Unit,cursor:Long?,select:(Long?)->Unit,span:Long) {
+@Composable private fun SkyChart(zone:ZoneId,l:Location,now:Long,startSec:Double,move:(Double)->Unit,cursor:Long?,select:(Long?)->Unit,span:Long,sunState:MutableState<Boolean>,moonState:MutableState<Boolean>) {
     val tm=rememberTextMeasurer()
-    var showSun by remember { mutableStateOf(true) };var showMoon by remember { mutableStateOf(true) }
+    var showSun by sunState;var showMoon by moonState
     val start=startSec.toLong()
     val lat=l.latitude;val lon=l.longitude
     val base=(start/3600)*3600

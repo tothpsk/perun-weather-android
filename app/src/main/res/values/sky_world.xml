@@ -1,0 +1,5 @@
+<resources>
+    <string name="sky_map_title" formatted="false">"Mapa dňa a noci"</string>
+    <string name="sky_mode_map" formatted="false">"Zobraziť mapu dňa a noci"</string>
+    <string name="sky_mode_chart" formatted="false">"Zobraziť graf výšky na oblohe"</string>
+</resources>
