@@ -2,27 +2,27 @@
 
 *Weather, made visible.*
 
-Perun Weather is a weather app for Android built around charts. Instead of an icon and a handful of numbers, it shows how the forecast develops over time, so you can read the data yourself and judge what it means. It covers forecasts, weather alerts, nearby earthquakes, lightning and fires, air quality and pollen, sea data and weather maps, and it has no ads and no account.
+Perun Weather is a weather app for Android built around charts. Instead of an icon and a handful of numbers, it shows how the forecast develops over time, so you can read the data yourself and judge what it means. It covers forecasts, weather alerts, nearby events, aurora forecasts, air quality and pollen, sea data and weather maps. There are no ads and no account.
 
 It is the Android version of [Perun Weather for Linux and Windows](https://github.com/tothpsk/perun-weather), written in Kotlin with Jetpack Compose.
 
-**Current version:** 1.6.2 (see the [changelog](CHANGELOG.md)) | **Requires:** Android 15 (API 35) or newer | **Languages:** Slovak, British English
+[**Download the latest release**](https://github.com/tothpsk/perun-weather-android/releases/latest) | [Changelog](CHANGELOG.md) | **Requires:** Android 15 (API 35) or newer | **Languages:** Slovak, British English
 
 ## A tour of the app
 
 ### Now
 
-The current conditions for the selected location: temperature and what it feels like, the most serious active alert, a summary of the day and a grid of tiles for precipitation, wind, cloud cover, UV, humidity, air pressure, fire danger and more. You choose which tiles are shown and in what order. When rain is expected within the next hour, a precipitation nowcast appears, and when there are storm cells or lightning nearby, a storms card shows their distance and direction.
+The current conditions for the selected location: temperature and what it feels like, the most serious active alert, a summary of the day and a grid of tiles for precipitation, wind, cloud cover, UV, humidity, air pressure, fire danger, aurora and more. You choose which tiles are shown and in what order. When rain is expected within the next hour, a precipitation nowcast appears, and when there are storm cells or lightning nearby, a storms card shows their distance and direction.
 
-Swipe left or right to move between your saved locations. Every location can have its own weather model and alert sources. The list of saved locations marks every place that has an official alert.
+Swipe left or right to move between your saved locations. Every location can have its own weather model and alert sources. You can also choose aurora and sea data sources separately for each place. The list of saved locations marks every place that has an official alert.
 
 A long press on the feels-like temperature opens a colour scale with its bands, from freezing to hot.
 
 A long press on the app icon offers shortcuts to Now, Forecast, Maps and Alerts.
 
 <p align="center">
-  <img src="docs/screenshots/now.png" alt="Now screen with current conditions, an alert badge, the day summary and tiles" width="260">
-  <img src="docs/screenshots/nowcast.png" alt="Now screen with the precipitation nowcast and storms nearby" width="260">
+  <img src="docs/screenshots/now.png" alt="Current conditions, daily summary and weather tiles" width="260">
+  <img src="docs/screenshots/nowcast.png" alt="Precipitation nowcast and storms nearby" width="260">
 </p>
 
 ### Forecast
@@ -63,10 +63,23 @@ Under the alerts, a fire danger panel shows the EFFIS forecast of the Fire Weath
 
 ### Nearby events
 
-The second tab of Alerts shows what has happened around the location: recorded earthquakes, lightning detected by satellite and active fires detected by satellite. A map with OpenStreetMap shows the chosen area as a dashed circle, earthquakes coloured by magnitude, lightning bolts and fire flames coloured by age; a legend explains the colours, and the World view shows strong earthquakes from the whole world. Three pills under the map choose which events the map and the list show. Strikes close to each other are grouped into storms and detections close to each other into fires. Each card shows the distance and direction from the location, and a tap opens the details, such as the magnitude, depth and region of an earthquake or the number of detections of a fire. The area, periods and minimum magnitude are set in Settings.
+The second tab of Alerts shows recorded earthquakes, satellite detections of lightning and active fires, and disaster reports from GDACS. Use the four filters below the map to choose which events appear on the map and in the list.
+
+The OpenStreetMap view marks the chosen area with a dashed circle. Earthquake colours indicate magnitude, while lightning bolts and flames are coloured by age. A legend explains the colours, and the World view shows strong earthquakes worldwide. Nearby strikes are grouped into storms and nearby fire detections into fires.
+
+Each card shows the distance and direction from the location. Tap it for details, such as the magnitude, depth and region of an earthquake or the number of detections of a fire. Set the area, periods and minimum magnitude in Settings.
 
 <p align="center">
-  <img src="docs/screenshots/events.png" alt="Nearby events with the map of earthquakes and the list" width="260">
+  <img src="docs/screenshots/events.png" alt="Nearby events on the map and in the event list" width="260">
+  <img src="docs/screenshots/disasters.png" alt="GDACS disaster report in Nearby events" width="260">
+</p>
+
+### Aurora
+
+The aurora forecast shows how geomagnetic activity changes over time. Open it from the Aurora tile on Now to explore the forecast from the NOAA Space Weather Prediction Center.
+
+<p align="center">
+  <img src="docs/screenshots/aurora.png" alt="Aurora forecast and geomagnetic activity" width="260">
 </p>
 
 ### Air quality and pollen
@@ -103,8 +116,11 @@ A weather map with radar, including its short-term forecast, and other LibreWXR 
 
 Sunrise and sunset, the length of the day and its change, moonrise and moonset, the time the Moon is above the horizon and the phase of the Moon. A tap on a row explains its value in words.
 
+Switch from the chart to the world map to see where it is day or night. The map marks the Sun, the Moon and your selected location. Drag to move through time or use the date arrows to step by 15 minutes, 1 hour, 1 day or 7 days. Tap Now to return to the present.
+
 <p align="center">
-  <img src="docs/screenshots/sun-moon.png" alt="Sun and Moon screen" width="260">
+  <img src="docs/screenshots/sun-moon.png" alt="Sun and Moon chart for the selected day" width="260">
+  <img src="docs/screenshots/day-night-map.png" alt="World map showing daylight, darkness, the Sun, the Moon and the selected location" width="260">
 </p>
 
 ### Notifications
@@ -170,7 +186,7 @@ The original [Perun Weather](https://github.com/tothpsk/perun-weather) is a desk
 
 ## Install
 
-1. Download `Perun-<version>.apk` from the [Releases](../../releases) page. The release also contains a `.sha256` file for checking the download.
+1. Download `Perun-<version>.apk` from the [latest release](https://github.com/tothpsk/perun-weather-android/releases/latest). The release also contains a `.sha256` file for checking the download.
 2. Open the APK on the phone and allow installation from that source when Android asks.
 3. To update, install the newer APK over the existing app. Your locations and settings are kept.
 
@@ -186,6 +202,9 @@ Perun Weather does not produce meteorological data. It fetches and visualises da
 - [LibreWXR](https://librewxr.net/) for the precipitation nowcast, storm cells, lightning, map layers and alerts.
 - [MeteoAlarm](https://meteoalarm.org/) and the KDE [FOSS Public Alert Server](https://alerts.kde.org/) for alerts.
 - [EMSC](https://www.emsc-csem.org/) and [USGS](https://earthquake.usgs.gov/) for earthquakes.
+- [GDACS](https://www.gdacs.org/) for disaster reports in Nearby events.
+- [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/) for aurora forecasts and geomagnetic activity.
+- Day and night map: made with [Natural Earth](https://www.naturalearthdata.com/) (public domain land data).
 - [LibreWXR](https://librewxr.net/) for lightning detected by satellite (EUMETSAT MTG Lightning Imager over Europe and Africa, NOAA GOES GLM over the Americas).
 - [Copernicus EMS – EFFIS/GWIS](https://forest-fire.emergency.copernicus.eu/) (CC BY 4.0) for the fire danger forecast and active fires, detected by [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) (VIIRS, MODIS) and Copernicus Sentinel-3.
 - [Nominatim](https://nominatim.openstreetmap.org/) (OpenStreetMap) for the names of places near earthquakes, storms and fires.
