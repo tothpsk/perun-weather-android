@@ -121,8 +121,9 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                 }
                 SourceSection.Nowcast->NowcastChoices.forEach {c->SourceChoiceRow(c.label,nowcast==c.id,false) {nowcast=c.id}}
                 SourceSection.Other->{
-                    SourceCheckRow(uiText(R.string.tile_aurora),auroraOn,uiText(R.string.aurora_source_info)) {aurora=if(auroraOn) "off" else "on"}
-                    SourceCheckRow(uiText(R.string.ui_morske_udaje_931b71bd),marineOn,uiText(R.string.marine_source_info)) {marine=if(marineOn) "off" else "on"}
+                    SourceSwitchRow(uiText(R.string.tile_aurora),auroraOn,uiText(R.string.aurora_source_info)) {aurora=if(auroraOn) "off" else "on"}
+                    HorizontalDivider(color=EditorEdge.copy(alpha=.6f))
+                    SourceSwitchRow(uiText(R.string.ui_morske_udaje_931b71bd),marineOn,uiText(R.string.marine_source_info)) {marine=if(marineOn) "off" else "on"}
                 }
                 SourceSection.Aurora->SourceCheckRow(uiText(R.string.tile_aurora),auroraOn,uiText(R.string.aurora_source_info)) {aurora=if(auroraOn) "off" else "on"}
                 SourceSection.Alerts->{
@@ -149,6 +150,14 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
         Checkbox(checked=checked,onCheckedChange=null,colors=CheckboxDefaults.colors(checkedColor=EditorAccent,uncheckedColor=EditorMuted,checkmarkColor=EditorPanel))
         Text(label,Modifier.weight(1f).padding(start=8.dp),color=EditorText)
         if(info!=null) SettingsInfo(info)
+    }
+}
+// A switch as in Settings (for example Notifications): the label, the info and the switch at the end; the whole row toggles.
+@Composable private fun SourceSwitchRow(label:String,checked:Boolean,info:String?,onToggle:()->Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min=56.dp).clickable(role=Role.Switch,onClick=onToggle),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text(label,Modifier.weight(1f),color=EditorText)
+        if(info!=null) SettingsInfo(info)
+        Switch(checked=checked,onCheckedChange=null)
     }
 }
 @Composable private fun SourceChoiceRow(label:String,selected:Boolean,busy:Boolean,onSelect:()->Unit) {
