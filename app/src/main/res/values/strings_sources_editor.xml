@@ -5,4 +5,8 @@
     <string name="src_save_close">Uložiť a zavrieť</string>
     <string name="src_close_unsaved">Zavrieť bez uloženia</string>
     <string name="src_saved">Uložené</string>
+    <string name="src_other">Ďalšie zdroje</string>
+    <string name="src_other_none">Žiadne</string>
+    <string name="marine_source_info">Teplota mora, hladina a vlny z Open-Meteo Marine. Predvolene zapnuté, ak je more do 30 km od lokality.</string>
+    <string name="marine_off_pencil">Morské údaje sú pre túto lokalitu vypnuté. Zapneš ich v ceruzke, v časti Ďalšie zdroje.</string>
 </resources>

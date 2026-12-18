@@ -130,7 +130,8 @@ private fun seaEncode(graphs:List<SeaCustom>):String {
 @Composable internal fun MarineScreen(location:Location,onBack:()->Unit,targetMetric:String="") {
     val context=LocalContext.current;val store=remember(context) {context.getSharedPreferences("perun_marine",Context.MODE_PRIVATE)}
     val units=rememberForecastPreferences().units
-    var enabled by remember(store) {mutableStateOf(store.getBoolean("enabled",false))}
+    val sources=rememberLocationSourcePreferences(location)
+    val enabled=marineEnabled(context,location,sources)
     var metrics by remember(store) {mutableStateOf((store.getStringSet("visibleMetrics",null) ?: SeaMetric.entries.map {it.name}.toSet()).mapNotNull {n->SeaMetric.entries.firstOrNull {it.name==n}}.toSet())}
     var custom by remember(store) {mutableStateOf(seaRead(store.getString("customGraphsV1","[]") ?: "[]"))}
     // Opened from an overview tile: show only that graph (its button alone active) and scroll to it once.
@@ -142,15 +143,15 @@ private fun seaEncode(graphs:List<SeaCustom>):String {
     var shift by remember(location) {mutableDoubleStateOf(0.0)};var cursor by remember(location) {mutableStateOf<Long?>(null)}
     var now by remember {mutableLongStateOf(Instant.now().epochSecond)}
     LaunchedEffect(Unit) {while(true) {now=Instant.now().epochSecond;delay(30_000)}}
-    LaunchedEffect(location,enabled,reload) {error=null;loading=enabled;if(!enabled) data=null else try {data=loadMarine(location,8)} catch(e:CancellationException) {throw e} catch(e:Exception) {error=e.message ?: uiText(R.string.ui_chyba_nacitania_62fc4ef6)} finally {loading=false}}
+    LaunchedEffect(location,enabled,reload) {error=null;loading=enabled;if(!enabled) data=null else try {data=loadMarine(location,8);data?.let {storeMarineRelevance(context,location,it.relevant)}} catch(e:CancellationException) {throw e} catch(e:Exception) {error=e.message ?: uiText(R.string.ui_chyba_nacitania_62fc4ef6)} finally {loading=false}}
     PullToRefreshBox(isRefreshing=loading,onRefresh={if(enabled && !loading) {NetCache.invalidate();reload++}},modifier=Modifier.fillMaxSize().background(Color(0xFF323E4F))) {
         Column(Modifier.fillMaxSize().verticalScroll(page).padding(horizontal=12.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 SeaMetric.entries.forEach {m->val active=m in metrics;val shape=RoundedCornerShape(50);Box(Modifier.size(48.dp).clip(shape).background(if(active) SeaBlue else SeaPanel).border(1.dp,if(active) SeaBlue else SeaEdge,shape).toggleable(value=active,role=Role.Checkbox,onValueChange={on->metrics=if(on) metrics+m else metrics-m;store.edit().putStringSet("visibleMetrics",metrics.map {it.name}.toSet()).apply()}).semantics {contentDescription=m.title},contentAlignment=Alignment.Center) {SeaGlyph(m,if(active) Color(0xFF101F39) else SeaText)}}
                 SeaCustomControls(custom) {graphs->store.edit().putString("customGraphsV1",seaEncode(graphs)).apply();custom=graphs}
             }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {Text(uiText(R.string.ui_morske_udaje_931b71bd),Modifier.weight(1f),color=SeaText,fontSize=14.sp,fontWeight=FontWeight.Bold);PerunSegments(listOf(uiText(R.string.ui_vypnute_6eaf04b7),uiText(R.string.ui_zapnute_4b796e4a)),if(enabled) 1 else 0,{enabled=it==1;store.edit().putBoolean("enabled",enabled).apply()},compact=true);ChartNowButton(enabled=shift>0.0) {shift=0.0;cursor=null}}
-            if(!enabled) Text(uiText(R.string.ui_zapni_morske_udaje_pre_zvolenu_lokalitu_pri_vypnuti_sa_mar_cd3f4af5),color=SeaText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {Text(uiText(R.string.ui_morske_udaje_931b71bd)+" · "+location.name,Modifier.weight(1f),color=SeaText,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);if(enabled) ChartNowButton(enabled=shift>0.0) {shift=0.0;cursor=null}}
+            if(!enabled) Text(uiText(R.string.marine_off_pencil),color=SeaText,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
             error?.let {Surface(color=SeaPanel,shape=RoundedCornerShape(16.dp)) {Text(uiText(R.string.ui_nacitanie_zlyhalo_value_potiahni_nadol_pre_obnovenie_pripa_bf1bd2f6, it),Modifier.padding(12.dp),color=SeaOrange,fontSize=13.sp)}}
             data?.let {d->if(!d.relevant) Text(uiText(R.string.ui_pre_tuto_lokalitu_nie_su_dostupne_pouzitelne_morske_udaje_b05257f0),color=SeaText,fontSize=16.sp,fontWeight=FontWeight.SemiBold) else {
                 val span=5L*86400;val maxShift=(d.times.last()+3600-d.times.first()-span).coerceAtLeast(0).toDouble();val start=d.times.first()+shift.coerceIn(0.0,maxShift).toLong();val move:(Double)->Unit={s->shift=(shift+s).coerceIn(0.0,maxShift)}

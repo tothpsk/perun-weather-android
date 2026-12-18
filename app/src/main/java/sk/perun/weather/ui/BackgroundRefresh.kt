@@ -110,7 +110,6 @@ internal class RefreshWorker(context:Context,params:WorkerParameters):CoroutineW
         val sources=LocationSourceStore(context)
         val store=LocationStore(context);val saved=store.load()
         val activeKey=(saved.getOrNull(store.loadSelected()) ?: saved.firstOrNull())?.let { BackgroundRefresh.locationKey(it) }
-        val marine=context.getSharedPreferences("perun_marine",Context.MODE_PRIVATE).getBoolean("enabled",false)
         var failures=0
         Notifier.syncRuleNotifications(context)
         NetCache.forceNetwork=true
@@ -120,7 +119,7 @@ internal class RefreshWorker(context:Context,params:WorkerParameters):CoroutineW
                 try {
                     val overview=loadOverview(l,src.alertSource,src.weatherModel)
                     val extra=loadOverviewExtra(l,src.weatherModel)
-                    if(marine) loadMarine(l,2)
+                    if(marineEnabled(context,l,src)) storeMarineRelevance(context,l,loadMarine(l,2).relevant)
                     Notifier.onOverview(context,l,overview,extra,BackgroundRefresh.locationKey(l)==activeKey)
                 } catch(e:CancellationException) { throw e } catch(e:Exception) { failures++ }
             }
