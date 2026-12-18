@@ -1,0 +1,10 @@
+<resources>
+    <string name="sky_map_title" formatted="false">"Mapa dňa a noci"</string>
+    <string name="sky_mode_map" formatted="false">"Zobraziť mapu dňa a noci"</string>
+    <string name="sky_mode_chart" formatted="false">"Zobraziť graf výšky na oblohe"</string>
+    <string name="sky_credit" formatted="false">"Natural Earth Data"</string>
+    <string name="sky_controls" formatted="false">"Červený pin označuje lokalitu. Potiahnutím po mape plynulo meníte miestny čas. Vedľa času vyberte krok pre šípky pri dátume. Ťuknutím na dátum otvoríte kalendár. Teraz obnoví aktuálny čas. Kruhovým tlačidlom prepnete na graf. Pri zmene medzi letným a štandardným časom sa hranica dňa a noci môže pri rovnakej miestnej hodine výraznejšie posunúť."</string>
+    <string name="sky_step_prev" formatted="false">"Predchádzajúci časový krok"</string>
+    <string name="sky_step_next" formatted="false">"Nasledujúci časový krok"</string>
+    <string name="sky_earth_full" formatted="false">"Made with Natural Earth · Pevnina 1 : 110 000 000 · voľné dielo (public domain)"</string>
+</resources>

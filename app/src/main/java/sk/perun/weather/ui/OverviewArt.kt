@@ -271,3 +271,11 @@ internal fun MoonGraphic(illumination: Int, waxing: Boolean, southern: Boolean, 
 
 @Composable
 internal fun Umbrella(color: Color, dimension: Dp = 22.dp) { GlyphIcon(Glyph.Umbrella, color, dimension) }
+
+@androidx.compose.runtime.Composable internal fun SkyMapSun(m:androidx.compose.ui.Modifier) {
+    androidx.compose.foundation.Canvas(m) {
+        val r=size.minDimension/2f
+        drawCircle(androidx.compose.ui.graphics.Color(0x55FFD166),r)
+        drawCircle(androidx.compose.ui.graphics.Color(0xFFFFD166),r*5f/9f)
+    }
+}
