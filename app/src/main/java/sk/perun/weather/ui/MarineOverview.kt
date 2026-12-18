@@ -101,14 +101,16 @@ private fun marineTileSelection(p:SharedPreferences)=p.getStringSet(MarineTilesK
 internal class MarineOverviewState(val data:MarineData?,val pending:Boolean)
 @Composable internal fun rememberMarineOverviewState(location:Location,refreshKey:Int):MarineOverviewState {
     val prefs=rememberMarineTilePreferences()
-    val wanted=prefs.enabled && MarineTile.entries.any {it.key in prefs.selected}
+    val context=LocalContext.current
+    val sources=rememberLocationSourcePreferences(location)
+    val wanted=marineEnabled(context,location,sources) && MarineTile.entries.any {it.key in prefs.selected}
     var data by remember(location) {mutableStateOf<MarineData?>(null)}
     var pending by remember(location) {mutableStateOf(true)}
     LaunchedEffect(location,wanted,refreshKey) {
         // A refresh keeps the tiles that are shown until the new data arrive.
         if(!wanted) {data=null;pending=false;return@LaunchedEffect}
         while(true) {
-            data=try {loadMarine(location,2).takeIf {it.relevant}} catch(e:CancellationException) {throw e} catch(e:Exception) {null}
+            data=try {loadMarine(location,2).also {storeMarineRelevance(context,location,it.relevant)}.takeIf {it.relevant}} catch(e:CancellationException) {throw e} catch(e:Exception) {null}
             pending=false
             delay(600_000)
         }
@@ -119,7 +121,7 @@ internal class MarineOverviewState(val data:MarineData?,val pending:Boolean)
 @Composable internal fun rememberMarineCells(data:MarineData?,u:WeatherUnits,onHelp:(HelpSpec)->Unit):List<OverviewCell> {
     val prefs=rememberMarineTilePreferences()
     val d=data ?: return emptyList()
-    if(!prefs.enabled || !d.relevant) return emptyList()
+    if(!d.relevant) return emptyList()
     var now by remember {mutableLongStateOf(Instant.now().epochSecond)}
     LaunchedEffect(Unit) {while(true) {now=Instant.now().epochSecond;delay(30_000)}}
     val i=d.times.indexOfLast {it<=now}

@@ -5,4 +5,8 @@
     <string name="src_save_close">Save and close</string>
     <string name="src_close_unsaved">Close without saving</string>
     <string name="src_saved">Saved</string>
+    <string name="src_other">Other sources</string>
+    <string name="src_other_none">None</string>
+    <string name="marine_source_info">Sea temperature, sea level and waves from Open-Meteo Marine. On by default when the sea is within 30 km of the place.</string>
+    <string name="marine_off_pencil">Sea data are off for this place. Turn them on with the pencil, in Other sources.</string>
 </resources>
