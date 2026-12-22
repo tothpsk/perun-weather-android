@@ -38,7 +38,7 @@ internal object NetCache {
     }
     /** Alert feeds are cached only for the fresh period; a stale alert list is never shown when the network fails. */
     fun alertUrl(url:String):Boolean = url.contains("feeds.meteoalarm.org/") || url.contains("alerts.kde.org/") || url.contains("api.librewxr.net/v2/alerts")
-    /** Earthquake catalogues, fire detections and fire danger (GWIS): cached for the fresh period only, like alerts, so an old list is not shown as current. */
+    /** Earthquake catalogues, fire detections and fire danger (GWIS): shown stale for [StaleEvents] when the network fails. */
     fun eventUrl(url:String):Boolean = url.contains("seismicportal.eu/fdsnws/") || url.contains("earthquake.usgs.gov/fdsnws/") || url.contains("earthquake.usgs.gov/earthquakes/feed/") ||
         url.contains("maps.effis.emergency.copernicus.eu/gwis")
     fun cacheable(url:String):Boolean = url.contains("open-meteo.com/") || alertUrl(url) || eventUrl(url)
@@ -54,6 +54,8 @@ internal object NetCache {
         val age=(System.currentTimeMillis()-f.lastModified())/1000
         return if(age in 0..maxAgeSeconds) runCatching { f.readBytes() }.getOrNull() else null
     }
+    /** When the stored response of [url] was written (epoch seconds); null when there is none. */
+    fun writtenAt(url:String):Long? = file(url)?.takeIf { it.isFile }?.lastModified()?.div(1000)
     fun write(url:String,data:ByteArray) {
         val f=file(url) ?: return
         runCatching { val tmp=File(f.path+".tmp");tmp.writeBytes(data);if(!tmp.renameTo(f)) { f.delete();tmp.renameTo(f) } }
