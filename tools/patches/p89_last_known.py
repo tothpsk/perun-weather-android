@@ -26,7 +26,7 @@ sub(o,'    var data by remember(location,model,alertSource) { mutableStateOf<Ove
 sub(o,'                data=weather\n                extra=details\n','''                data=weather
                 extra=details
                 LastKnown.put(ovKey,weather)
-                LastKnown.put(ovKey+":x",details)
+                details?.let { LastKnown.put(ovKey+":x",it) }
 ''')
 sub(o,'    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(null) }\n','''    val fireKey="fire:${location.latitude},${location.longitude}"
     var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(LastKnown.get<FireDangerBand>(fireKey)) }
