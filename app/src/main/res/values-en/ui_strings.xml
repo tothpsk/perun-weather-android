@@ -258,6 +258,7 @@
     <string name="long_line_median" formatted="false">"The uncertainty band is on. The line shows the middle scenario, the median (P50): half of the ensemble runs come out higher and half lower. The band around the line shows how far the runs differ; the narrower it is, the more certain the forecast."</string>
     <string name="long_bars_band" formatted="false">"A bar shows the median (P50). The light band above and behind it reaches from the lower to the upper percentile of the band; the taller it is, the more the runs differ."</string>
     <string name="long_fallback_note">"Filled in from Best match: %1$s"</string>
+    <string name="data_age_note">"The data shown are %1$s old. Pull down to refresh."</string>
     <string name="long_tip_median" formatted="false">"The ensemble median (P50) is shown."</string>
     <string name="long_tip_rain_colours" formatted="false">"Bars are blue for rain, white for snow and purple for mixed precipitation."</string>
     <string name="long_help_rain_cursor" formatted="false">"At the cursor the total is shown as water equivalent and, when it snows, also the depth of fresh snow, for example 1.6 mm · snow 1.2 cm."</string>

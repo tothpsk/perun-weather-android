@@ -264,6 +264,7 @@
     <string name="long_line_median" formatted="false">"Obálka je zapnutá. Čiara ukazuje stredný scenár, medián (P50): polovica výpočtov ensemble vychádza vyššie a polovica nižšie. Pásmo okolo čiary ukazuje, ako veľmi sa výpočty rozchádzajú; čím je užšie, tým je predpoveď istejšia."</string>
     <string name="long_bars_band" formatted="false">"Stĺpec ukazuje medián (P50). Svetlé pásmo nad ním a za ním siaha od dolného po horný percentil obálky; čím je vyššie, tým sa výpočty viac rozchádzajú."</string>
     <string name="long_fallback_note">"Doplnené z Best match: %1$s"</string>
+    <string name="data_age_note">"Zobrazené údaje sú staré %1$s. Potiahni nadol pre obnovenie."</string>
     <string name="long_tip_median" formatted="false">"Zobrazený je medián ensemble (P50)."</string>
     <string name="long_tip_rain_colours" formatted="false">"Stĺpček modrý pri daždi, biely pri snehu, fialový pri zmiešaných zrážkach."</string>
     <string name="long_help_rain_cursor" formatted="false">"Pri kurzore je úhrn vo vodnom ekvivalente a pri snežení aj výška nového snehu, napríklad 1,6 mm · sneh 1,2 cm."</string>

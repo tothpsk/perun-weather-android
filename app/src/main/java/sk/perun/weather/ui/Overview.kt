@@ -59,6 +59,8 @@ private val AlertLevels=listOf("neutral","yellow","orange","red")
 private val AlertSurface=mapOf("yellow" to (Color(0xFF302C25) to Color(0xFF806C42)),"orange" to (Color(0xFF33271C) to Color(0xFFA0622A)),"red" to (Color(0xFF341F22) to Color(0xFFA8393D)))
 private fun alertLevelName(level:String)=when(level) { "red"->uiText(R.string.ui_cervena_f1d8f5c8);"orange"->uiText(R.string.ui_oranzova_ab35bb41);"yellow"->uiText(R.string.ui_zlta_64273c3a);else->uiText(R.string.ui_informacia_b277d884) }
 private fun finite0(v:Double)=if(v.isFinite()) v else 0.0
+// The age of the data shown: hours up to two days, then days.
+private fun ageText(d:java.time.Duration):String = if(d.toHours()<48) "${d.toHours()} h" else "${d.toDays()} d"
 private fun Instant?.clock(z:ZoneId)=this?.atZone(z)?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "--"
 private fun dayState(w:OverviewData):Boolean? {
     val now=w.time.atZone(w.zone).toInstant();val r=w.sunrise;val s=w.sunset
@@ -159,6 +161,10 @@ private fun moonPhase(date:Instant):String {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(failed) Text(uiText(R.string.ui_udaje_sa_nepodarilo_obnovit_potiahni_nadol_a_skus_znova_zo_cd3e0669),color=Color(0xFFFFB74D))
                 if(data==null && !loading) Text(uiText(R.string.ui_predpoved_nie_je_dostupna_obnovis_ju_potiahnutim_nadol_b6b1e2f8))
+                data?.let { w ->
+                    val age=java.time.Duration.between(w.time.atZone(w.zone).toInstant(),Instant.now())
+                    if(age>=java.time.Duration.ofHours(2)) Text(uiText(R.string.data_age_note,ageText(age)),color=Color(0xFFFFB74D))
+                }
                 val marineCells=rememberMarineCells(marine,units) { help=it }
                 data?.let { w ->
                     // The alerts have a fixed place in the header and are always shown.
