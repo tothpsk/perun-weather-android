@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import java.io.DataInputStream
 import java.time.Instant
@@ -39,8 +41,8 @@ private fun landPath(input:DataInputStream):Path = with(input) {
     val world=remember(time) { SunMoonMath.world(time) }
     val light=remember(time,l) { SunMoonMath.position(time,l.latitude,l.longitude).illumination.roundToInt().coerceIn(0,100) }
     val pin=remember { PathParser().parsePathString("M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z").toPath() }
-    Box(modifier.padding(bottom=28.dp),contentAlignment=Alignment.Center) {
-        BoxWithConstraints(Modifier.aspectRatio(2f).clipToBounds()) {
+    Box(modifier.padding(top=6.dp,bottom=23.5.dp),contentAlignment=Alignment.Center) {
+        BoxWithConstraints(Modifier.layout { m,c -> val mw=c.maxWidth;val mh=if(c.hasBoundedHeight) c.maxHeight else (mw/2f).roundToInt();val r=(mw.toFloat()/mh).coerceIn(1.8f,2f);var w=mw;var h=(w/r).roundToInt();if(h>mh) { h=mh;w=(h*r).roundToInt() };val p=m.measure(Constraints.fixed(w,h));layout(w,h) { p.place(0,0) } }.clipToBounds()) {
             val w=maxWidth; val h=maxHeight
             fun x(lon:Double)=w*((lon+180)/360).toFloat()
             fun y(lat:Double)=h*((90-lat)/180).toFloat()
@@ -92,6 +94,6 @@ private fun landPath(input:DataInputStream):Path = with(input) {
             }
 
         }
-        Box(Modifier.align(Alignment.BottomEnd).offset(y=28.dp)) { info() }
+        Box(Modifier.align(Alignment.BottomEnd).offset(y=29.5.dp)) { info() }
     }
 }

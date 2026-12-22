@@ -212,7 +212,7 @@ private val SkyTipPosition=object:PopupPositionProvider {
                 }
                 Text(t.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),color=SkyBlue,fontSize=14.sp)
             }
-            SkyWorld(l,t,Modifier.fillMaxWidth().heightIn(min=234.dp).pointerInput(zone) {
+            SkyWorld(l,t,Modifier.fillMaxWidth().height(234.dp).pointerInput(zone) {
                 detectHorizontalDragGestures { _,dx ->
                     val next=instant().plusSeconds((-dx*86400.0/size.width).roundToLong())
                     val day=next.atZone(zone).toLocalDate()
@@ -263,10 +263,8 @@ private val SkyTipPosition=object:PopupPositionProvider {
     val change=remember(date,l.latitude,l.longitude,zone) { SunMoonMath.position(midday.plusSeconds(43200),l.latitude,l.longitude).illumination-SunMoonMath.position(midday.minusSeconds(43200),l.latitude,l.longitude).illumination }
     val waxing=change>=0
     val illumination=phasePoint.illumination.roundToInt().coerceIn(0,100)
-    val isToday=date==today()
-    val suffix=if(isToday) uiText(R.string.ui_dnes_ef517dc4) else " · "+date.format(DateTimeFormatter.ofPattern(appPattern("d. M."),appLocale()))
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        SkyTile(uiText(R.string.ui_slnko_d4e0d075)+suffix,uiText(R.string.ui_vychod_poludnie_zapad_a_dlzka_dna_slnka_8ab68e9b),uiText(R.string.ui_slnko_d4e0d075),Modifier.weight(1f).fillMaxHeight(),{
+        SkyTile(uiText(R.string.ui_slnko_d4e0d075),uiText(R.string.ui_vychod_poludnie_zapad_a_dlzka_dna_slnka_8ab68e9b),uiText(R.string.ui_slnko_d4e0d075),Modifier.weight(1f).fillMaxHeight(),{
             HelpText(uiText(R.string.ui_vychod_zapad_a_dlzka_dna_sa_pocitaju_v_zariadeni_pre_lokal_87ba3c62))
             HelpText(uiText(R.string.ui_slnecne_poludnie_je_stred_medzi_vychodom_a_zapadom_okamih_7db4dbc5))
             HelpText(uiText(R.string.ui_pri_polarnom_dni_alebo_noci_vychod_a_zapad_nemusia_nastat_322de0fe))
@@ -278,7 +276,7 @@ private val SkyTipPosition=object:PopupPositionProvider {
             SkyTileRow(uiText(R.string.ui_dlzka_dna_bc509f34)) { SkyIconBox { SkyGlyph(SkyIcon.DayLength,SkyMuted) };SkyValue(dayLength) }
             SkyTileRow(dayChangeTip) { SkyIconBox { SkyGlyph(if(dayChange<0) SkyIcon.TrendDown else SkyIcon.TrendUp,if(dayChangeColor==SkyText) SkyMuted else dayChangeColor) };SkyValue(dayChangeValue,dayChangeColor) }
         }
-        SkyTile(uiText(R.string.ui_mesiac_3ca578fb)+suffix,uiText(R.string.ui_vychod_zapad_faza_a_trend_mesiaca_424a0465),uiText(R.string.ui_mesiac_3ca578fb),Modifier.weight(1f).fillMaxHeight(),{
+        SkyTile(uiText(R.string.ui_mesiac_3ca578fb),uiText(R.string.ui_vychod_zapad_faza_a_trend_mesiaca_424a0465),uiText(R.string.ui_mesiac_3ca578fb),Modifier.weight(1f).fillMaxHeight(),{
             HelpText(uiText(R.string.ui_vychod_a_zapad_mesiaca_sa_pocitaju_v_zariadeni_s_krokom_10_8e726efc))
             HelpText(uiText(R.string.sky_help_moon_up))
             HelpText(uiText(R.string.ui_faza_vychadza_z_uhlovej_vzdialenosti_mesiaca_od_slnka_v_po_6a6b7ba7))

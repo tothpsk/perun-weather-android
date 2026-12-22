@@ -24,3 +24,7 @@ Plans after 1.7.0 may change as we test them. We keep app permissions to a minim
 ### Lower minimum Android version
 
 - Lower `minSdk` (now 35, Android 15) so that the app runs on older phones, as a separate step with its own testing.
+
+### Screen size audit
+
+- Check the layouts on narrower, wider and tablet screens, in landscape and in split screen, including the day and night map on Sun and Moon (the map is 6 dp from the interval and 23.5 dp from the bottom; below about 368 dp or above about 409 dp of inner width the gaps change).
