@@ -92,6 +92,6 @@ private fun landPath(input:DataInputStream):Path = with(input) {
             }
 
         }
-        Box(Modifier.align(Alignment.BottomEnd).offset(y=38.dp)) { info() }
+        Box(Modifier.align(Alignment.BottomEnd).offset(y=34.dp)) { info() }
     }
 }
