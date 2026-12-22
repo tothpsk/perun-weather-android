@@ -161,7 +161,7 @@ private suspend fun forecastLoad(l:Location,model:String,aurora:Boolean=true):Fo
     var loading by remember { mutableStateOf(true) };var refresh by remember { mutableIntStateOf(0) }
     var open by remember(location,prefs.model,targetDay) { mutableStateOf<LocalDate?>(runCatching { LocalDate.parse(targetDay) }.getOrNull()) }
     val listState=rememberLazyListState()
-    var mode by remember(targetGraph) { mutableStateOf(when(targetGraph) { "wind"->FV.Wind;"uv"->FV.Uv;"precipitation","probability"->FV.Rain;"cloud"->FV.Cloud;"pressure"->FV.Pressure;"humidity"->FV.Humidity;"visibility"->FV.Visibility;"aurora"->FV.Aurora;else->LastForecastMode }) }
+    var mode by remember(targetGraph) { mutableStateOf(when(targetGraph) { "wind"->FV.Wind;"uv"->FV.Uv;"precipitation","probability"->FV.Rain;"cloud"->FV.Cloud;"pressure"->FV.Pressure;"humidity"->FV.Humidity;"visibility"->FV.Visibility;"aurora"->FV.Aurora;"temperature"->FV.Temp;else->LastForecastMode }) }
     LaunchedEffect(mode) { LastForecastMode=mode }
     LaunchedEffect(auroraOn) { if(!auroraOn && mode==FV.Aurora) mode=FV.Temp }
     LaunchedEffect(location,prefs.model,refresh,auroraOn) {

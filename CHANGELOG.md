@@ -4,6 +4,15 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Alerts: when network fails, active warnings loaded in the last 24 hours remain visible until their expiry time instead of disappearing completely.
+- Now: a tap on the temperature or on the feels-like temperature opens the Forecast screen with the temperature parameter active.
+- Day by hours widget: it shows how old its data are (from 3 hours), tries again every 15 minutes while the data are old, and hides data older than 48 hours.
+- Now: when the data shown are older than 2 hours (the network is down and the last load is used), a note says how old they are.
+- Now: the screen shows the last loaded data at once when it is opened again, and the Aurora and Fire danger tiles keep their last value when a refresh fails, so they no longer drop to "no data" after a short outage.
+- Offline: one retention policy for all cached data. The forecast, aurora and GDACS can be shown up to 48 hours after the last successful load when the network fails, earthquakes, fires and fire danger up to 24 hours (before 6 hours, and none for earthquakes, fires and fire danger). Alert feeds are still never shown stale. The cache is kept for 7 days and limited to 60 MB.
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

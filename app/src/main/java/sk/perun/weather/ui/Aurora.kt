@@ -38,7 +38,7 @@ internal class AuroraKp(val points:List<KpPoint>,val loaded:Instant) {
 
 internal const val KpUrl="https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json"
 private const val KpFreshSeconds=15*60L
-private const val KpStaleSeconds=6*3600L
+private const val KpStaleSeconds=NetCache.StaleSpace
 
 /** The JSON of NOAA: objects with time_tag (UTC, without a zone), kp and observed ("observed", "estimated", "predicted"). */
 internal fun parseKp(text:String):List<KpPoint> {

@@ -132,6 +132,7 @@ internal object DayWidgets {
         return (if(want=="active") null else all.firstOrNull { BackgroundRefresh.locationKey(it)==want }) ?: all.getOrNull(store.loadSelected()) ?: all.firstOrNull()
     }
     private fun stamp(c:Context,l:Location):String = BackgroundRefresh.positionKey(l)+"|"+LocationSourceStore(c).read(l).weatherModel
+    fun ageSeconds(c:Context,id:Int):Long = System.currentTimeMillis()/1000-prefs(c).getLong("at_$id",0L)
     fun stale(c:Context,id:Int,l:Location):Boolean {
         val p=prefs(c)
         return p.getString("key_$id","")!=stamp(c,l) || !file(c,id).exists() || System.currentTimeMillis()/1000-p.getLong("at_$id",0L)>3000
@@ -143,10 +144,16 @@ internal object DayWidgets {
         return DayData(zone,all.filter { it.time<=last },root.optDouble("latitude",Double.NaN),root.optDouble("longitude",Double.NaN))
     }
     suspend fun download(c:Context,id:Int,l:Location) {
+        var dataAt=0L
         val src=LocationSourceStore(c).read(l)
         withContext(Dispatchers.IO) {
             val q="latitude=${l.latitude}&longitude=${l.longitude}&timezone="+URLEncoder.encode(l.timezone.ifBlank { "auto" },"UTF-8")+"&timeformat=unixtime&forecast_days=16&past_days=1&temperature_unit=celsius&wind_speed_unit=kmh&precipitation_unit=mm"+(l.elevation?.let { "&elevation=$it" } ?: "")
-            fun request(extra:String):JSONObject = JSONObject(String(fetchBytes("https://api.open-meteo.com/v1/forecast?$q$extra"),Charsets.UTF_8))
+            var mainUrl:String?=null
+            fun request(extra:String):JSONObject {
+                val url="https://api.open-meteo.com/v1/forecast?$q$extra"
+                if(mainUrl==null) mainUrl=url
+                return JSONObject(String(fetchBytes(url),Charsets.UTF_8))
+            }
             val root=request((if(src.weatherModel=="best_match") "" else "&models="+URLEncoder.encode(src.weatherModel,"UTF-8"))+"&hourly="+Keys.joinToString(","))
             val hourly=root.getJSONObject("hourly");val times=hourly.getJSONArray("time")
             // As on the Forecast screen: values the chosen model lacks are filled in, UV from GFS and the probability from the default model.
@@ -164,14 +171,16 @@ internal object DayWidgets {
             val text=root.toString()
             parse(text)
             file(c,id).writeText(text)
+            dataAt=mainUrl?.let { NetCache.writtenAt(it) } ?: (System.currentTimeMillis()/1000)
         }
         // Official warnings with their validity, so that the header can show the one of the shown day. A failed request stores none.
         val alerts=try { loadOverview(l,src.alertSource,src.weatherModel).alerts.filter { !it.local && it.level.key in Levels } }
             catch(e:CancellationException) { throw e } catch(e:Exception) { emptyList() }
-        prefs(c).edit().putString("key_$id",stamp(c,l)).putLong("at_$id",System.currentTimeMillis()/1000).putString("alert_$id",widgetAlertsJson(alerts)).apply()
+        prefs(c).edit().putString("key_$id",stamp(c,l)).putLong("at_$id",dataAt).putString("alert_$id",widgetAlertsJson(alerts)).apply()
     }
     private fun read(c:Context,id:Int,l:Location):DayData? {
         if(prefs(c).getString("key_$id","")!=stamp(c,l)) return null
+        if(ageSeconds(c,id)>NetCache.StaleOpenMeteo) return null
         return runCatching { parse(file(c,id).readText()) }.getOrNull()
     }
     private fun send(c:Context,id:Int,action:String):PendingIntent {
@@ -228,7 +237,8 @@ internal object DayWidgets {
         val wanted=p.getString("date_$id",null)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         var date=dayWidgetDate(wanted,days) ?: days.first()
         if(delta!=0) { date=dayWidgetStep(date,days,delta);p.edit().putString("date_$id",date.toString()).apply() }
-        v.setTextViewText(R.id.wg_day_name,dayLabel(date,today))
+        val age=ageSeconds(c,id)
+        v.setTextViewText(R.id.wg_day_name,dayLabel(date,today)+if(age>=3*3600) " · "+uiText(R.string.wg_age,"${age/3600} h") else "")
         // The tap carries the shown day, so that the Forecast screen opens it expanded.
         if(l!=null) v.setOnClickPendingIntent(R.id.wg_root,launch(c,id,BackgroundRefresh.locationKey(l),date))
         v.setImageViewBitmap(R.id.wg_day_prev,chevron(dn,false,if(date>days.first()) blue else Disabled))

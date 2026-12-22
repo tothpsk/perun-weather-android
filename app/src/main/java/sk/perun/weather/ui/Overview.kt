@@ -59,6 +59,8 @@ private val AlertLevels=listOf("neutral","yellow","orange","red")
 private val AlertSurface=mapOf("yellow" to (Color(0xFF302C25) to Color(0xFF806C42)),"orange" to (Color(0xFF33271C) to Color(0xFFA0622A)),"red" to (Color(0xFF341F22) to Color(0xFFA8393D)))
 private fun alertLevelName(level:String)=when(level) { "red"->uiText(R.string.ui_cervena_f1d8f5c8);"orange"->uiText(R.string.ui_oranzova_ab35bb41);"yellow"->uiText(R.string.ui_zlta_64273c3a);else->uiText(R.string.ui_informacia_b277d884) }
 private fun finite0(v:Double)=if(v.isFinite()) v else 0.0
+// The age of the data shown: hours up to two days, then days.
+private fun ageText(d:java.time.Duration):String = if(d.toHours()<48) "${d.toHours()} h" else "${d.toDays()} d"
 private fun Instant?.clock(z:ZoneId)=this?.atZone(z)?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "--"
 private fun dayState(w:OverviewData):Boolean? {
     val now=w.time.atZone(w.zone).toInstant();val r=w.sunrise;val s=w.sunset
@@ -91,8 +93,9 @@ private fun moonPhase(date:Instant):String {
     val alertSource=preferences.alertSource
     val model=preferences.model
     val selected=rememberOverviewTiles()
-    var data by remember(location,model,alertSource) { mutableStateOf<OverviewData?>(null) }
-    var extra by remember(location,model,alertSource) { mutableStateOf<OverviewExtra?>(null) }
+    val ovKey="ov:${location.latitude},${location.longitude}:$model:$alertSource"
+    var data by remember(location,model,alertSource) { mutableStateOf<OverviewData?>(LastKnown.get<OverviewData>(ovKey)) }
+    var extra by remember(location,model,alertSource) { mutableStateOf<OverviewExtra?>(LastKnown.get<OverviewExtra>(ovKey+":x")) }
     var nowcast by remember(location) { mutableStateOf<NcNow?>(null) }
     var loading by remember(location,model,alertSource) { mutableStateOf(true) }
     var failed by remember(location,model,alertSource) { mutableStateOf(false) }
@@ -115,6 +118,8 @@ private fun moonPhase(date:Instant):String {
                 if(data==null) withTimeoutOrNull(MarineWaitMillis) { snapshotFlow { marinePending }.first { !it } }
                 data=weather
                 extra=details
+                LastKnown.put(ovKey,weather)
+                details?.let { LastKnown.put(ovKey+":x",it) }
                 loadedAt=System.currentTimeMillis()
                 failed=false
             }
@@ -122,18 +127,19 @@ private fun moonPhase(date:Instant):String {
         finally { loading=false }
     }
     // Fire danger of the tile: the same cached days as the Alerts tab (EFFIS, per place and day).
-    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(null) }
+    val fireKey="fire:${location.latitude},${location.longitude}"
+    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(LastKnown.get<FireDangerBand>(fireKey)) }
     val fireShown=OverviewTileId.FireDanger in selected
     LaunchedEffect(location,refresh,fireShown) {
         if(!fireShown) return@LaunchedEffect
-        try { fireBand=withContext(Dispatchers.IO) { loadDanger(location) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+        try { withContext(Dispatchers.IO) { loadDanger(location) }.takeIf { !it.failed }?.let { fireBand=it;LastKnown.put(fireKey,it) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
     }
     // Aurora of the tile: the Kp list of NOAA, the same for every place.
-    var auroraKp by remember { mutableStateOf<AuroraKp?>(null) }
+    var auroraKp by remember { mutableStateOf<AuroraKp?>(LastKnown.get<AuroraKp>("kp")) }
     val auroraShown=OverviewTileId.Aurora in selected && auroraEnabled(location,rememberLocationSourcePreferences(location))
     LaunchedEffect(refresh,auroraShown) {
         if(!auroraShown) return@LaunchedEffect
-        try { auroraKp=withContext(Dispatchers.IO) { loadKp() } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+        try { withContext(Dispatchers.IO) { loadKp() }?.let { auroraKp=it;LastKnown.put("kp",it) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
     }
     val nowcastSource=rememberLocationSourcePreferences(location).nowcastSource
     LaunchedEffect(location,refresh,nowcastSource) {
@@ -155,6 +161,10 @@ private fun moonPhase(date:Instant):String {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(failed) Text(uiText(R.string.ui_udaje_sa_nepodarilo_obnovit_potiahni_nadol_a_skus_znova_zo_cd3e0669),color=Color(0xFFFFB74D))
                 if(data==null && !loading) Text(uiText(R.string.ui_predpoved_nie_je_dostupna_obnovis_ju_potiahnutim_nadol_b6b1e2f8))
+                data?.let { w ->
+                    val age=java.time.Duration.between(w.time.atZone(w.zone).toInstant(),Instant.now())
+                    if(age>=java.time.Duration.ofHours(2)) Text(uiText(R.string.data_age_note,ageText(age)),color=Color(0xFFFFB74D))
+                }
                 val marineCells=rememberMarineCells(marine,units) { help=it }
                 data?.let { w ->
                     // The alerts have a fixed place in the header and are always shown.

@@ -71,7 +71,8 @@ internal fun fetchBytes(rawUrl: String): ByteArray {
         return data
     } catch (e: Exception) {
         // Offline or API failure: last known response, if it is not too old.
-        if (cacheable && !NetCache.alertUrl(url) && !NetCache.eventUrl(url)) NetCache.read(url, NetCache.staleSeconds)?.let { return it }
+        val stale = NetCache.staleFor(url)
+        if (cacheable && stale > 0) NetCache.read(url, stale)?.let { return it }
         throw e
     }
 }
