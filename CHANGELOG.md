@@ -4,6 +4,10 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Offline: one retention policy for all cached data. The forecast, aurora and GDACS can be shown up to 48 hours after the last successful load when the network fails, earthquakes, fires and fire danger up to 24 hours (before 6 hours, and none for earthquakes, fires and fire danger). Alert feeds are still never shown stale. The cache is kept for 7 days and limited to 60 MB.
+
 ## [1.7.0] - 2026-12-18
 
 ### Added

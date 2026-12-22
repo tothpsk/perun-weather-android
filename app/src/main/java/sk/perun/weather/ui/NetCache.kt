@@ -13,13 +13,29 @@ internal object NetCache {
     @Volatile var freshSeconds:Long=5*60
     /** Age up to which a cached response is used when the network request fails. */
     @Volatile var staleSeconds:Long=6*3600
+    const val StaleOpenMeteo=48*3600L
+    const val StaleEvents=24*3600L
+    const val StaleSpace=48*3600L
+    const val StaleGdacs=48*3600L
+    private const val KeepDays=7L
+    private const val MaxBytes=60L*1024*1024
+    /** The one place that says how long a response is shown when the network fails; alert feeds never (0), an old list is not shown as current. */
+    fun staleFor(url:String):Long = when {
+        alertUrl(url) -> 0L
+        eventUrl(url) -> StaleEvents
+        else -> maxOf(staleSeconds,StaleOpenMeteo)
+    }
     /** Set by the background worker so that its requests always reach the network. */
     @Volatile var forceNetwork:Boolean=false
     /** Pull-to-refresh moment: fresh entries written before it are not served, so a manual refresh always reaches the network. */
     @Volatile var invalidatedAt:Long=0L
     fun invalidate() { invalidatedAt=System.currentTimeMillis() }
 
-    fun install(cacheDir:File) { dir=File(cacheDir,"net").apply { mkdirs() };runCatching { val limit=System.currentTimeMillis()-2*86400_000L;dir?.listFiles()?.forEach { if(it.lastModified()<limit) it.delete() } } }
+    fun install(cacheDir:File) {
+        dir=File(cacheDir,"net").apply { mkdirs() }
+        runCatching { val limit=System.currentTimeMillis()-KeepDays*86400_000L;dir?.listFiles()?.forEach { if(it.lastModified()<limit) it.delete() } }
+        runCatching { var total=0L;dir?.listFiles()?.sortedByDescending { it.lastModified() }?.forEach { total+=it.length();if(total>MaxBytes) it.delete() } }
+    }
     /** Alert feeds are cached only for the fresh period; a stale alert list is never shown when the network fails. */
     fun alertUrl(url:String):Boolean = url.contains("feeds.meteoalarm.org/") || url.contains("alerts.kde.org/") || url.contains("api.librewxr.net/v2/alerts")
     /** Earthquake catalogues, fire detections and fire danger (GWIS): cached for the fresh period only, like alerts, so an old list is not shown as current. */

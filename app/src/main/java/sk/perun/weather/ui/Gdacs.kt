@@ -94,7 +94,7 @@ internal const val GdacsQueryDays=30L
 internal const val GdacsPageSize=100
 internal const val GdacsCacheSeconds=30*60L
 /** GDACS often answers slowly or not at all: an answer this old is shown rather than nothing. */
-internal const val GdacsStaleSeconds=6*3600L
+internal const val GdacsStaleSeconds=NetCache.StaleGdacs
 
 /** The list of one type, all alert levels; whole days (UTC), so the URL and its cache entry stay the same within a day. */
 internal fun gdacsUrl(type: GdacsType,now: Instant): String {
