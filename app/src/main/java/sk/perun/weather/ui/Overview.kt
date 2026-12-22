@@ -91,8 +91,9 @@ private fun moonPhase(date:Instant):String {
     val alertSource=preferences.alertSource
     val model=preferences.model
     val selected=rememberOverviewTiles()
-    var data by remember(location,model,alertSource) { mutableStateOf<OverviewData?>(null) }
-    var extra by remember(location,model,alertSource) { mutableStateOf<OverviewExtra?>(null) }
+    val ovKey="ov:${location.latitude},${location.longitude}:$model:$alertSource"
+    var data by remember(location,model,alertSource) { mutableStateOf<OverviewData?>(LastKnown.get<OverviewData>(ovKey)) }
+    var extra by remember(location,model,alertSource) { mutableStateOf<OverviewExtra?>(LastKnown.get<OverviewExtra>(ovKey+":x")) }
     var nowcast by remember(location) { mutableStateOf<NcNow?>(null) }
     var loading by remember(location,model,alertSource) { mutableStateOf(true) }
     var failed by remember(location,model,alertSource) { mutableStateOf(false) }
@@ -115,6 +116,8 @@ private fun moonPhase(date:Instant):String {
                 if(data==null) withTimeoutOrNull(MarineWaitMillis) { snapshotFlow { marinePending }.first { !it } }
                 data=weather
                 extra=details
+                LastKnown.put(ovKey,weather)
+                details?.let { LastKnown.put(ovKey+":x",it) }
                 loadedAt=System.currentTimeMillis()
                 failed=false
             }
@@ -122,18 +125,19 @@ private fun moonPhase(date:Instant):String {
         finally { loading=false }
     }
     // Fire danger of the tile: the same cached days as the Alerts tab (EFFIS, per place and day).
-    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(null) }
+    val fireKey="fire:${location.latitude},${location.longitude}"
+    var fireBand by remember(location) { mutableStateOf<FireDangerBand?>(LastKnown.get<FireDangerBand>(fireKey)) }
     val fireShown=OverviewTileId.FireDanger in selected
     LaunchedEffect(location,refresh,fireShown) {
         if(!fireShown) return@LaunchedEffect
-        try { fireBand=withContext(Dispatchers.IO) { loadDanger(location) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+        try { withContext(Dispatchers.IO) { loadDanger(location) }.takeIf { !it.failed }?.let { fireBand=it;LastKnown.put(fireKey,it) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
     }
     // Aurora of the tile: the Kp list of NOAA, the same for every place.
-    var auroraKp by remember { mutableStateOf<AuroraKp?>(null) }
+    var auroraKp by remember { mutableStateOf<AuroraKp?>(LastKnown.get<AuroraKp>("kp")) }
     val auroraShown=OverviewTileId.Aurora in selected && auroraEnabled(location,rememberLocationSourcePreferences(location))
     LaunchedEffect(refresh,auroraShown) {
         if(!auroraShown) return@LaunchedEffect
-        try { auroraKp=withContext(Dispatchers.IO) { loadKp() } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
+        try { withContext(Dispatchers.IO) { loadKp() }?.let { auroraKp=it;LastKnown.put("kp",it) } } catch(e:CancellationException) { throw e } catch(e:Exception) { }
     }
     val nowcastSource=rememberLocationSourcePreferences(location).nowcastSource
     LaunchedEffect(location,refresh,nowcastSource) {
