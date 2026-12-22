@@ -30,7 +30,7 @@ private fun landPath(input:DataInputStream):Path = with(input) {
     p
 }
 
-@Composable internal fun SkyWorld(l:Location,time:Instant,modifier:Modifier,sun:@Composable (Modifier)->Unit,info:@Composable ()->Unit) {
+@Composable internal fun SkyWorld(l:Location,time:Instant,modifier:Modifier,sun:@Composable (Modifier)->Unit) {
     val assets=LocalContext.current.assets
     var land by remember(assets) { mutableStateOf<Path?>(null) }
     LaunchedEffect(assets) {
@@ -39,7 +39,7 @@ private fun landPath(input:DataInputStream):Path = with(input) {
     val world=remember(time) { SunMoonMath.world(time) }
     val light=remember(time,l) { SunMoonMath.position(time,l.latitude,l.longitude).illumination.roundToInt().coerceIn(0,100) }
     val pin=remember { PathParser().parsePathString("M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z").toPath() }
-    Box(modifier.padding(bottom=28.dp),contentAlignment=Alignment.Center) {
+    Box(modifier,contentAlignment=Alignment.Center) {
         BoxWithConstraints(Modifier.aspectRatio(2f).clipToBounds()) {
             val w=maxWidth; val h=maxHeight
             fun x(lon:Double)=w*((lon+180)/360).toFloat()
@@ -92,6 +92,5 @@ private fun landPath(input:DataInputStream):Path = with(input) {
             }
 
         }
-        Box(Modifier.align(Alignment.BottomEnd).offset(y=28.dp)) { info() }
     }
 }
