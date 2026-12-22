@@ -194,8 +194,8 @@ private val SkyTipPosition=object:PopupPositionProvider {
     if(!mapMode) SkyChart(zone,l,now,startSec,{ seconds->startSec=(startSec+seconds).coerceIn(minSec,maxSec) },cursor,{ cursor=it;if(it!=null) picked=Instant.ofEpochSecond(it) },span,sunState,moonState)
     else Surface(color=SkyPanel,shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,SkyGrid)) {
         val t=instant()
-        Column(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Row(Modifier.fillMaxWidth().heightIn(min=28.dp).padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min=28.dp),verticalAlignment=Alignment.CenterVertically) {
                 Text(uiText(R.string.sky_map_title),Modifier.weight(1f),color=SkyText,fontSize=14.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                 val shape=RoundedCornerShape(50)
                 Row(Modifier.padding(end=8.dp).height(28.dp).clip(shape).background(SkyPanel).border(1.dp,SkyGrid,shape),verticalAlignment=Alignment.CenterVertically) {
@@ -211,15 +211,16 @@ private val SkyTipPosition=object:PopupPositionProvider {
                     }
                 }
                 Text(t.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),color=SkyBlue,fontSize=14.sp)
-                SkyInfoButton(uiText(R.string.sky_credit),uiText(R.string.sky_map_title),Modifier.padding(start=2.dp)) { HelpText(uiText(R.string.sky_controls)) }
             }
-            SkyWorld(l,t,Modifier.fillMaxWidth().pointerInput(zone) {
+            SkyWorld(l,t,Modifier.fillMaxWidth().heightIn(min=234.dp).pointerInput(zone) {
                 detectHorizontalDragGestures { _,dx ->
                     val next=instant().plusSeconds((-dx*86400.0/size.width).roundToLong())
                     val day=next.atZone(zone).toLocalDate()
                     if(day in SkyMin..SkyMax) { if(day!=date) choose(day);picked=next }
                 }
-            },sun={ m-> SkyMapSun(m) })
+            },sun={ m-> SkyMapSun(m) }) {
+                SkyInfoButton(uiText(R.string.sky_credit),uiText(R.string.sky_map_title),Modifier) { HelpText(uiText(R.string.sky_controls)) }
+            }
         }
     }
     val pill=RoundedCornerShape(50)
