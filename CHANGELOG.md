@@ -6,7 +6,7 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ### Changed
 
-- Now: a tap on the temperature opens the Forecast screen on the temperature, and a tap on the feels-like temperature on the feels-like temperature. Before, both opened the parameter shown last.
+- Now: a tap on the temperature or on the feels-like temperature opens the Forecast screen with the temperature parameter active.
 - Day by hours widget: it shows how old its data are (from 3 hours), tries again every 15 minutes while the data are old, and hides data older than 48 hours.
 - Now: when the data shown are older than 2 hours (the network is down and the last load is used), a note says how old they are.
 - Now: the screen shows the last loaded data at once when it is opened again, and the Aurora and Fire danger tiles keep their last value when a refresh fails, so they no longer drop to "no data" after a short outage.

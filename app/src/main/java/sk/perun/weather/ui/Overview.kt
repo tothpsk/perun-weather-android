@@ -237,7 +237,7 @@ private fun fallbackNote(w:OverviewData?,ex:OverviewExtra?):String? {
             }
             Column(Modifier.fillMaxWidth(.5f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                 Text(overviewCondition(w.code),Modifier.clickable { navigation.openForecast("temperature") },style=MaterialTheme.typography.headlineSmall)
-                FeelsRow(w.apparent,w.temperature,u,{ navigation.openForecast("apparent") },onHelp)
+                FeelsRow(w.apparent,w.temperature,u,{ navigation.openForecast("temperature") },onHelp)
             }
         }
         if(showAlerts && groups.isNotEmpty()) AlertChips(groups,{ navigation.openAlerts(groups.first().items.firstOrNull()?.let { alertRef(it) } ?: WarningsTabFocus) },Modifier.align(Alignment.BottomEnd).fillMaxWidth(.5f).padding(bottom=12.5.dp))
