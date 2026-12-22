@@ -40,7 +40,7 @@ private fun landPath(input:DataInputStream):Path = with(input) {
     val light=remember(time,l) { SunMoonMath.position(time,l.latitude,l.longitude).illumination.roundToInt().coerceIn(0,100) }
     val pin=remember { PathParser().parsePathString("M18 46C15 42 2 28 2 18a16 16 0 0 1 32 0c0 10-13 24-16 28Z").toPath() }
     Box(modifier.padding(bottom=28.dp),contentAlignment=Alignment.Center) {
-        BoxWithConstraints(Modifier.aspectRatio(2f).clipToBounds()) {
+        BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
             val w=maxWidth; val h=maxHeight
             fun x(lon:Double)=w*((lon+180)/360).toFloat()
             fun y(lat:Double)=h*((90-lat)/180).toFloat()
