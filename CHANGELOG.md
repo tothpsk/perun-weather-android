@@ -6,6 +6,7 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ### Changed
 
+- Alerts: when network fails, active warnings loaded in the last 24 hours remain visible until their expiry time instead of disappearing completely.
 - Now: a tap on the temperature or on the feels-like temperature opens the Forecast screen with the temperature parameter active.
 - Day by hours widget: it shows how old its data are (from 3 hours), tries again every 15 minutes while the data are old, and hides data older than 48 hours.
 - Now: when the data shown are older than 2 hours (the network is down and the last load is used), a note says how old they are.

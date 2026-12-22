@@ -17,11 +17,12 @@ internal object NetCache {
     const val StaleEvents=24*3600L
     const val StaleSpace=48*3600L
     const val StaleGdacs=48*3600L
+    const val StaleAlerts=24*3600L
     private const val KeepDays=7L
     private const val MaxBytes=60L*1024*1024
     /** The one place that says how long a response is shown when the network fails; alert feeds never (0), an old list is not shown as current. */
     fun staleFor(url:String):Long = when {
-        alertUrl(url) -> 0L
+        alertUrl(url) -> StaleAlerts
         eventUrl(url) -> StaleEvents
         else -> maxOf(staleSeconds,StaleOpenMeteo)
     }
@@ -36,7 +37,7 @@ internal object NetCache {
         runCatching { val limit=System.currentTimeMillis()-KeepDays*86400_000L;dir?.listFiles()?.forEach { if(it.lastModified()<limit) it.delete() } }
         runCatching { var total=0L;dir?.listFiles()?.sortedByDescending { it.lastModified() }?.forEach { total+=it.length();if(total>MaxBytes) it.delete() } }
     }
-    /** Alert feeds are cached only for the fresh period; a stale alert list is never shown when the network fails. */
+    /** Alert feeds are kept fresh briefly; stale entries up to [StaleAlerts] serve as offline fallback until expired. */
     fun alertUrl(url:String):Boolean = url.contains("feeds.meteoalarm.org/") || url.contains("alerts.kde.org/") || url.contains("api.librewxr.net/v2/alerts")
     /** Earthquake catalogues, fire detections and fire danger (GWIS): shown stale for [StaleEvents] when the network fails. */
     fun eventUrl(url:String):Boolean = url.contains("seismicportal.eu/fdsnws/") || url.contains("earthquake.usgs.gov/fdsnws/") || url.contains("earthquake.usgs.gov/earthquakes/feed/") ||
