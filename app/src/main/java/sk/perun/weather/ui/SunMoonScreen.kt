@@ -212,7 +212,7 @@ private val SkyTipPosition=object:PopupPositionProvider {
                 }
                 Text(t.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),color=SkyBlue,fontSize=14.sp)
             }
-            SkyWorld(l,t,Modifier.fillMaxWidth().heightIn(min=234.dp).pointerInput(zone) {
+            SkyWorld(l,t,Modifier.fillMaxWidth().height(234.dp).pointerInput(zone) {
                 detectHorizontalDragGestures { _,dx ->
                     val next=instant().plusSeconds((-dx*86400.0/size.width).roundToLong())
                     val day=next.atZone(zone).toLocalDate()
