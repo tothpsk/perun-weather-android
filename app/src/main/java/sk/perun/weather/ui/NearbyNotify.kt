@@ -376,7 +376,7 @@ internal fun gdacsEntry(placeKey: String,g: GdacsFinding,previous: Pair<Int,Int>
 /** "Tropicky cyklon · od oranzovej alebo Kat. 3 · do 1000 km". */
 internal fun gdacsRuleLabel(r: NotifyRule): String {
     val t=gdacsRuleType(r.metric) ?: return ""
-    val level=uiText(if (gdacsRuleLevel(r)>=2) R.string.nt_nb_gdacs_red else R.string.nt_nb_gdacs_orange)
+    val level=uiText(when (gdacsRuleLevel(r)) { 0 ->R.string.nt_nb_gdacs_green; 1 ->R.string.nt_nb_gdacs_orange; else ->R.string.nt_nb_gdacs_red })
     val cat=gdacsRuleCategory(r).takeIf { it>0 && t==GdacsType.Cyclone }?.let { " "+uiText(R.string.nt_nb_gdacs_or_category,it) }.orEmpty()
     return uiText(gdacsTypeName(t))+" · "+level+cat+" · "+uiText(R.string.nt_nb_within_km,r.extra.roundToInt())
 }

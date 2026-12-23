@@ -193,6 +193,7 @@
     <string name="nt_nb_gdacs_level">Minimálna úroveň GDACS</string>
     <string name="nt_nb_gdacs_category">Alebo kategória cyklónu od</string>
     <string name="nt_nb_gdacs_category_off">Vypnuté</string>
+    <string name="nt_nb_gdacs_green">všetky úrovne</string>
     <string name="nt_nb_gdacs_orange">od oranžovej</string>
     <string name="nt_nb_gdacs_red">len červená</string>
     <string name="nt_nb_gdacs_or_category">alebo Kat. %1$d</string>
