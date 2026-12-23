@@ -291,8 +291,7 @@ internal const val GdacsIssuer="GDACS \u2013 Global Disaster Alert and Coordinat
 private const val GdacsApi="https://www.gdacs.org/gdacsapi/api/"
 /** What the detail of an event adds; null where GDACS says nothing. track: segments of the path of a cyclone, latitude to longitude. */
 internal data class GdacsDetail(val vei: Int?=null,val deaths: Long?=null,val displaced: Long?=null,val exposed: Long?=null,
-    val track: List<List<Pair<Double,Double>>> = emptyList(),val points: List<GdacsTrackPoint> = emptyList(),
-    val area: List<List<Pair<Double,Double>>> = emptyList())
+    val track: List<List<Pair<Double,Double>>> = emptyList(),val points: List<GdacsTrackPoint> = emptyList())
 /**
  * One point of the track of a cyclone from the timeline of GDACS (gettimeline): a bulletin (actual) or a forecast of the
  * latest bulletin. Wind and gusts in km/h (GDACS gives m/s), pressure in hPa (GDACS gives 0 for a forecast), people in
@@ -385,14 +384,13 @@ internal fun encodeGdacsDetail(d: GdacsDetail): String = JSONObject().apply {
     d.vei?.let { put("vei",it) }; d.deaths?.let { put("deaths",it) }; d.displaced?.let { put("displaced",it) }; d.exposed?.let { put("exposed",it) }
     put("track",org.json.JSONArray().apply { d.track.forEach { s -> put(org.json.JSONArray().apply { s.forEach { (lat,lon) -> put(org.json.JSONArray().put(lat).put(lon)) } }) } })
     if (d.points.isNotEmpty()) put("pts",encodeGdacsPoints(d.points))
-    if (d.area.isNotEmpty()) put("area",encodeGdacsRings(d.area))
 }.toString()
 internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
     val o=JSONObject(text)
     fun long(k: String): Long? = if (o.has(k)) o.getLong(k) else null
     val t=o.optJSONArray("track")
     GdacsDetail(if (o.has("vei")) o.getInt("vei") else null,long("deaths"),long("displaced"),long("exposed"),
-        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } },decodeGdacsPoints(o.optJSONArray("pts")),decodeGdacsRings(o.optJSONArray("area")))
+        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } },decodeGdacsPoints(o.optJSONArray("pts")))
 }.getOrNull()
 /** GDACS answers the detail requests slowly: they wait this long for data; the lists keep the 15 s of the app. */
 internal const val GdacsDetailReadMs=60_000
@@ -415,7 +413,7 @@ internal object GdacsDetails {
     private const val KeepSeconds=2*86400L
     /** After a load that did not give a complete detail, an unforced one (a tap) waits this long. */
     private const val RetryMs=30_000L
-    private fun diskKey(key: String)="gdacs-detail4://"+key
+    private fun diskKey(key: String)="gdacs-detail3://"+key
     private fun lastKey(id: String)="gdacs-last://"+id
     private fun text(u: String)=String(fetchSlow(u,GdacsDetailReadMs),Charsets.UTF_8)
     fun complete(e: GdacsEvent,d: GdacsDetail): Boolean = e.type!=GdacsType.Cyclone || (d.track.isNotEmpty() && d.points.isNotEmpty())
@@ -459,9 +457,6 @@ internal object GdacsDetails {
         val track=if (e.type==GdacsType.Cyclone) CompletableFuture.supplyAsync<List<List<Pair<Double,Double>>>?> {
             runCatching { parseGdacsTrack(text(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode)) }.getOrNull()
         } else null
-        val area=if (e.type==GdacsType.Volcano) CompletableFuture.supplyAsync<List<List<Pair<Double,Double>>>?> {
-            runCatching { parseGdacsArea(text(GdacsApi+"polygons/getgeometry?eventtype=VO&eventid="+num+"&episodeid="+e.episode)) }.getOrNull()
-        } else null
         val answer=runCatching { parseGdacsDetail(text(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num)) }.getOrNull()
         var d=answer?.detail
         if (e.type==GdacsType.Cyclone) {
@@ -473,8 +468,6 @@ internal object GdacsDetails {
             runCatching { timeline?.join() }.getOrNull()?.takeIf { it.size>=2 }?.let { p -> d=(d ?: GdacsDetail()).copy(points=p) }
             val path=runCatching { track?.join() }.getOrNull()
             if (!path.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(track=path)
-            val ring=runCatching { area?.join() }.getOrNull()
-            if (!ring.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(area=ring)
         }
         return d
     }
@@ -557,4 +550,31 @@ internal fun encodeGdacsRings(a: List<List<Pair<Double,Double>>>): org.json.JSON
 internal fun decodeGdacsRings(a: org.json.JSONArray?): List<List<Pair<Double,Double>>> = if (a==null) emptyList() else (0 until a.length()).map { i ->
     val r=a.getJSONArray(i)
     (0 until r.length()).map { j -> val p=r.getJSONArray(j); p.getDouble(0) to p.getDouble(1) }
+}
+
+/** The area of a flood or a volcano, asked for when its detail opens: it is big, so it does not come with the details of the whole list. Network, so on a background thread. */
+internal object GdacsAreas {
+    /** What was loaded in this run, for the map. */
+    val shown=androidx.compose.runtime.mutableStateMapOf<String,List<List<Pair<Double,Double>>>>()
+    private val memory=java.util.concurrent.ConcurrentHashMap<String,List<List<Pair<Double,Double>>>>()
+    private val tried=java.util.concurrent.ConcurrentHashMap<String,Long>()
+    private const val KeepSeconds=2*86400L
+    private const val RetryMs=30_000L
+    private fun key(e: GdacsEvent)=e.id+":"+e.episode
+    private fun diskKey(k: String)="gdacs-area1://"+k
+    private fun code(e: GdacsEvent): String? = when (e.type) { GdacsType.Flood -> "FL"; GdacsType.Volcano -> "VO"; else -> null }
+    fun load(e: GdacsEvent): List<List<Pair<Double,Double>>>? {
+        val code=code(e) ?: return null
+        val k=key(e)
+        memory[k]?.let { return it }
+        NetCache.read(diskKey(k),KeepSeconds)?.let { b -> runCatching { decodeGdacsRings(org.json.JSONArray(String(b,Charsets.UTF_8))) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { memory[k]=it; return it } }
+        val now=System.currentTimeMillis()
+        if (now-(tried[k] ?: 0L)<RetryMs) return null
+        tried[k]=now
+        val rings=runCatching { parseGdacsArea(String(fetchSlow(GdacsApi+"polygons/getgeometry?eventtype="+code+"&eventid="+e.id.substringAfter(':')+"&episodeid="+e.episode,GdacsDetailReadMs),Charsets.UTF_8)) }.getOrNull()
+        if (rings.isNullOrEmpty()) return null
+        memory[k]=rings
+        NetCache.write(diskKey(k),encodeGdacsRings(rings).toString().toByteArray(Charsets.UTF_8))
+        return rings
+    }
 }

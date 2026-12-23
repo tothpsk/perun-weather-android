@@ -23,8 +23,8 @@ class GdacsAreaTest {
         assertTrue(out.size<=250)
         assertEquals(out.first(),out.last())
     }
-    @Test fun theDiskKeepsTheArea() {
-        val d=GdacsDetail(area=listOf(listOf(1.0 to 2.0,3.0 to 4.0,5.0 to 6.0,1.0 to 2.0)))
-        assertEquals(d,decodeGdacsDetail(encodeGdacsDetail(d)))
+    @Test fun theRingsSurviveTheDisk() {
+        val a=listOf(listOf(1.0 to 2.0,3.0 to 4.0,5.0 to 6.0,1.0 to 2.0))
+        assertEquals(a,decodeGdacsRings(org.json.JSONArray(encodeGdacsRings(a).toString())))
     }
 }

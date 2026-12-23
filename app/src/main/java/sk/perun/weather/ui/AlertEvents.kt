@@ -252,10 +252,10 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             val now=storms?.fetched ?: java.time.Instant.now()
             val fireNow=fires?.fetched ?: now
             // Built once per load: a few thousand strikes are not turned into JSON again on every tap.
-            val model=remember(quakes,storms,fires,disasters,gdacsDetails.toMap()) {
+            val model=remember(quakes,storms,fires,disasters,gdacsDetails.toMap(),GdacsAreas.shown.toMap()) {
                 MapModel(circles,fit,eventsMapJson(quakes?.let { quakeMapItems(it.mapEvents,it.events.map { e -> e.id }.toSet()) }.orEmpty(),
                     storms?.let { strikeMapItems(it.all,it.inside,now) }.orEmpty(),fires?.let { fireMapItems(it.all,it.inside,fireNow) }.orEmpty(),
-                    disasters?.let { gdacsMapItems(it.all,it.nearby.map { e -> e.id }.toSet(),gdacsDetails) }.orEmpty()),
+                    disasters?.let { gdacsMapItems(it.all,it.nearby.map { e -> e.id }.toSet(),gdacsDetails,GdacsAreas.shown.toMap()) }.orEmpty()),
                     uiText(R.string.events_map_description,fit),mapLegend(quakes!=null,storms!=null,fit,fires!=null,disasters!=null).toString())
             }
             val popup=tapped?.let { id ->
@@ -604,6 +604,9 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 
 /** The opened disaster: same layout, the type as the pill in the colour of the level, the button to the GDACS report, GDACS as the issuer. */
 @Composable private fun DisasterDetail(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClose: ()->Unit,onZoom: ()->Unit) {
+    androidx.compose.runtime.LaunchedEffect(e.id) {
+        if (e.id !in GdacsAreas.shown) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GdacsAreas.load(e) }?.let { GdacsAreas.shown[e.id]=it }
+    }
     val c=Color(gdacsLevelArgb(e.level))
     EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,detail,list=false),gdacsDetailNote(e),
         gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=detail),e.url?.let { GdacsSource+" \u2197" to it },

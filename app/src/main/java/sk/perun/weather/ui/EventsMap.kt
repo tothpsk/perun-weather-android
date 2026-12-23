@@ -84,14 +84,14 @@ internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->
  * The disasters for the page: those inside the radius in the colour of their alert level, the rest grey; drawn outside
  * before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
  */
-internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Map<String,GdacsDetail> = emptyMap()): List<JSONObject> =
+internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Map<String,GdacsDetail> = emptyMap(),areas: Map<String,List<List<Pair<Double,Double>>>> = emptyMap()): List<JSONObject> =
     all.sortedWith(compareBy<GdacsEvent>({ it.id in inside },{ it.level },{ it.from },{ it.id })).map { e ->
         val argb=if (e.id in inside) gdacsLevelArgb(e.level) else QuakeOutsideArgb
         JSONObject().put("id",e.id).put("k","g").put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
             .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
             .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
             .also { o -> details[e.id]?.points?.takeIf { it.size>=2 }?.let { p -> o.put("nm",gdacsTitle(e)).put("tp",gdacsPointsJson(p)) } }
-            .also { o -> details[e.id]?.area?.takeIf { it.isNotEmpty() }?.let { a -> o.put("area",JSONArray(a.map { r -> JSONArray(r.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
+            .also { o -> areas[e.id]?.takeIf { it.isNotEmpty() }?.let { a -> o.put("area",JSONArray(a.map { r -> JSONArray(r.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
     }
 /** The track points for the page: [lat,lon,epoch s,actual,wind km/h,gust km/h,hPa,weakening,people], 0 for nothing. */
 internal fun gdacsPointsJson(points: List<GdacsTrackPoint>): JSONArray = JSONArray(points.map { p ->
