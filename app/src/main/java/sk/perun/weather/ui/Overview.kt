@@ -417,6 +417,13 @@ private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val to
     val visibilityKm=visibility/1000.0
     val liquidDecimals=if(u.precipitation==PrecipitationUnit.Imperial || liquid<.1) 2 else 1
     val snowDecimals=if(u.precipitation==PrecipitationUnit.Imperial || snow<.1) 2 else 1
+    val sunDate=w.time.toLocalDate()
+    val sunToday=remember(sunDate,w.zone,w.latitude,w.longitude) { skySunDay(sunDate,w.zone,w.latitude,w.longitude) }
+    val sunBefore=remember(sunDate,w.zone,w.latitude,w.longitude) { skySunDay(sunDate.minusDays(1),w.zone,w.latitude,w.longitude) }
+    val sunKnown=sunToday.seconds>=0 && sunBefore.seconds>=0
+    val sunChange=if(sunKnown) sunToday.seconds-sunBefore.seconds else 0L
+    val sunSpan=uiText(R.string.sky_min_s,abs(sunChange)/60,abs(sunChange)%60)
+    val sunTip=when { !sunKnown->uiText(R.string.sky_day_change_unknown);sunChange>0->uiText(R.string.sky_tip_day_longer)+" · +"+sunSpan;sunChange<0->uiText(R.string.sky_tip_day_shorter)+" · −"+sunSpan;else->uiText(R.string.sky_tip_day_same) }
     val specs=listOf(
         TkSpec(OverviewTileId.Precipitation,uiText(R.string.ui_zrazky_66d17319),if(has) (type ?: tint) else Grey,precipName,"precipitation") {
             TileBody(graphic={
@@ -471,7 +478,7 @@ private class TkSpec(val id:OverviewTileId,val title:String,val dot:Color,val to
                 Sub(visBand?.name ?: "",visBand?.color ?: ForecastMuted)
             }
         },
-        TkSpec(OverviewTileId.Sun,uiText(R.string.ui_slnko_dnes_4d65cb81),when(day) { null->Grey;true->Color(0xFFFFD166);false->Color(0xFF2B3550) },uiText(R.string.ui_teraz_e6989b57)+w.time.format(DateTimeFormatter.ofPattern("HH:mm")),null) {
+        TkSpec(OverviewTileId.Sun,uiText(R.string.ui_slnko_dnes_4d65cb81),when(day) { null->Grey;true->Color(0xFFFFD166);false->Color(0xFF2B3550) },sunTip,null) {
             TileBody(graphic={ TkSunArc(w.sunrise,w.sunset,now) },lastSize=20.sp,lastWeight=FontWeight.SemiBold) {
                 RiseLine(true,Color(0xFF66D17A),w.sunrise.clock(w.zone))
                 RiseLine(false,Color(0xFFFF8F6B),w.sunset.clock(w.zone))

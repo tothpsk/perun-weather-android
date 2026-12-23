@@ -61,8 +61,8 @@ private val SkyMin=LocalDate.of(1950,1,1)
 private val SkyMax=LocalDate.of(2100,12,31)
 private fun skyNumber(v:Double)=weatherUnitNumber(v,1)
 
-private data class SkySunDay(val rise:Instant?,val set:Instant?,val seconds:Long)
-private fun skySunDay(date:LocalDate,zone:ZoneId,lat:Double,lon:Double):SkySunDay {
+internal data class SkySunDay(val rise:Instant?,val set:Instant?,val seconds:Long)
+internal fun skySunDay(date:LocalDate,zone:ZoneId,lat:Double,lon:Double):SkySunDay {
     val start=date.atStartOfDay(zone).toInstant();val end=date.plusDays(1).atStartOfDay(zone).toInstant()
     var previousTime=start;var previous=SunMoonMath.position(start,lat,lon).sun+0.833
     var anyUp=previous>=0;var anyDown=previous<0;var rise:Instant?=null;var set:Instant?=null
