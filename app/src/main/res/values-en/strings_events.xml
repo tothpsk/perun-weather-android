@@ -156,6 +156,7 @@
     <string name="events_gdacs_volcano">Volcano</string>
     <string name="events_gdacs_flood">Flood</string>
     <string name="events_gdacs_cyclone">Tropical cyclone</string>
+    <string name="events_gdacs_volcano_note">The circle is indicative, not a modelled impact zone.</string>
     <string name="events_gdacs_level_green">Green</string>
     <string name="events_gdacs_level_orange">Orange</string>
     <string name="events_gdacs_level_red">Red</string>

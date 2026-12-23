@@ -162,6 +162,7 @@
     <string name="events_gdacs_volcano">Sopka</string>
     <string name="events_gdacs_flood">Povodeň</string>
     <string name="events_gdacs_cyclone">Tropický cyklón</string>
+    <string name="events_gdacs_volcano_note">Kruh je orientačný, nie modelovaná zóna dopadu.</string>
     <string name="events_gdacs_level_green">Zelená</string>
     <string name="events_gdacs_level_orange">Oranžová</string>
     <string name="events_gdacs_level_red">Červená</string>

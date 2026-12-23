@@ -612,7 +612,7 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     }
     val live=GdacsAreas.details[e.id] ?: detail
     val c=Color(gdacsLevelArgb(e.level))
-    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,live,list=false),gdacsDetailNote(e).takeUnless { e.type==GdacsType.Flood && !GdacsAreas.shown[e.id].isNullOrEmpty() },
+    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,live,list=false),(if (e.type==GdacsType.Volcano) uiText(R.string.events_gdacs_volcano_note).takeIf { !GdacsAreas.shown[e.id].isNullOrEmpty() } else gdacsDetailNote(e).takeUnless { e.type==GdacsType.Flood && !GdacsAreas.shown[e.id].isNullOrEmpty() }),
         gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=live),e.url?.let { GdacsSource+" \u2197" to it },
         GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }
