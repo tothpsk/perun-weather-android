@@ -4,8 +4,19 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-23
+
+### Added
+
+- Nearby events, GDACS: the affected area of a flood and the circle of a volcano are drawn on the map when the detail of the event is opened. The detail of a volcano says that its circle is indicative, not a modelled impact zone.
+- Nearby events: a tap on the bubble of an event on the map scrolls to its detail in the list, also for an event outside the area.
+- Notifications, Nearby events: the GDACS rule can start at the green level; a new rule stays at orange.
+- Maps: the legend shows how old the latest radar and satellite frames are.
+
 ### Changed
 
+- Alerts: LibreWXR alerts are requested in the language of the app. The text of an alert keeps the language that the server returned, and the note of the source says so.
+- Nearby events, GDACS: the detail of an event is refreshed when it is opened, unless it was loaded less than 10 minutes ago. The note about the position of a flood goes away once its area is shown.
 - Alerts: when network fails, active warnings loaded in the last 24 hours remain visible until their expiry time instead of disappearing completely.
 - Now: a tap on the temperature or on the feels-like temperature opens the Forecast screen with the temperature parameter active.
 - Day by hours widget: it shows how old its data are (from 3 hours), tries again every 15 minutes while the data are old, and hides data older than 48 hours.
