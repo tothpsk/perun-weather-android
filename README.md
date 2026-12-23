@@ -65,7 +65,7 @@ Under the alerts, a fire danger panel shows the EFFIS forecast of the Fire Weath
 
 The second tab of Alerts shows recorded earthquakes, satellite detections of lightning and active fires, and disaster reports from GDACS. Use the four filters below the map to choose which events appear on the map and in the list.
 
-The OpenStreetMap view marks the chosen area with a dashed circle. Earthquake colours indicate magnitude, while lightning bolts and flames are coloured by age. A legend explains the colours, and the World view shows strong earthquakes worldwide. Nearby strikes are grouped into storms and nearby fire detections into fires.
+The OpenStreetMap view marks the chosen area with a dashed circle. Earthquake colours indicate magnitude, while lightning bolts and flames are coloured by age. A legend explains the colours, and the World view shows strong earthquakes worldwide. Nearby strikes are grouped into storms and nearby fire detections into fires. The affected area of a flood and the circle of a volcano from GDACS are drawn when the report is opened.
 
 Each card shows the distance and direction from the location. Tap it for details, such as the magnitude, depth and region of an earthquake or the number of detections of a fire. Set the area, periods and minimum magnitude in Settings.
 
@@ -106,7 +106,7 @@ For places by the sea, charts of sea temperature, sea level and other marine dat
 
 ### Maps
 
-A weather map with radar, including its short-term forecast, and other LibreWXR layers, with animation and a time slider. Maps supplement the forecast and official warnings; they do not replace them.
+A weather map with radar, including its short-term forecast, and other LibreWXR layers, with animation and a time slider. The legend shows how old the latest radar and satellite frames are. Maps supplement the forecast and official warnings; they do not replace them.
 
 <p align="center">
   <img src="docs/screenshots/maps.png" alt="Weather map with radar and a time slider" width="260">

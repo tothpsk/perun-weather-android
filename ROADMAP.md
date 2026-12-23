@@ -1,6 +1,13 @@
 # Roadmap
 
-Plans after 1.7.0 may change as we test them. We keep app permissions to a minimum.
+Plans after 1.7.1 may change as we test them. We keep app permissions to a minimum.
+
+## Completed in 1.7.1
+
+- Areas of floods and volcanoes from GDACS on the map.
+- GDACS notification rules from the green level.
+- LibreWXR alerts in the language of the app.
+- Age of radar and satellite frames in the legend of the map.
 
 ## Completed in 1.7.0
 
