@@ -286,7 +286,9 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         }
         // A point outside the radius has no card: its detail stays above the list until it is closed.
         outside?.let { item -> key("outside:"+item.id) {
-            ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) },gdacsDetail=gdacsDetails[item.id])
+            Box(Modifier.bringIntoViewRequester(detailViews.getOrPut(item.id) { BringIntoViewRequester() })) {
+                ItemDetail(item,resolver.place(item.placePoint()),quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) },gdacsDetail=gdacsDetails[item.id])
+            }
         } }
         if (items.isEmpty()) {
             // Same text as the empty Sea panel, one sentence per selected type that has loaded.
