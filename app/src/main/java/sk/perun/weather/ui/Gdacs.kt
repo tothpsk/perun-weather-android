@@ -417,10 +417,11 @@ internal object GdacsDetails {
     private fun lastKey(id: String)="gdacs-last://"+id
     private fun text(u: String)=String(fetchSlow(u,GdacsDetailReadMs),Charsets.UTF_8)
     fun complete(e: GdacsEvent,d: GdacsDetail): Boolean = e.type!=GdacsType.Cyclone || (d.track.isNotEmpty() && d.points.isNotEmpty())
-    /** The detail of an opened event from the network: a flood or a volcano is complete once stored, so it is dropped first. A failed load keeps what the memory had. */
+    /** The detail of an opened event from the network, unless it was stored less than 10 minutes ago. A flood or a volcano is complete once stored, so it is dropped first; a failed load keeps what the memory had. */
     fun reload(e: GdacsEvent): GdacsDetail? {
-        if (e.type==GdacsType.Cyclone) return load(e,true)
         val key=e.id+":"+e.episode
+        if (NetCache.read(diskKey(key),600L)?.isNotEmpty()==true) cached(e)?.let { return it }
+        if (e.type==GdacsType.Cyclone) return load(e,true)
         val old=memory.remove(key)
         NetCache.write(diskKey(key),ByteArray(0))
         return load(e,true) ?: old?.also { memory[key]=it }
