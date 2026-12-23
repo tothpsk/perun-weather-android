@@ -165,6 +165,8 @@ private fun moonPhase(date:Instant):String {
                     val age=java.time.Duration.between(w.time.atZone(w.zone).toInstant(),Instant.now())
                     if(age>=java.time.Duration.ofHours(2)) Text(uiText(R.string.data_age_note,ageText(age)),color=Color(0xFFFFB74D))
                 }
+                LastKnown.ageMillis(fireKey)?.takeIf { fireShown && it>=12*3600_000L }?.let { Text(uiText(R.string.tile_fire_danger)+": "+uiText(R.string.data_age_note,ageText(java.time.Duration.ofMillis(it))),color=Color(0xFFFFB74D)) }
+                LastKnown.ageMillis("kp")?.takeIf { auroraShown && it>=2*3600_000L }?.let { Text(uiText(R.string.tile_aurora)+": "+uiText(R.string.data_age_note,ageText(java.time.Duration.ofMillis(it))),color=Color(0xFFFFB74D)) }
                 val marineCells=rememberMarineCells(marine,units) { help=it }
                 data?.let { w ->
                     // The alerts have a fixed place in the header and are always shown.

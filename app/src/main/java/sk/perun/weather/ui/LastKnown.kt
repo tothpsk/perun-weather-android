@@ -8,6 +8,9 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object LastKnown {
     @PublishedApi internal val values=ConcurrentHashMap<String,Any>()
-    fun put(key:String,value:Any) { values[key]=value }
+    private val times=ConcurrentHashMap<String,Long>()
+    fun put(key:String,value:Any) { values[key]=value;times[key]=System.currentTimeMillis() }
+    /** Milliseconds since the value was stored, null when there is none. */
+    fun ageMillis(key:String):Long? = times[key]?.let { System.currentTimeMillis()-it }
     inline fun <reified T:Any> get(key:String):T? = values[key] as? T
 }
