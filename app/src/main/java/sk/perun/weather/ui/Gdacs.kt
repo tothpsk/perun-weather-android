@@ -291,7 +291,8 @@ internal const val GdacsIssuer="GDACS \u2013 Global Disaster Alert and Coordinat
 private const val GdacsApi="https://www.gdacs.org/gdacsapi/api/"
 /** What the detail of an event adds; null where GDACS says nothing. track: segments of the path of a cyclone, latitude to longitude. */
 internal data class GdacsDetail(val vei: Int?=null,val deaths: Long?=null,val displaced: Long?=null,val exposed: Long?=null,
-    val track: List<List<Pair<Double,Double>>> = emptyList(),val points: List<GdacsTrackPoint> = emptyList())
+    val track: List<List<Pair<Double,Double>>> = emptyList(),val points: List<GdacsTrackPoint> = emptyList(),
+    val area: List<List<Pair<Double,Double>>> = emptyList())
 /**
  * One point of the track of a cyclone from the timeline of GDACS (gettimeline): a bulletin (actual) or a forecast of the
  * latest bulletin. Wind and gusts in km/h (GDACS gives m/s), pressure in hPa (GDACS gives 0 for a forecast), people in
@@ -384,13 +385,14 @@ internal fun encodeGdacsDetail(d: GdacsDetail): String = JSONObject().apply {
     d.vei?.let { put("vei",it) }; d.deaths?.let { put("deaths",it) }; d.displaced?.let { put("displaced",it) }; d.exposed?.let { put("exposed",it) }
     put("track",org.json.JSONArray().apply { d.track.forEach { s -> put(org.json.JSONArray().apply { s.forEach { (lat,lon) -> put(org.json.JSONArray().put(lat).put(lon)) } }) } })
     if (d.points.isNotEmpty()) put("pts",encodeGdacsPoints(d.points))
+    if (d.area.isNotEmpty()) put("area",encodeGdacsRings(d.area))
 }.toString()
 internal fun decodeGdacsDetail(text: String): GdacsDetail? = runCatching {
     val o=JSONObject(text)
     fun long(k: String): Long? = if (o.has(k)) o.getLong(k) else null
     val t=o.optJSONArray("track")
     GdacsDetail(if (o.has("vei")) o.getInt("vei") else null,long("deaths"),long("displaced"),long("exposed"),
-        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } },decodeGdacsPoints(o.optJSONArray("pts")))
+        if (t==null) emptyList() else (0 until t.length()).map { i -> val s=t.getJSONArray(i); (0 until s.length()).map { j -> val p=s.getJSONArray(j); p.getDouble(0) to p.getDouble(1) } },decodeGdacsPoints(o.optJSONArray("pts")),decodeGdacsRings(o.optJSONArray("area")))
 }.getOrNull()
 /** GDACS answers the detail requests slowly: they wait this long for data; the lists keep the 15 s of the app. */
 internal const val GdacsDetailReadMs=60_000
@@ -413,7 +415,7 @@ internal object GdacsDetails {
     private const val KeepSeconds=2*86400L
     /** After a load that did not give a complete detail, an unforced one (a tap) waits this long. */
     private const val RetryMs=30_000L
-    private fun diskKey(key: String)="gdacs-detail3://"+key
+    private fun diskKey(key: String)="gdacs-detail4://"+key
     private fun lastKey(id: String)="gdacs-last://"+id
     private fun text(u: String)=String(fetchSlow(u,GdacsDetailReadMs),Charsets.UTF_8)
     fun complete(e: GdacsEvent,d: GdacsDetail): Boolean = e.type!=GdacsType.Cyclone || (d.track.isNotEmpty() && d.points.isNotEmpty())
@@ -457,6 +459,9 @@ internal object GdacsDetails {
         val track=if (e.type==GdacsType.Cyclone) CompletableFuture.supplyAsync<List<List<Pair<Double,Double>>>?> {
             runCatching { parseGdacsTrack(text(GdacsApi+"polygons/getgeometry?eventtype=TC&eventid="+num+"&episodeid="+e.episode)) }.getOrNull()
         } else null
+        val area=if (e.type==GdacsType.Volcano) CompletableFuture.supplyAsync<List<List<Pair<Double,Double>>>?> {
+            runCatching { parseGdacsArea(text(GdacsApi+"polygons/getgeometry?eventtype=VO&eventid="+num+"&episodeid="+e.episode)) }.getOrNull()
+        } else null
         val answer=runCatching { parseGdacsDetail(text(GdacsApi+"events/geteventdata?eventtype="+e.type.code+"&eventid="+num)) }.getOrNull()
         var d=answer?.detail
         if (e.type==GdacsType.Cyclone) {
@@ -468,6 +473,8 @@ internal object GdacsDetails {
             runCatching { timeline?.join() }.getOrNull()?.takeIf { it.size>=2 }?.let { p -> d=(d ?: GdacsDetail()).copy(points=p) }
             val path=runCatching { track?.join() }.getOrNull()
             if (!path.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(track=path)
+            val ring=runCatching { area?.join() }.getOrNull()
+            if (!ring.isNullOrEmpty()) d=(d ?: GdacsDetail()).copy(area=ring)
         }
         return d
     }
@@ -485,4 +492,69 @@ internal fun gdacsPill(e: GdacsEvent,detail: GdacsDetail?,list: Boolean): String
     GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(gdacsTypeName(e.type))
     GdacsType.Volcano ->(if (list) detail?.vei?.let { "VEI $it" } else null) ?: uiText(gdacsTypeName(e.type))
     GdacsType.Flood ->uiText(gdacsTypeName(e.type))
+}
+
+private const val GdacsAreaRings=12
+private const val GdacsAreaPoints=250
+
+private fun gdacsPerpDist(p: Pair<Double,Double>,a: Pair<Double,Double>,b: Pair<Double,Double>): Double {
+    val dx=b.second-a.second; val dy=b.first-a.first
+    val l=dx*dx+dy*dy
+    if (l==0.0) return Math.hypot(p.second-a.second,p.first-a.first)
+    val t=(((p.second-a.second)*dx+(p.first-a.first)*dy)/l).coerceIn(0.0,1.0)
+    return Math.hypot(p.second-(a.second+t*dx),p.first-(a.first+t*dy))
+}
+private fun gdacsDouglasPeucker(r: List<Pair<Double,Double>>,tol: Double): List<Pair<Double,Double>> {
+    val keep=BooleanArray(r.size)
+    keep[0]=true; keep[r.size-1]=true
+    val stack=ArrayList<IntArray>()
+    stack.add(intArrayOf(0,r.size-1))
+    while (stack.isNotEmpty()) {
+        val seg=stack.removeAt(stack.size-1)
+        val s=seg[0]; val e=seg[1]
+        var far=-1.0; var at=-1
+        for (k in s+1 until e) { val d=gdacsPerpDist(r[k],r[s],r[e]); if (d>far) { far=d; at=k } }
+        if (at>=0 && far>tol) { keep[at]=true; stack.add(intArrayOf(s,at)); stack.add(intArrayOf(at,e)) }
+    }
+    return r.filterIndexed { i,_ -> keep[i] }
+}
+/** A ring with at most maxPoints points: the tolerance (degrees) grows until it fits. */
+internal fun simplifyGdacsRing(r: List<Pair<Double,Double>>,maxPoints: Int=GdacsAreaPoints): List<Pair<Double,Double>> {
+    if (r.size<=maxPoints) return r
+    var tol=0.0005
+    var out=r
+    while (out.size>maxPoints && tol<5.0) { out=gdacsDouglasPeucker(r,tol); tol*=1.6 }
+    return out
+}
+/** getgeometry of a flood or a volcano: the rings of Poly_Affected (flood) or Poly_Circle (volcano), as latitude to longitude. */
+internal fun parseGdacsArea(json: String): List<List<Pair<Double,Double>>> {
+    val fs=JSONObject(json).optJSONArray("features") ?: return emptyList()
+    for (i in 0 until fs.length()) {
+        val f=fs.optJSONObject(i) ?: continue
+        val cls=f.optJSONObject("properties")?.gdacsText("Class") ?: ""
+        if (cls!="Poly_Affected" && cls!="Poly_Circle") continue
+        val g=f.optJSONObject("geometry") ?: continue
+        val c=g.optJSONArray("coordinates") ?: continue
+        val parts: List<org.json.JSONArray> = when (g.gdacsText("type")) {
+            "Polygon" -> listOf(c)
+            "MultiPolygon" -> (0 until c.length()).mapNotNull { c.optJSONArray(it) }
+            else -> continue
+        }
+        val rings=parts.mapNotNull { it.optJSONArray(0) }.map { r ->
+            (0 until r.length()).mapNotNull { j -> r.optJSONArray(j)?.let { q ->
+                val lon=q.optDouble(0); val lat=q.optDouble(1)
+                if (lat.isFinite() && lon.isFinite() && lat in -90.0..90.0 && lon in -180.0..180.0) lat to lon else null
+            } }
+        }.filter { it.size>=4 }.sortedByDescending { it.size }.take(GdacsAreaRings).map { simplifyGdacsRing(it) }
+        if (rings.isNotEmpty()) return rings
+    }
+    return emptyList()
+}
+/** The rings on disk: [[lat,lon],...] per ring, rounded to about 10 m. */
+internal fun encodeGdacsRings(a: List<List<Pair<Double,Double>>>): org.json.JSONArray = org.json.JSONArray().apply {
+    a.forEach { r -> put(org.json.JSONArray().apply { r.forEach { (la,lo) -> put(org.json.JSONArray().put(Math.round(la*1e4)/1e4).put(Math.round(lo*1e4)/1e4)) } }) }
+}
+internal fun decodeGdacsRings(a: org.json.JSONArray?): List<List<Pair<Double,Double>>> = if (a==null) emptyList() else (0 until a.length()).map { i ->
+    val r=a.getJSONArray(i)
+    (0 until r.length()).map { j -> val p=r.getJSONArray(j); p.getDouble(0) to p.getDouble(1) }
 }

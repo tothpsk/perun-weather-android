@@ -91,6 +91,7 @@ internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Ma
             .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
             .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
             .also { o -> details[e.id]?.points?.takeIf { it.size>=2 }?.let { p -> o.put("nm",gdacsTitle(e)).put("tp",gdacsPointsJson(p)) } }
+            .also { o -> details[e.id]?.area?.takeIf { it.isNotEmpty() }?.let { a -> o.put("area",JSONArray(a.map { r -> JSONArray(r.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
     }
 /** The track points for the page: [lat,lon,epoch s,actual,wind km/h,gust km/h,hPa,weakening,people], 0 for nothing. */
 internal fun gdacsPointsJson(points: List<GdacsTrackPoint>): JSONArray = JSONArray(points.map { p ->
