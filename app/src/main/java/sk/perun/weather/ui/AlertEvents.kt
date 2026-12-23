@@ -607,9 +607,13 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
     androidx.compose.runtime.LaunchedEffect(e.id) {
         if (e.id !in GdacsAreas.shown) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GdacsAreas.load(e) }?.let { GdacsAreas.shown[e.id]=it }
     }
+    androidx.compose.runtime.LaunchedEffect(e.id) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GdacsDetails.reload(e) }?.let { GdacsAreas.details[e.id]=it }
+    }
+    val live=GdacsAreas.details[e.id] ?: detail
     val c=Color(gdacsLevelArgb(e.level))
-    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,detail,list=false),gdacsDetailNote(e),
-        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=detail),e.url?.let { GdacsSource+" \u2197" to it },
+    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,live,list=false),gdacsDetailNote(e).takeUnless { e.type==GdacsType.Flood && !GdacsAreas.shown[e.id].isNullOrEmpty() },
+        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=live),e.url?.let { GdacsSource+" \u2197" to it },
         GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }
 

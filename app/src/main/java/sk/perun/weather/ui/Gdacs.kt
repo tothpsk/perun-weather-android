@@ -417,6 +417,14 @@ internal object GdacsDetails {
     private fun lastKey(id: String)="gdacs-last://"+id
     private fun text(u: String)=String(fetchSlow(u,GdacsDetailReadMs),Charsets.UTF_8)
     fun complete(e: GdacsEvent,d: GdacsDetail): Boolean = e.type!=GdacsType.Cyclone || (d.track.isNotEmpty() && d.points.isNotEmpty())
+    /** The detail of an opened event from the network: a flood or a volcano is complete once stored, so it is dropped first. A failed load keeps what the memory had. */
+    fun reload(e: GdacsEvent): GdacsDetail? {
+        if (e.type==GdacsType.Cyclone) return load(e,true)
+        val key=e.id+":"+e.episode
+        val old=memory.remove(key)
+        NetCache.write(diskKey(key),ByteArray(0))
+        return load(e,true) ?: old?.also { memory[key]=it }
+    }
     /** What is known without the network: this episode, else the last complete detail of the cyclone. Reads the disk. */
     fun cached(e: GdacsEvent): GdacsDetail? {
         val key=e.id+":"+e.episode
@@ -556,6 +564,8 @@ internal fun decodeGdacsRings(a: org.json.JSONArray?): List<List<Pair<Double,Dou
 internal object GdacsAreas {
     /** What was loaded in this run, for the map. */
     val shown=androidx.compose.runtime.mutableStateMapOf<String,List<List<Pair<Double,Double>>>>()
+    /** The details loaded afresh when an event was opened. */
+    val details=androidx.compose.runtime.mutableStateMapOf<String,GdacsDetail>()
     private val memory=java.util.concurrent.ConcurrentHashMap<String,List<List<Pair<Double,Double>>>>()
     private val tried=java.util.concurrent.ConcurrentHashMap<String,Long>()
     private const val KeepSeconds=2*86400L
