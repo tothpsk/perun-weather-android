@@ -156,6 +156,7 @@
     <string name="events_gdacs_volcano">Volcano</string>
     <string name="events_gdacs_flood">Flood</string>
     <string name="events_gdacs_cyclone">Tropical cyclone</string>
+    <string name="events_gdacs_volcano_note">The circle is indicative, not a modelled impact zone.</string>
     <string name="events_gdacs_level_green">Green</string>
     <string name="events_gdacs_level_orange">Orange</string>
     <string name="events_gdacs_level_red">Red</string>
@@ -187,6 +188,7 @@
     <string name="nt_nb_gdacs_level">Minimum GDACS level</string>
     <string name="nt_nb_gdacs_category">Or cyclone category from</string>
     <string name="nt_nb_gdacs_category_off">Off</string>
+    <string name="nt_nb_gdacs_green">all levels</string>
     <string name="nt_nb_gdacs_orange">orange and above</string>
     <string name="nt_nb_gdacs_red">red only</string>
     <string name="nt_nb_gdacs_or_category">or Cat. %1$d</string>
