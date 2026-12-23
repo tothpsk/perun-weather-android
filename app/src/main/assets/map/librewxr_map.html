@@ -42,6 +42,9 @@ select{min-height:44px;border:1px solid #4B586C;border-radius:12px;background:#3
 #ticks{position:relative;height:18px;font-size:11px;color:#BBC4D2}
 #ticks span{position:absolute;transform:translateX(-50%)}
 .small{font-size:12px;color:#BBC4D2;margin:4px 0 0}
+#ages{margin:0 0 12px}
+#ages .t{font-weight:600;margin-bottom:4px}
+#ages .l{font-size:13px;margin:2px 0}
 .leaflet-container{font:12px system-ui,sans-serif}
 .pin{background:none;border:0}
 </style></head><body>
@@ -70,7 +73,7 @@ select{min-height:44px;border:1px solid #4B586C;border-radius:12px;background:#3
   <div class="fld"><label for="speed">{{pw:ui_rychlost_animacie_fc172f06}}</label><select id="speed"><option value="900">{{pw:ui_pomala_7b30c785}}</option><option value="450">{{pw:ui_normalna_b50a82f9}}</option><option value="225">{{pw:ui_rychla_b8d46a57}}</option></select></div>
   <p class="small">{{pw:ui_interval_a_krok_vyberaju_len_existujuce_snimky_nic_sa_nein_872feabc}}</p>
  </div>
- <div data-body="legend" hidden><div id="legend"></div></div>
+ <div data-body="legend" hidden><div id="ages"></div><div id="legend"></div></div>
 </section>
 </div>
 <div id="dock">
@@ -124,6 +127,7 @@ function openPanel(id){
   document.querySelectorAll('[data-body]').forEach(el=>{el.hidden=el.dataset.body!==id});
   document.querySelectorAll('[data-panel]').forEach(b=>b.setAttribute('aria-expanded',b.dataset.panel===id?'true':'false'));
   $('panel').hidden=false;
+  if(id==='legend')renderAges();
 }
 document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>openPanel(b.dataset.panel)));
 document.addEventListener('pointerdown',e=>{if(activePanel&&!e.target.closest('#panel,#tools'))closePanel()});
@@ -203,7 +207,7 @@ function rebuild(keepTime){
   if(!S.frames.length){$('lbl').textContent='–';S.msgErr=tr('ui_librewxr_nevratil_ziadne_snimky_pre_tuto_vrstvu_89c7d6cc');status();return}
   if(S.kind==='radar'&&!S.meta.nowcast.length)S.info=tr('ui_nowcast_nie_je_na_serveri_dostupny_zobrazena_je_len_histor_76b4d741');
   let idx=S.now;if(old!==null&&oldKind===S.frames[0].kind){const j=S.frames.findIndex(f=>f.time===old);if(j>=0)idx=j}
-  showFrame(idx);buildLegend();syncUi();
+  showFrame(idx);buildLegend();renderAges();syncUi();
 }
 function loadMeta(force){
   if(S.loading||!S.map)return;
@@ -224,6 +228,12 @@ function buildLegend(){
   const stops=PAL.map((c,i)=>'rgb('+c[0]+','+c[1]+','+c[2]+') '+(i/(PAL.length-1)*100).toFixed(1)+'%').join(',');
   let t='';for(let d=10;d<=80;d+=10)t+='<span style="left:'+((d-10)/70*100)+'%">'+d+'</span>';
   el.innerHTML='<div id="bar" style="background:linear-gradient(90deg,'+stops+')" role="img" aria-label="'+esc(tr('ui_odrazivost_radaru_od_10_do_80_dbz_7d801db2'))+'"></div><div id="ticks">'+t+'</div><p class="small">'+esc(tr('ui_odrazivost_radaru_v_dbz_10_az_80_je_to_orientacna_velicina_9c205545'))+'</p>';
+}
+function ageText(ms){const m=Math.max(0,Math.floor((Date.now()-ms)/60000));if(m<1)return tr('map_age_now');if(m<60)return tr('map_age_min',m);return tr('map_age_hm',Math.floor(m/60),m%60)}
+function renderAges(){
+  const el=$('ages'),m=S.meta;if(!el)return;
+  const line=(name,a)=>{const x=a&&a.length?Number(a[a.length-1].time)*1000:0;const clock=x?new Date(x).toLocaleTimeString('sk-SK',{hour:'2-digit',minute:'2-digit'}):'';return '<div class="l">'+esc(x?tr('map_data_age_line',name,clock,ageText(x)):name+' · '+tr('map_age_none'))+'</div>'};
+  el.innerHTML=m?'<div class="t">'+esc(tr('map_data_age_title'))+'</div>'+line(tr('ui_radar_524f8327'),m.past)+line(tr('ui_satelit_4a02d9f5'),m.sat)+'<p class="small">'+esc(tr('map_data_age_note'))+'</p>':'';
 }
 const sevColor=s=>s==='Extreme'?'#ff00ff':s==='Severe'?'#ff0000':s==='Moderate'?'#ff8800':s==='Minor'?'#ffcc00':'#aaaaaa';
 function refreshAlerts(){
@@ -284,6 +294,7 @@ function init(l){
   let t=0;map.on('moveend',()=>{clearTimeout(t);t=setTimeout(()=>{if(opt('alerts'))refreshAlerts()},700)});
   syncUi();buildLegend();loadMeta(true);if(opt('alerts'))refreshAlerts();
   setInterval(()=>{if(!S.playing&&!document.hidden)loadMeta(false)},300000);
+  setInterval(()=>{if(activePanel==='legend'&&!document.hidden)renderAges()},30000);
   [0,150,500,1200].forEach(ms=>setTimeout(fit,ms));
 }
 $('bRadar').onclick=()=>{if(S.kind!=='radar'){stopPlay();S.kind='radar';store.set('layer','radar');if(S.meta)rebuild(false);else syncUi()}closePanel()};

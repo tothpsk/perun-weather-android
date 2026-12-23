@@ -7,6 +7,13 @@
     <string name="map_frames_load_error">"LibreWXR frames could not be loaded (%1$s). This does not mean “no precipitation”. Try refreshing."</string>
     <string name="map_history_time">"%1$s min · %2$s"</string>
     <string name="map_now_time">"Now · %1$s"</string>
+    <string name="map_data_age_title">"Data freshness"</string>
+    <string name="map_data_age_line">"%1$s · %2$s · %3$s"</string>
+    <string name="map_data_age_note">"Frame time as given by the LibreWXR server, not necessarily the time of measurement."</string>
+    <string name="map_age_now">"just now"</string>
+    <string name="map_age_min">"%1$s min ago"</string>
+    <string name="map_age_hm">"%1$s h %2$s min ago"</string>
+    <string name="map_age_none">"unavailable"</string>
     <string name="ui_10_km_a_viac_265d0ceb" formatted="false">"10 km or more"</string>
     <string name="ui_1_4_km_42694d48" formatted="false">"1 – 4 km"</string>
     <string name="ui_3_h_195c553b" formatted="false">" / 3 h"</string>

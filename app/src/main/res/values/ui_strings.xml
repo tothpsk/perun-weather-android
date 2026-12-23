@@ -7,6 +7,13 @@
     <string name="map_frames_load_error">"Snímky LibreWXR sa nepodarilo načítať (%1$s). Nejde o „žiadne zrážky“. Skús obnoviť."</string>
     <string name="map_history_time">"%1$s min · %2$s"</string>
     <string name="map_now_time">"Teraz · %1$s"</string>
+    <string name="map_data_age_title">"Aktuálnosť údajov"</string>
+    <string name="map_data_age_line">"%1$s · %2$s · %3$s"</string>
+    <string name="map_data_age_note">"Čas snímky podľa servera LibreWXR, nie nutne čas merania."</string>
+    <string name="map_age_now">"práve teraz"</string>
+    <string name="map_age_min">"pred %1$s min"</string>
+    <string name="map_age_hm">"pred %1$s h %2$s min"</string>
+    <string name="map_age_none">"nedostupné"</string>
     <string name="ui_10_km_a_viac_265d0ceb" formatted="false">"10 km a viac"</string>
     <string name="ui_1_4_km_42694d48" formatted="false">"1 – 4 km"</string>
     <string name="ui_3_h_195c553b" formatted="false">" / 3 h"</string>
