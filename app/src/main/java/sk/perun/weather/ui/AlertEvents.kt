@@ -175,6 +175,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     var tapped by remember { mutableStateOf<String?>(null) }; var tapTick by remember { mutableIntStateOf(0) }
     var outside by remember { mutableStateOf<NearbyItem?>(null) }
     val mapView=remember { BringIntoViewRequester() }; val coroutines=rememberCoroutineScope()
+    val detailViews=remember { HashMap<String,BringIntoViewRequester>() }
     val context=LocalContext.current
     val resolver=remember { PlaceResolver() }
     val gdacsDetails=remember { mutableStateMapOf<String,GdacsDetail>() }
@@ -273,6 +274,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
             EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; if (item.needsPlace()) resolver.want(item.placePoint()) } },
                 onOpen={ id -> itemFor(id)?.let { item ->
                     open(item,null)
+                    coroutines.launch { androidx.compose.runtime.withFrameNanos {}; androidx.compose.runtime.withFrameNanos {}; detailViews[item.id]?.bringIntoView() }
                     if (items.none { it.id==item.id }) { outside=item; if (item.needsPlace()) resolver.want(item.placePoint()) }
                 } },heightDp=MapHeightDp,loading=loading,onRefresh=onRefresh,onHome={ selected=null; outside=null; focus=MapFocus(null,null,focus.tick+1) },modifier=Modifier.fillMaxWidth().height(MapHeightDp.dp).bringIntoViewRequester(mapView).border(1.dp,EvEdge,RoundedCornerShape(15.dp)))
         }
@@ -295,7 +297,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         } else groups.forEach { group -> group.type?.let { t -> key("group:"+t.name) { GroupHeading(t,group.items.size) } }; group.items.forEach { item -> key(item.id) {
             val point=item.placePoint()
             val place=resolver.place(point)
-            val shown=Modifier.onGloballyPositioned { if (item.needsPlace()) resolver.seen(point,it.boundsInWindow().height>0f) }
+            val shown=Modifier.bringIntoViewRequester(detailViews.getOrPut(item.id) { BringIntoViewRequester() }).onGloballyPositioned { if (item.needsPlace()) resolver.seen(point,it.boundsInWindow().height>0f) }
             Box(shown) {
                 if (item.id==selected && outside==null) ItemDetail(item,place,quakes,storms,fires,disasters,onClose={ open(null,null) },onZoom={ zoomTo(item) },gdacsDetail=gdacsDetails[item.id])
                 else when (item) {
