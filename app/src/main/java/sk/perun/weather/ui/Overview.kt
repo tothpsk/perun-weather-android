@@ -161,12 +161,11 @@ private fun moonPhase(date:Instant):String {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(failed) Text(uiText(R.string.ui_udaje_sa_nepodarilo_obnovit_potiahni_nadol_a_skus_znova_zo_cd3e0669),color=Color(0xFFFFB74D))
                 if(data==null && !loading) Text(uiText(R.string.ui_predpoved_nie_je_dostupna_obnovis_ju_potiahnutim_nadol_b6b1e2f8))
-                data?.let { w ->
-                    val age=java.time.Duration.between(w.time.atZone(w.zone).toInstant(),Instant.now())
-                    if(age>=java.time.Duration.ofHours(2)) Text(uiText(R.string.data_age_note,ageText(age)),color=Color(0xFFFFB74D))
-                }
-                LastKnown.ageMillis(fireKey)?.takeIf { fireShown && it>=12*3600_000L }?.let { Text(uiText(R.string.tile_fire_danger)+": "+uiText(R.string.data_age_note,ageText(java.time.Duration.ofMillis(it))),color=Color(0xFFFFB74D)) }
-                LastKnown.ageMillis("kp")?.takeIf { auroraShown && it>=2*3600_000L }?.let { Text(uiText(R.string.tile_aurora)+": "+uiText(R.string.data_age_note,ageText(java.time.Duration.ofMillis(it))),color=Color(0xFFFFB74D)) }
+                StaleDataRow(buildList {
+                    data?.let { w -> java.time.Duration.between(w.time.atZone(w.zone).toInstant(),Instant.now()).takeIf { it>=java.time.Duration.ofHours(2) }?.let { add(StaleItem(R.string.stale_weather,it)) } }
+                    if(fireShown) LastKnown.ageMillis(fireKey)?.takeIf { it>=12*3600_000L }?.let { add(StaleItem(R.string.tile_fire_danger,java.time.Duration.ofMillis(it))) }
+                    if(auroraShown) LastKnown.ageMillis("kp")?.takeIf { it>=2*3600_000L }?.let { add(StaleItem(R.string.tile_aurora,java.time.Duration.ofMillis(it))) }
+                })
                 val marineCells=rememberMarineCells(marine,units) { help=it }
                 data?.let { w ->
                     // The alerts have a fixed place in the header and are always shown.
@@ -597,4 +596,46 @@ private fun auroraTile(kp:AuroraKp?,w:OverviewData):TkSpec {
 // Arrow of the wind tile: as tall as the other tile graphics (TileLong), it points where the wind blows.
 @Composable private fun WindArrow(direction:Double,color:Color) {
     TkDirectionArrow(direction,color,TileLong,uiText(R.string.ui_vietor_fuka_zo_smeru_value_sipka_ukazuje_kam_fuka_sever_je_983405a4, cardinal(direction)))
+}
+
+private class StaleItem(val label:Int,val age:java.time.Duration)
+
+/** One calm row above the tiles when shown data is old; a tap names what is old, in the dialog style of the other info icons. */
+@Composable
+private fun StaleDataRow(items:List<StaleItem>) {
+    if(items.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val amber=Color(0xFFFFB74D)
+    val shape=RoundedCornerShape(14.dp)
+    Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF2D2619)).border(1.dp,Color(0xFF6B5428),shape).clickable { open=true }.padding(horizontal=12.dp,vertical=9.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+        Canvas(Modifier.size(18.dp)) {
+            val sw=1.6.dp.toPx(); val r=size.minDimension/2-sw/2
+            drawCircle(color=amber,radius=r,style=Stroke(sw))
+            drawLine(amber,center,androidx.compose.ui.geometry.Offset(center.x,center.y-r*0.55f),sw,androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(amber,center,androidx.compose.ui.geometry.Offset(center.x+r*0.4f,center.y+r*0.25f),sw,androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        Text(uiText(R.string.stale_data_title)+" \u00B7 "+ageText(items.maxOf { it.age }),color=amber,fontSize=13.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+        Canvas(Modifier.size(16.dp)) {
+            val sw=1.4.dp.toPx(); val r=size.minDimension/2-sw/2
+            drawCircle(color=amber,radius=r,style=Stroke(sw))
+            drawCircle(color=amber,radius=1.1.dp.toPx(),center=androidx.compose.ui.geometry.Offset(center.x,center.y-r*0.45f))
+            drawLine(amber,androidx.compose.ui.geometry.Offset(center.x,center.y-r*0.08f),androidx.compose.ui.geometry.Offset(center.x,center.y+r*0.5f),sw,androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+    if(open) AlertDialog(onDismissRequest={ open=false },containerColor=TileBackground,titleContentColor=OverviewText,textContentColor=ForecastMuted,
+        title={ Text(uiText(R.string.stale_data_title)) },
+        text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                Text(uiText(R.string.stale_data_body))
+                items.forEach { item ->
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(amber))
+                        Text(uiText(item.label),color=OverviewText,modifier=Modifier.weight(1f))
+                        Text(ageText(item.age),color=amber,fontWeight=FontWeight.SemiBold)
+                    }
+                }
+            }
+        },
+        confirmButton={ TextButton(onClick={ open=false }) { Text(uiText(R.string.events_close),color=amber) } })
 }
