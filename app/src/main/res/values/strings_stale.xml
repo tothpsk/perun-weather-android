@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stale_data_title">Neaktuálne údaje</string>
+    <string name="stale_data_body">Niektoré údaje sa nepodarilo obnoviť, preto sa zobrazujú posledné známe hodnoty. Potiahni nadol pre obnovenie.</string>
+    <string name="stale_weather">Počasie</string>
+</resources>
