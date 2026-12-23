@@ -57,7 +57,7 @@ internal fun libreFromCap(message: CapMessage,uri: String,regions: Set<String>):
 }
 internal fun libreReport(l: Location,budget: CapBudget=CapBudget()): SourceReport = try {
     require(l.latitude.isFinite() && l.longitude.isFinite() && l.latitude in -90.0..90.0 && l.longitude in -180.0..180.0)
-    val where=String.format(Locale.US,"lat=%.6f&lon=%.6f&simplify=0",l.latitude,l.longitude)
+    val where=String.format(Locale.US,"lat=%.6f&lon=%.6f&simplify=0&lang=%s",l.latitude,l.longitude,appLocale().language.ifBlank { "en" })
     val root=JSONObject(String(fetchBytes("https://api.librewxr.net/v2/alerts?$where"),Charsets.UTF_8))
     require(root.optString("type")=="FeatureCollection") { uiText(R.string.ui_neocakavany_format_odpovede_7aab4c98) }
     val features=root.getJSONArray("features"); var incomplete=false
