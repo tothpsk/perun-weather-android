@@ -996,7 +996,7 @@ private val DialogEdge=Color(0xFF4B586C)
                         PerunChips(NearbyRules.QuakeKm.map { uiText(R.string.ui_value_km_d66a9de4,it) },NearbyRules.QuakeKm.indexOf(quakeKm),{ quakeKm=NearbyRules.QuakeKm[it] })
                     } else if(metric in NearbyRules.GdacsMetrics) {
                           Text(uiText(R.string.nt_nb_gdacs_level),style=muted,color=DialogMuted)
-                          PerunChips(listOf(uiText(R.string.events_gdacs_level_orange),uiText(R.string.events_gdacs_level_red)),(gdacsLevel-1).coerceIn(0,1),{ gdacsLevel=it+1 })
+                          PerunChips(listOf(uiText(R.string.events_gdacs_level_green),uiText(R.string.events_gdacs_level_orange),uiText(R.string.events_gdacs_level_red)),gdacsLevel.coerceIn(0,2),{ gdacsLevel=it })
                           if(metric==NearbyRules.GdacsCyclone) {
                               Text(uiText(R.string.nt_nb_gdacs_category),style=muted,color=DialogMuted)
                               PerunChips(listOf(uiText(R.string.nt_nb_gdacs_category_off))+(1..5).map { uiText(R.string.events_tc_category,it) },gdacsCat.coerceIn(0,5),{ gdacsCat=it })

@@ -329,9 +329,9 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
 /** The type of a GDACS rule. */
 internal fun gdacsRuleType(metric: String): GdacsType? = when (metric) {
     NearbyRules.GdacsVolcano ->GdacsType.Volcano; NearbyRules.GdacsFlood ->GdacsType.Flood; NearbyRules.GdacsCyclone ->GdacsType.Cyclone; else ->null }
-internal fun gdacsThreshold(level: Int,category: Int): Double = (level.coerceIn(1,2)+10*category.coerceIn(0,5)).toDouble()
-/** Minimum level of a rule: 1 orange, 2 red. */
-internal fun gdacsRuleLevel(r: NotifyRule): Int = (r.threshold.roundToInt()%10).coerceIn(1,2)
+internal fun gdacsThreshold(level: Int,category: Int): Double = (level.coerceIn(0,2)+10*category.coerceIn(0,5)).toDouble()
+/** Minimum level of a rule: 0 green, 1 orange, 2 red. */
+internal fun gdacsRuleLevel(r: NotifyRule): Int = (r.threshold.roundToInt()%10).coerceIn(0,2)
 /** Category of a cyclone rule, 0 when off. */
 internal fun gdacsRuleCategory(r: NotifyRule): Int = (r.threshold.roundToInt()/10).coerceIn(0,5)
 /** The category of a cyclone as a number (Saffir-Simpson from km/h), 0 below the first one or without the wind. */
