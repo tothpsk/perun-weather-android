@@ -1156,7 +1156,7 @@ private val DialogEdge=Color(0xFF4B586C)
     if(adding || dialogRule!=null) RuleDialog(dialogRule,units,gas,locations,onDismiss={ adding=false;editing=null },onSave={ rule ->
         val list=if(s.rules.any { it.id==rule.id }) s.rules.map { if(it.id==rule.id) rule else it } else s.rules+rule
         val ed=p.edit();p.all.keys.filter { it.startsWith("rule_"+rule.id) }.forEach { ed.remove(it) };ed.apply()
-        Notifier.writeRules(p,list);Notifier.syncRuleNotifications(context,rule.id);adding=false;editing=null;edit(true) { }
+        Notifier.writeRules(p,list);Notifier.syncRuleNotifications(context,rule.id);if(Notifier.isNearby(rule.metric)) BackgroundRefresh.refreshNow(context);adding=false;editing=null;edit(true) { }
     })
 }
 

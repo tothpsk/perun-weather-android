@@ -4,6 +4,15 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Nearby events, GDACS: Zoom in on the map and a tap on a card fly closer to a volcano and a flood; a tropical cyclone keeps the wide view of its track.
+- Notifications, Nearby events: a rule that is added or changed is checked at once, so an event that already fulfils it is announced without waiting for the next background refresh.
+
+### Fixed
+
+- Sun and Moon widget: at sunrise and sunset the Sun comes up from behind the horizon, as on the tile of Now, instead of showing its lower half under it.
+
 ## [1.7.1] - 2026-12-23
 
 ### Added
