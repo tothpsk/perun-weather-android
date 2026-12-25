@@ -4,6 +4,12 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Changed
+
+- Storms nearby: a shorter left side - the distance with the direction, the movement as an arrow with the speed in the wind unit, the arrival as a highlighted label and the lightning count with a bolt.
+- Storms nearby: the arrival counts from the edge of the cell (its radius from the area of LibreWXR), not from its centre.
+- Storms nearby: the radar shows where the main cell will be in 15, 30 and 45 minutes, and draws the main cell by its area.
+
 ## [1.7.1] - 2026-12-23
 
 ### Added

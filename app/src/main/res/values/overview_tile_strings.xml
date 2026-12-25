@@ -2,7 +2,7 @@
 <resources>
     <string name="unit_km" translatable="false">km</string>
     <string name="storm_cell_bearing">Búrková cela na %1$s</string>
-    <string name="storm_help_direction">„Búrková cela na JZ“ určuje, kde cela leží vzhľadom na teba. „Pohyb na SV“ určuje, kam sa cela presúva. Odhad príchodu znamená priblíženie do 8 km pri zachovaní aktuálneho pohybu počas najbližšej hodiny.</string>
+    <string name="storm_help_direction">„Búrková cela na JZ“ určuje, kde cela leží vzhľadom na teba. „Pohyb na SV“ určuje, kam sa cela presúva. Odhad príchodu znamená priblíženie okraja cely do 8 km pri zachovaní aktuálneho pohybu počas najbližšej hodiny.</string>
     <string name="sea_temp_cold">Studená</string>
     <string name="sea_temp_cold_range">menej ako 10 °C</string>
     <string name="sea_temp_cool">Chladná</string>

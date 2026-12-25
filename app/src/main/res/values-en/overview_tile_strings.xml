@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="storm_cell_bearing">"Storm cell to the %1$s"</string>
-    <string name="storm_help_direction">"“Storm cell to the SW” tells where the cell lies relative to you. “Moving NE” tells where the cell is travelling to. Estimated arrival means getting within 8 km if the current movement continues during the next hour."</string>
+    <string name="storm_help_direction">"“Storm cell to the SW” tells where the cell lies relative to you. “Moving NE” tells where the cell is travelling to. Estimated arrival means the edge of the cell getting within 8 km if the current movement continues during the next hour."</string>
     <string name="sea_temp_cold">"Cold"</string>
     <string name="sea_temp_cold_range">"less than 10 °C"</string>
     <string name="sea_temp_cool">"Cool"</string>
