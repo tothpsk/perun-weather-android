@@ -297,10 +297,10 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
             val len=hypot(ex,ey)
             if(len>range*1.02) { ex*=range*1.02/len;ey*=range*1.02/len }
             val a=xy(main.dx,main.dy);val b=xy(ex,ey)
-            drawLine(ForecastMuted.copy(alpha=.5f),a,b,1.dp.toPx(),pathEffect=dash)
+            drawLine(ForecastMuted.copy(alpha=.8f),a,b,1.6.dp.toPx(),pathEffect=dash)
             val angle=atan2((b.y-a.y).toDouble(),(b.x-a.x).toDouble())
-            val head=5.dp.toPx()
-            for(side in listOf(-0.5,0.5)) drawLine(ForecastMuted.copy(alpha=.7f),b,Offset(b.x-(head*cos(angle+side)).toFloat(),b.y-(head*sin(angle+side)).toFloat()),1.4.dp.toPx())
+            val head=6.dp.toPx()
+            for(side in listOf(-0.5,0.5)) drawLine(ForecastMuted.copy(alpha=.7f),b,Offset(b.x-(head*cos(angle+side)).toFloat(),b.y-(head*sin(angle+side)).toFloat()),2.dp.toPx())
             // Where the cell will be in 15, 30 and 45 minutes, fading with the time.
             for((t,alpha) in listOf(15 to .75f,30 to .55f,45 to .35f)) {
                 val px=main.dx+main.speed*t/60*sin(main.heading*PI/180);val py=main.dy+main.speed*t/60*cos(main.heading*PI/180)
@@ -343,7 +343,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     val near=s.strikes?.count { it.dist<=25 } ?: 0
     val dot=if(near>0) Color(0xFFFF7043) else Color(0xFFFFB74D)
     OutlinedCard(
-        Modifier.fillMaxWidth().height(218.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
+        Modifier.fillMaxWidth().height(180.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -361,6 +361,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         HelpRow(Color(0xFFEF0F02),uiText(R.string.storm_cell_intense),uiText(R.string.storm_cell_intense_note))
                         HelpRow(Color(0xFFE400B1),uiText(R.string.storm_cell_extreme),uiText(R.string.storm_cell_extreme_note))
                         HelpText(uiText(R.string.storm_help_direction))
+                        HelpText(uiText(R.string.storm_help_strikes))
                     })
                 }
                 TileTitle(uiText(R.string.ui_burky_v_okoli_60c0371d))
@@ -372,20 +373,23 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                 Column(Modifier.weight(1f).align(Alignment.CenterVertically),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     if(main!=null) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=main.dist.roundToInt().toString()+" "+uiText(R.string.unit_km)+", "+uiText(R.string.storm_cell_bearing,cardinal(main.bearing)) },verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                         Text(main.dist.roundToInt().toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
-                        Text(uiText(R.string.unit_km)+" "+cardinal(main.bearing),color=ForecastMuted,fontSize=13.sp,maxLines=1)
+                        Text(uiText(R.string.storm_cell_km_to,cardinal(main.bearing)),color=ForecastMuted,fontSize=13.sp,maxLines=1)
                     } else Text(if(s.cells!=null) uiText(R.string.ui_bez_burkovych_buniek_07125c80) else "—",fontSize=18.sp,fontWeight=FontWeight.SemiBold)
-                    if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) Text(ncArrow(main.heading)+" "+overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0),Modifier.semantics { contentDescription=uiText(R.string.ui_pohyb_na_920fce15)+cardinal(main.heading)+", "+overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0) },fontSize=15.sp,maxLines=1)
+                    if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=uiText(R.string.ui_pohyb_na_920fce15)+cardinal(main.heading)+", "+overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text(ncArrow(main.heading),fontSize=19.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                        Text(overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0),fontSize=15.sp,maxLines=1)
+                    }
                     if(main?.eta!=null) Text(
                         if(main.eta==0) uiText(R.string.ui_uz_je_pri_vas_f67eeb25) else uiText(R.string.ui_pri_vas_o_value_min_84402b5d, main.eta),
                         Modifier.background(Color(0x38FF8B00),RoundedCornerShape(50)).border(1.dp,Color(0xFFFF8B00),RoundedCornerShape(50)).padding(horizontal=8.dp,vertical=2.dp),
                         fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFFFFB74D),maxLines=1,
                     )
                     Row(Modifier.semantics(mergeDescendants=true) { contentDescription=uiText(R.string.ui_blesky_do_25_km_62a7ba5c)+(s.strikes?.count { it.dist<=25 }?.toString() ?: "—") },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                        Canvas(Modifier.size(12.dp)) { ncBolt(center,1.2.dp.toPx(),Color(0xFFFFE14D)) }
+                        Canvas(Modifier.size(18.dp)) { ncBolt(center,1.9.dp.toPx(),Color(0xFFFFE14D)) }
                         Text(s.strikes?.count { it.dist<=25 }?.toString() ?: "—",fontSize=14.sp,maxLines=1)
                     }
                 }
-                if(main!=null || !s.strikes.isNullOrEmpty()) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),176.dp)
+                if(main!=null || !s.strikes.isNullOrEmpty()) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),136.dp)
             }
         }
     }
