@@ -54,8 +54,6 @@ internal val NcPalette="009f9f 009e9e 009d99 009a8c 009573 008c4b 008c4a 009047 
 private fun ncColor(r:Double)=when { r>=7.6->Color(0xFFEF5350);r>=2.5->Color(0xFFFFCA28);r>=0.5->Color(0xFF66BB6A);r>=0.1->Color(0xFFA5D6A7);else->Color(0xFF2A3446) }
 private fun ncIntensity(r:Double)=when { r>=7.6->uiText(R.string.ui_silne_zrazky_208eb2db);r>=2.5->uiText(R.string.ui_mierne_zrazky_beedc2e1);r>=0.5->uiText(R.string.ui_slabe_zrazky_135b3ccf);r>=0.1->uiText(R.string.ui_velmi_slabe_zrazky_aa3f54f0);else->uiText(R.string.ui_bez_zrazok_2da018fe) }
 private fun ncClock(t:Instant?,z:ZoneId)=t?.atZone(z)?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "—"
-// The direction of the movement as one of eight arrows, the way it goes on a map with the north up.
-private fun ncArrow(heading:Double)=listOf("↑","↗","→","↘","↓","↙","←","↖")[(((heading%360+360)%360+22.5)/45).toInt()%8]
 private fun ncJson(url:String)=JSONObject(String(fetchBytes(url),Charsets.UTF_8))
 internal suspend fun <T> ncTry(block:suspend ()->T):T? = try { block() } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
 
@@ -267,7 +265,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     val maxD=max(main?.dist ?: 0.0,shown.maxOfOrNull { it.dist } ?: 0.0)
     val range=listOf(25.0,50.0,100.0).firstOrNull { maxD*1.2<=it } ?: 100.0
     Canvas(Modifier.size(dimension).semantics { contentDescription=uiText(R.string.ui_burkove_bunky_a_blesky_voci_lokalite_sever_je_hore_mierka_62f9f97f, range.toInt()) }) {
-        val center=Offset(size.width/2,size.height/2);val radius=size.width*.40f
+        val center=Offset(size.width/2,size.height/2);val radius=size.width*.48f
         val dash=PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(),3.dp.toPx()))
         fun xy(dx:Double,dy:Double)=Offset(center.x+(dx/range*radius).toFloat(),center.y-(dy/range*radius).toFloat())
         fun color(c:NcCell)=if(c.dbz.isFinite()) Color(0xFF000000 or NcPalette[(c.dbz.roundToInt()-10).coerceIn(0,NcPalette.lastIndex)].toLong()) else ForecastMuted
@@ -281,7 +279,8 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         drawCircle(NcEdge,radius,center,style=Stroke(1.dp.toPx()))
         drawCircle(NcEdge,radius/2,center,style=Stroke(1.dp.toPx(),pathEffect=dash))
         val north=measurer.measure(uiText(R.string.ui_s_8de0b3c4),TextStyle(color=Color(0xFFE8EAF0),fontSize=12.sp,fontWeight=FontWeight.Bold))
-        drawText(north,topLeft=Offset(center.x-north.size.width/2f,center.y-radius-north.size.height-1.dp.toPx()))
+        // The N inside the radar, as on the widget, so that the radar can fill the height of the tile.
+        drawText(north,topLeft=Offset(center.x-north.size.width/2f,center.y-radius+2.dp.toPx()))
         val scale=measurer.measure(uiText(R.string.ui_value_km_d66a9de4, range.toInt()),TextStyle(color=ForecastMuted,fontSize=11.sp))
         drawText(scale,topLeft=Offset(0f,center.y+radius-scale.size.height))
         cells.take(6).filter { it.dist<=range*1.05 }.forEach {
@@ -343,7 +342,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     val near=s.strikes?.count { it.dist<=25 } ?: 0
     val dot=if(near>0) Color(0xFFFF7043) else Color(0xFFFFB74D)
     OutlinedCard(
-        Modifier.fillMaxWidth().height(180.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
+        Modifier.fillMaxWidth().height(192.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -376,7 +375,8 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         Text(uiText(R.string.storm_cell_km_to,cardinal(main.bearing)),color=ForecastMuted,fontSize=13.sp,maxLines=1)
                     } else Text(if(s.cells!=null) uiText(R.string.ui_bez_burkovych_buniek_07125c80) else "—",fontSize=18.sp,fontWeight=FontWeight.SemiBold)
                     if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=uiText(R.string.ui_pohyb_na_920fce15)+cardinal(main.heading)+", "+overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                        Text(ncArrow(main.heading),fontSize=19.sp,fontWeight=FontWeight.Bold,maxLines=1)
+                        // The arrow of the wind tile turned to where the cell moves; TkDirectionArrow takes the direction it comes from.
+                        TkDirectionArrow(main.heading+180,Color(0xFFE8EAF0),18.dp,"")
                         Text(overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0),fontSize=15.sp,maxLines=1)
                     }
                     if(main?.eta!=null) Text(
@@ -389,7 +389,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         Text(s.strikes?.count { it.dist<=25 }?.toString() ?: "—",fontSize=14.sp,maxLines=1)
                     }
                 }
-                if(main!=null || !s.strikes.isNullOrEmpty()) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),136.dp)
+                if(main!=null || !s.strikes.isNullOrEmpty()) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),146.dp)
             }
         }
     }
