@@ -265,7 +265,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     val maxD=max(main?.dist ?: 0.0,shown.maxOfOrNull { it.dist } ?: 0.0)
     val range=listOf(25.0,50.0,100.0).firstOrNull { maxD*1.2<=it } ?: 100.0
     Canvas(Modifier.size(dimension).semantics { contentDescription=uiText(R.string.ui_burkove_bunky_a_blesky_voci_lokalite_sever_je_hore_mierka_62f9f97f, range.toInt()) }) {
-        val center=Offset(size.width/2,size.height/2);val radius=size.width*.48f
+        val center=Offset(size.width/2,size.height/2);val radius=size.width/2-1.dp.toPx()
         val dash=PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(),3.dp.toPx()))
         fun xy(dx:Double,dy:Double)=Offset(center.x+(dx/range*radius).toFloat(),center.y-(dy/range*radius).toFloat())
         fun color(c:NcCell)=if(c.dbz.isFinite()) Color(0xFF000000 or NcPalette[(c.dbz.roundToInt()-10).coerceIn(0,NcPalette.lastIndex)].toLong()) else ForecastMuted
@@ -347,7 +347,9 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
         // The radar sits outside the layout of the title: 12 dp from the right and 10 dp from the bottom, as the bars of the nowcast.
-        Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The radar fills the height of the tile except for the same 10 dp above and below.
+        val radarSize=maxHeight-20.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 TileDot(dot,uiText(R.string.ui_burky_v_okoli_60c0371d),false,if(near>0) uiText(R.string.ui_blesky_do_25_km_ce2c4ebd) else uiText(R.string.ui_burkova_bunka_v_okoli_ed6921f4)) {
@@ -369,7 +371,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                 TileTitle(uiText(R.string.ui_burky_v_okoli_60c0371d))
             }
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(start=12.dp,end=188.dp,bottom=6.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(start=12.dp,end=radarSize+20.dp,bottom=6.dp),
                 verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp),
             ) {
                 Column(Modifier.weight(1f).align(Alignment.CenterVertically),verticalArrangement=Arrangement.spacedBy(4.dp)) {
@@ -394,7 +396,7 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                 }
             }
         }
-        if(main!=null || !s.strikes.isNullOrEmpty()) Box(Modifier.align(Alignment.BottomEnd).padding(end=12.dp,bottom=10.dp)) { NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),168.dp) }
+        if(main!=null || !s.strikes.isNullOrEmpty()) Box(Modifier.align(Alignment.BottomEnd).padding(end=12.dp,bottom=10.dp)) { NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),radarSize) }
         }
     }
 }
