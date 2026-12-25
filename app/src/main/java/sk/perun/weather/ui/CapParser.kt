@@ -95,6 +95,9 @@ internal fun capAreaKeys(area: CapArea): Set<String> {
 
 private val ActiveTypes = setOf("Alert", "Update", "Cancel")
 
+/** A tsunami warning by the name of its event: it is geophysical rather than meteorological, but it is a warning of the app all the same. */
+internal fun CapInfo.isTsunami(): Boolean = event.isNotBlank() && alertHazard(event) == AlertHazard.Tsunami
+
 /**
  * The meteorological warnings of a message for one place. Language versions with the same validity and the same
  * areas form one warning; the areas are compared by their keys because their names are translated.
@@ -106,7 +109,7 @@ internal fun CapMessage.toUnified(source: AlertSourceRef, areaMatches: (CapArea)
     class Version(val info: CapInfo, val areas: List<CapArea>, val start: Instant, val expires: Instant)
     val groups = linkedMapOf<String, MutableList<Version>>()
     for (info in infos) {
-        if (info.categories.none { it == "Met" }) continue
+        if (info.categories.none { it == "Met" } && !info.isTsunami()) continue
         val matched = info.areas.filter(areaMatches)
         if (matched.isEmpty()) continue
         val start = info.onset ?: info.effective ?: sent ?: continue
