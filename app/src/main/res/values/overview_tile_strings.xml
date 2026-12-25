@@ -4,6 +4,8 @@
     <string name="storm_cell_bearing">Búrková cela na %1$s</string>
     <string name="storm_cell_km_to">km na %1$s</string>
     <string name="storm_help_strikes">Číslo pri blesku je počet bleskov za posledných 30 minút do 25 km od lokality.</string>
+    <string name="storm_no_cells_strikes">Búrka pri vás</string>
+    <string name="storm_help_radar">Búrkové bunky sa zisťujú len z radarových údajov. Tam, kde radar nie je, dlaždica ukáže iba blesky.</string>
     <string name="storm_help_direction">„Búrková cela na JZ“ určuje, kde cela leží vzhľadom na teba. „Pohyb na SV“ určuje, kam sa cela presúva. Odhad príchodu znamená priblíženie okraja cely do 8 km pri zachovaní aktuálneho pohybu počas najbližšej hodiny.</string>
     <string name="sea_temp_cold">Studená</string>
     <string name="sea_temp_cold_range">menej ako 10 °C</string>

@@ -281,9 +281,12 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         val north=measurer.measure(uiText(R.string.ui_s_8de0b3c4),TextStyle(color=Color(0xFFE8EAF0),fontSize=12.sp,fontWeight=FontWeight.Bold))
         // The N inside the radar, as on the widget, so that the radar can fill the height of the tile.
         drawText(north,topLeft=Offset(center.x-north.size.width/2f,center.y-radius+2.dp.toPx()))
-        val scale=measurer.measure(uiText(R.string.ui_value_km_d66a9de4, range.toInt()),TextStyle(color=ForecastMuted,fontSize=11.sp))
-        // The scale left of the radar, beside its lower edge.
-        drawText(scale,topLeft=Offset(-scale.size.width-4.dp.toPx(),center.y+radius-scale.size.height))
+        val scale=measurer.measure(uiText(R.string.ui_value_km_d66a9de4, range.toInt()),TextStyle(color=ForecastMuted,fontSize=10.sp))
+        val half=measurer.measure((range/2).roundToInt().toString(),TextStyle(color=ForecastMuted,fontSize=10.sp))
+        // The scale inside the radar at the lower right, as on the widget: the range of the outer ring and the number of the dashed one.
+        val p1=Offset(center.x+.82f*radius,center.y+.57f*radius);val p2=Offset(center.x+.41f*radius,center.y+.285f*radius)
+        drawText(scale,topLeft=Offset(p1.x-scale.size.width-2.dp.toPx(),p1.y-scale.size.height-2.dp.toPx()))
+        drawText(half,topLeft=Offset(p2.x-half.size.width-2.dp.toPx(),p2.y-half.size.height-2.dp.toPx()))
         cells.take(6).filter { it.dist<=range*1.05 }.forEach {
             if(it===main) {
                 // The main cell by its area, with a soft glow; at least the former 7 dp.
@@ -346,10 +349,6 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         Modifier.fillMaxWidth().height(192.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
-        // The radar sits outside the layout of the title: 12 dp from the right and 10 dp from the bottom, as the bars of the nowcast.
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-        // The radar fills the height of the tile except for the same 10 dp above and below.
-        val radarSize=maxHeight-20.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 TileDot(dot,uiText(R.string.ui_burky_v_okoli_60c0371d),false,if(near>0) uiText(R.string.ui_blesky_do_25_km_ce2c4ebd) else uiText(R.string.ui_burkova_bunka_v_okoli_ed6921f4)) {
@@ -366,19 +365,20 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         HelpRow(Color(0xFFE400B1),uiText(R.string.storm_cell_extreme),uiText(R.string.storm_cell_extreme_note))
                         HelpText(uiText(R.string.storm_help_direction))
                         HelpText(uiText(R.string.storm_help_strikes))
+                        HelpText(uiText(R.string.storm_help_radar))
                     })
                 }
                 TileTitle(uiText(R.string.ui_burky_v_okoli_60c0371d))
             }
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(start=12.dp,end=radarSize+20.dp,bottom=6.dp),
+                Modifier.weight(1f).fillMaxWidth().padding(start=12.dp,end=12.dp,bottom=10.dp),
                 verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp),
             ) {
                 Column(Modifier.weight(1f).align(Alignment.CenterVertically),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     if(main!=null) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=main.dist.roundToInt().toString()+" "+uiText(R.string.unit_km)+", "+uiText(R.string.storm_cell_bearing,cardinal(main.bearing)) },verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                         Text(main.dist.roundToInt().toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                         Text(uiText(R.string.storm_cell_km_to,cardinal(main.bearing)),color=ForecastMuted,fontSize=13.sp,maxLines=1)
-                    } else Text(if(s.cells!=null) uiText(R.string.ui_bez_burkovych_buniek_07125c80) else "—",fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                    } else Text(if(s.cells==null) "—" else if(near>0) uiText(R.string.storm_no_cells_strikes) else uiText(R.string.ui_bez_burkovych_buniek_07125c80),fontSize=18.sp,fontWeight=FontWeight.SemiBold)
                     if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=uiText(R.string.ui_pohyb_na_920fce15)+cardinal(main.heading)+", "+overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         // The arrow of the wind tile turned to where the cell moves; TkDirectionArrow takes the direction it comes from.
                         TkDirectionArrow(main.heading+180,Color(0xFFE8EAF0),18.dp,"")
@@ -394,9 +394,9 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         Text(s.strikes?.count { it.dist<=25 }?.toString() ?: "—",fontSize=14.sp,maxLines=1)
                     }
                 }
+                // The radar below the title fills the rest of the height: 12 dp from the right and 10 dp from the bottom, as the bars of the nowcast.
+                if(main!=null || !s.strikes.isNullOrEmpty()) BoxWithConstraints(Modifier.fillMaxHeight()) { NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),maxHeight) }
             }
-        }
-        if(main!=null || !s.strikes.isNullOrEmpty()) Box(Modifier.align(Alignment.BottomEnd).padding(end=12.dp,bottom=10.dp)) { NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),radarSize) }
         }
     }
 }

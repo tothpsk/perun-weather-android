@@ -10,6 +10,7 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 - Storms nearby: the arrival counts from the edge of the cell (its radius from the area of LibreWXR), not from its centre.
 - Storms nearby: the radar shows where the main cell will be in 15, 30 and 45 minutes, and draws the main cell by its area.
 - Storms nearby: a lower tile with a smaller radar, a bolt as large as on the radar, a bolder movement arrow and the distance as "km to S"; the help explains the lightning count (the last 30 minutes, within 25 km).
+- Storms nearby: the radar sits below the title with the scale inside it; with lightning within 25 km but no storm cell the tile says that a storm is near you, and the help explains that cells need a radar.
 
 ## [1.7.1] - 2026-12-23
 
