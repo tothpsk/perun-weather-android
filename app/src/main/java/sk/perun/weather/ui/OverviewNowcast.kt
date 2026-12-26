@@ -16,6 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -346,10 +349,10 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     val near=s.strikes?.count { it.dist<=25 } ?: 0
     val dot=if(near>0) Color(0xFFFF7043) else Color(0xFFFFB74D)
     OutlinedCard(
-        Modifier.fillMaxWidth().height(192.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
+        Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth()) {
             Row(Modifier.padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 TileDot(dot,uiText(R.string.ui_burky_v_okoli_60c0371d),false,if(near>0) uiText(R.string.ui_blesky_do_25_km_ce2c4ebd) else uiText(R.string.ui_burkova_bunka_v_okoli_ed6921f4)) {
                     onHelp(HelpSpec(uiText(R.string.ui_burky_v_okoli_60c0371d)) {
@@ -370,11 +373,21 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                 }
                 TileTitle(uiText(R.string.ui_burky_v_okoli_60c0371d))
             }
+            // The text is always as tall as its four rows (an invisible template), fewer rows are centred on it; the radar is that tall.
+            var textHeight by remember { mutableStateOf(0.dp) }
+            val density=androidx.compose.ui.platform.LocalDensity.current
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(start=12.dp,end=12.dp,bottom=10.dp),
-                verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,bottom=10.dp),
+                verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f).align(Alignment.CenterVertically),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1f).onSizeChanged { textHeight=with(density) { it.height.toDp() } },contentAlignment=Alignment.CenterStart) {
+                Column(Modifier.alpha(0f).clearAndSetSemantics {},verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text("00",fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) { Spacer(Modifier.size(18.dp));Text("00",fontSize=15.sp,maxLines=1) }
+                    Text("00",Modifier.padding(horizontal=8.dp,vertical=2.dp),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) { Spacer(Modifier.size(18.dp));Text("00",fontSize=14.sp,maxLines=1) }
+                }
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     if(main!=null) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=main.dist.roundToInt().toString()+" "+uiText(R.string.unit_km)+", "+uiText(R.string.storm_cell_bearing,cardinal(main.bearing)) },verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
                         Text(main.dist.roundToInt().toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
                         Text(uiText(R.string.storm_cell_km_to,cardinal(main.bearing)),color=ForecastMuted,fontSize=13.sp,maxLines=1)
@@ -394,8 +407,9 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         Text(s.strikes?.count { it.dist<=25 }?.toString() ?: "—",fontSize=14.sp,maxLines=1)
                     }
                 }
-                // The radar below the title fills the rest of the height: 12 dp from the right and 10 dp from the bottom, as the bars of the nowcast.
-                if(main!=null || !s.strikes.isNullOrEmpty()) BoxWithConstraints(Modifier.fillMaxHeight()) { NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),maxHeight) }
+                }
+                // The radar as tall as the text: 12 dp from the right and 10 dp from the bottom, as the bars of the nowcast.
+                if((main!=null || !s.strikes.isNullOrEmpty()) && textHeight>0.dp) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),textHeight)
             }
         }
     }
