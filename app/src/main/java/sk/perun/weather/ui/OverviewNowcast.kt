@@ -262,11 +262,16 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     drawPath(bolt,color)
 }
 
+/** The range of the outer ring of the radar: 25, 50 or 100 km, with room around the farthest shown cell or strike. */
+internal fun ncRange(cells:List<NcCell>,strikes:List<NcStrike>):Double {
+    val maxD=max(cells.firstOrNull()?.dist ?: 0.0,strikes.take(80).maxOfOrNull { it.dist } ?: 0.0)
+    return listOf(25.0,50.0,100.0).firstOrNull { maxD*1.2<=it } ?: 100.0
+}
+
 @Composable private fun NcRadarCanvas(cells:List<NcCell>,strikes:List<NcStrike>,dimension:Dp,phase:Float,flash:Float,sweep:Float,animate:Boolean) {
     val measurer=rememberTextMeasurer()
     val main=cells.firstOrNull();val shown=strikes.take(80)
-    val maxD=max(main?.dist ?: 0.0,shown.maxOfOrNull { it.dist } ?: 0.0)
-    val range=listOf(25.0,50.0,100.0).firstOrNull { maxD*1.2<=it } ?: 100.0
+    val range=ncRange(cells,strikes)
     Canvas(Modifier.size(dimension).semantics { contentDescription=uiText(R.string.ui_burkove_bunky_a_blesky_voci_lokalite_sever_je_hore_mierka_62f9f97f, range.toInt()) }) {
         val center=Offset(size.width/2,size.height/2);val radius=size.width/2-1.dp.toPx()
         val dash=PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(),3.dp.toPx()))
@@ -284,12 +289,6 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         val north=measurer.measure(uiText(R.string.ui_s_8de0b3c4),TextStyle(color=Color(0xFFE8EAF0),fontSize=12.sp,fontWeight=FontWeight.Bold))
         // The N inside the radar, as on the widget, so that the radar can fill the height of the tile.
         drawText(north,topLeft=Offset(center.x-north.size.width/2f,center.y-radius+2.dp.toPx()))
-        val scale=measurer.measure(uiText(R.string.ui_value_km_d66a9de4, range.toInt()),TextStyle(color=ForecastMuted,fontSize=10.sp))
-        val half=measurer.measure((range/2).roundToInt().toString(),TextStyle(color=ForecastMuted,fontSize=10.sp))
-        // The scale inside the radar at the lower right, as on the widget: the range of the outer ring and the number of the dashed one.
-        val p1=Offset(center.x+.82f*radius,center.y+.57f*radius);val p2=Offset(center.x+.41f*radius,center.y+.285f*radius)
-        drawText(scale,topLeft=Offset(p1.x-scale.size.width-2.dp.toPx(),p1.y-scale.size.height-2.dp.toPx()))
-        drawText(half,topLeft=Offset(p2.x-half.size.width-2.dp.toPx(),p2.y-half.size.height-2.dp.toPx()))
         cells.take(6).filter { it.dist<=range*1.05 }.forEach {
             if(it===main) {
                 // The main cell by its area, with a soft glow; at least the former 7 dp.
@@ -353,7 +352,8 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
         Column(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
+            val radarShown=s.cells?.firstOrNull()!=null || !s.strikes.isNullOrEmpty()
+            Row(Modifier.fillMaxWidth().padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 TileDot(dot,uiText(R.string.ui_burky_v_okoli_60c0371d),false,if(near>0) uiText(R.string.ui_blesky_do_25_km_ce2c4ebd) else uiText(R.string.ui_burkova_bunka_v_okoli_ed6921f4)) {
                     onHelp(HelpSpec(uiText(R.string.ui_burky_v_okoli_60c0371d)) {
                         HelpText(uiText(R.string.ui_burkove_bunky_a_blesky_v_okoli_100_km_pismeno_s_oznacuje_s_70b50c90))
@@ -372,6 +372,9 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                     })
                 }
                 TileTitle(uiText(R.string.ui_burky_v_okoli_60c0371d))
+                Spacer(Modifier.weight(1f))
+                // The scale of the radar's outer ring, above its right edge: inside the radar it took room.
+                if(radarShown) Text(uiText(R.string.ui_value_km_d66a9de4,ncRange(s.cells.orEmpty(),s.strikes.orEmpty()).toInt()),Modifier.padding(end=12.dp),color=ForecastMuted,fontSize=12.sp,maxLines=1)
             }
             // The text is always as tall as its four rows (an invisible template), fewer rows are centred on it; the radar is that tall.
             var textHeight by remember { mutableStateOf(0.dp) }
