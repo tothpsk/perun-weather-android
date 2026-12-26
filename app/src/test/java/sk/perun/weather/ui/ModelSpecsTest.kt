@@ -5,9 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ModelSpecsTest {
+class ModelSpecsTest : ResourceStringsTestBase() {
+    private val ids get()=LocationModelCatalogue.weather.map { it.id }.filter { it!="best_match" }
+
     @Test fun everyModelHasItsSpec() {
-        assertEquals(emptyList<String>(),LocationModelCatalogue.weather.map { it.id }.filter { it!="best_match" && ModelSpecs.of(it)==null })
+        assertEquals(emptyList<String>(),ids.filter { ModelSpecs.of(it)==null })
+        assertTrue(ids.all { ModelSpecs.of(it)!!.hours>0 })
     }
 
     @Test fun regionalModelsOfAPlace() {
@@ -19,9 +22,26 @@ class ModelSpecsTest {
         assertEquals(km.sorted(),km)
     }
 
-    @Test fun globalModelsAreTheRest() {
-        val g=ModelSpecs.global().map { it.id }
-        assertFalse("best_match" in g); assertFalse("dwd_icon_d2" in g); assertTrue("ecmwf_ifs" in g); assertTrue("dwd_icon_seamless" in g)
-        assertEquals(LocationModelCatalogue.weather.size-1,g.size+LocationModelCatalogue.weather.count { ModelSpecs.of(it.id)?.regional==true })
+    @Test fun modelsNoLongerUpdatedAreNeverRecommended() {
+        val stale=ids.filter { ModelSpecs.of(it)!!.stale }
+        assertTrue("geosphere_arome_austria" in stale)
+        assertTrue(stale.none { it in ModelSpecs.regionalFor(48.15,17.11).map { m->m.id } })
+        val global=ModelSpecs.global(48.15,17.11).map { it.id }
+        assertTrue("geosphere_arome_austria" in global)
+        assertEquals(global.filter { it in stale },global.takeLast(stale.size).filter { it in stale })
+    }
+
+    @Test fun everyModelIsInExactlyOneSection() {
+        val regional=ModelSpecs.regionalFor(49.06,20.30).map { it.id }
+        val global=ModelSpecs.global(49.06,20.30).map { it.id }
+        assertTrue(regional.intersect(global.toSet()).isEmpty())
+        assertEquals(ids.toSet(),(regional+global).toSet())
+        assertTrue("ncep_hrrr_conus" in global)
+    }
+
+    @Test fun specTextHasHoursAndDays() {
+        assertTrue(modelSpecText("dwd_icon_d2_ruc_native")!!.contains("27"))
+        assertTrue(modelSpecText("ecmwf_ifs")!!.contains("15"))
+        assertTrue(modelSpecText("geosphere_arome_austria")!!.isNotBlank())
     }
 }

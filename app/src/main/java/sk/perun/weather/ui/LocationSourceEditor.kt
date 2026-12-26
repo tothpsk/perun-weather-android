@@ -126,7 +126,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                         ModelChoiceRow(m.label,modelSpecText(m.id),weather==m.id,controller.statusOf(m.id)==ModelStatus.Checking) {note=null;weather=m.id;controller.check(m.id,false)}
                     }
                     ModelGroupHeading(uiText(R.string.model_group_global))
-                    ModelSpecs.global().forEach {m->
+                    ModelSpecs.global(location.latitude,location.longitude).forEach {m->
                         ModelChoiceRow(m.label,modelSpecText(m.id),weather==m.id,weather==m.id && weatherStatus==ModelStatus.Checking) {note=null;weather=m.id;controller.check(m.id,false)}
                     }
                 }

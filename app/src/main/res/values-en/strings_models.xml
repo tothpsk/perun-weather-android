@@ -2,9 +2,11 @@
 <resources>
     <string name="model_spec">%1$s km · %2$s</string>
     <string name="model_spec_seamless">combination of models · %1$s</string>
+    <string name="model_hours">%1$s h</string>
+    <string name="model_stale">no longer updated</string>
     <string name="model_best_match_note">Combines the most suitable models for this location</string>
     <string name="model_group_regional">Regional models for this location</string>
-    <string name="model_group_global">Global models</string>
+    <string name="model_group_global">Global models and combinations</string>
     <plurals name="model_days">
         <item quantity="one">%s day</item>
         <item quantity="other">%s days</item>
