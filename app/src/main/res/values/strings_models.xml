@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="model_spec">%1$s km · %2$s</string>
+    <string name="model_spec_seamless">kombinácia modelov · %1$s</string>
+    <string name="model_best_match_note">Kombinuje najvhodnejšie modely pre túto lokalitu</string>
+    <string name="model_group_regional">Regionálne modely pre túto lokalitu</string>
+    <string name="model_group_global">Globálne modely</string>
+    <plurals name="model_days">
+        <item quantity="one">%s deň</item>
+        <item quantity="few">%s dni</item>
+        <item quantity="many">%s dňa</item>
+        <item quantity="other">%s dní</item>
+    </plurals>
+</resources>
