@@ -336,6 +336,8 @@ private fun restartApp(context:Context) {
             SettingsChoices(minLevel,levels,g.floodLevel) { GdacsSettings.write(prefs,g.copy(floodLevel=it)) }
             GdacsSwitch(stringResource(R.string.events_gdacs_set_current_only),g.floodCurrent) { GdacsSettings.write(prefs,g.copy(floodCurrent=it)) }
         }
+        GdacsSwitch(stringResource(R.string.alert_hazard_tsunami),g.tsunami) { GdacsSettings.write(prefs,g.copy(tsunami=it)) }
+        if (g.tsunami) SettingsChoices(minLevel,levels,g.tsunamiLevel) { GdacsSettings.write(prefs,g.copy(tsunamiLevel=it)) }
         GdacsSwitch(stringResource(R.string.events_gdacs_cyclone),g.cyclone) { GdacsSettings.write(prefs,g.copy(cyclone=it)) }
         if (g.cyclone) {
             SettingsChoices(minLevel,levels,g.cycloneLevel) { GdacsSettings.write(prefs,g.copy(cycloneLevel=it)) }
