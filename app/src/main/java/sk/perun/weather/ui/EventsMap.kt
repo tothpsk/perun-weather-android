@@ -79,7 +79,7 @@ internal fun fireMapItems(detections: List<FireDetection>,inside: Set<String>,no
 /** Marker radius of a disaster on the map in CSS pixels, the same for every alert level: the level is the colour of the fill, as the magnitude of an earthquake. */
 internal const val GdacsPx=8.0
 /** The path of the icon of a disaster type (24-unit box), the same as in the pills and cards. */
-internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD }
+internal fun gdacsGlyphD(t: GdacsType): String = when (t) { GdacsType.Volcano ->VolcanoGlyphD; GdacsType.Flood ->FloodGlyphD; GdacsType.Cyclone ->CycloneGlyphD; GdacsType.Tsunami ->TsunamiGlyphD }
 /**
  * The disasters for the page: those inside the radius in the colour of their alert level, the rest grey; drawn outside
  * before inside, weaker before stronger and older before newer, so a red event in the radius is on top.
@@ -91,7 +91,7 @@ internal fun gdacsMapItems(all: List<GdacsEvent>,inside: Set<String>,details: Ma
             .put("c",cssColor(argb)).put("in",e.id in inside).put("g",glyphOn(argb)).put("d",gdacsGlyphD(e.type))
             .also { o -> details[e.id]?.track?.takeIf { it.isNotEmpty() }?.let { t -> o.put("trk",JSONArray(t.map { s -> JSONArray(s.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
             .also { o -> details[e.id]?.points?.takeIf { it.size>=2 }?.let { p -> o.put("nm",gdacsTitle(e)).put("tp",gdacsPointsJson(p)) } }
-            .also { o -> areas[e.id]?.takeIf { it.isNotEmpty() }?.let { a -> o.put("area",JSONArray(a.map { r -> JSONArray(r.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
+            .also { o -> (areas[e.id] ?: e.tsunami?.rings)?.takeIf { it.isNotEmpty() }?.let { a -> o.put("area",JSONArray(a.map { r -> JSONArray(r.map { (la,lo) -> JSONArray().put(la).put(lo) }) })) } }
     }
 /** The track points for the page: [lat,lon,epoch s,actual,wind km/h,gust km/h,hPa,weakening,people], 0 for nothing. */
 internal fun gdacsPointsJson(points: List<GdacsTrackPoint>): JSONArray = JSONArray(points.map { p ->
@@ -176,7 +176,7 @@ internal fun firePopupJson(d: FireDetection,place: QuakePlace?,label: String,tim
 /** The popup of a disaster: the title with the muted country, the icon of its type in the colour of the alert level, then the type (unless it is the title) and the start. */
 internal fun gdacsPopupJson(e: GdacsEvent,time: String,tick: Int,place: QuakePlace?=null): String {
     // The type in the colour of the alert level, as "fire" in the colour of its age; left out when it is the title.
-    val type=uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) }
+    val type=e.tsunami?.event?.takeIf { it.isNotBlank() } ?: uiText(gdacsTypeName(e.type)).takeIf { it!=gdacsTitle(e,place) }
     return JSONObject().put("id",e.id).put("tick",tick).put("lat",e.latitude).put("lon",e.longitude).put("r",GdacsPx)
         .put("title",gdacsTitle(e,place)).put("country",popupCountry(gdacsTitle(e,place),gdacsPlaceLine(e,place)))
         .put("mag",type ?: "").put("sep",if (type==null) "" else " \u00B7 ").put("time",time)

@@ -113,9 +113,9 @@ class GdacsTest {
     @Test fun settingsDefaults() {
         val p=FakePrefs()
         assertEquals(GdacsSettings(1000,7,true,true,true),GdacsSettings.read(p))
-        assertEquals(setOf(GdacsType.Volcano,GdacsType.Flood,GdacsType.Cyclone),GdacsSettings.read(p).types)
-        GdacsSettings.write(p,GdacsSettings(1000,14,volcano=false,flood=true,cyclone=false))
-        assertEquals(GdacsSettings(1000,14,false,true,false),GdacsSettings.read(p))
+        assertEquals(setOf(GdacsType.Volcano,GdacsType.Flood,GdacsType.Cyclone,GdacsType.Tsunami),GdacsSettings.read(p).types)
+        GdacsSettings.write(p,GdacsSettings(1000,14,volcano=false,flood=true,cyclone=false,tsunami=false))
+        assertEquals(GdacsSettings(1000,14,false,true,false,tsunami=false),GdacsSettings.read(p))
         assertEquals(setOf(GdacsType.Flood),GdacsSettings.read(p).types)
         p.edit().putInt("gdacsDays",5).apply()
         assertEquals(7,GdacsSettings.read(p).days)

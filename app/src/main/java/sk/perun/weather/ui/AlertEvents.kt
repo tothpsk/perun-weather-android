@@ -211,7 +211,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         id.startsWith("S:") ->storms?.storm(id)?.let { NearbyItem.Lightning(it) }
         id.startsWith("D:") ->fires?.fireOf(id)?.let { NearbyItem.Fire(it) }
         id.startsWith("F:") ->fires?.fire(id)?.let { NearbyItem.Fire(it) }
-        id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:") ->disasters?.event(id)?.let { NearbyItem.Disaster(it) }
+        id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:") || id.startsWith("TW:") ->disasters?.event(id)?.let { NearbyItem.Disaster(it) }
         else ->quakes?.mapEvents?.firstOrNull { it.id==id }?.let { NearbyItem.Quake(it) }
     }
     fun open(item: NearbyItem?,zoom: Int?) { selected=item?.id; focus=MapFocus(item?.target(),zoom,focus.tick+1); if (item==null || item.id!=outside?.id) outside=null }
@@ -231,7 +231,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
     }
     // The detail of GDACS is slow: the opened disaster first, then the volcanoes (their VEI is the pill) and cyclones (their track) of the radius, three at a time.
     LaunchedEffect(disasters,selected,outside) {
-        val opened=listOfNotNull(selected?.let { disasters?.event(it) },(outside as? NearbyItem.Disaster)?.event)
+        val opened=listOfNotNull(selected?.let { disasters?.event(it) },(outside as? NearbyItem.Disaster)?.event).filter { it.type!=GdacsType.Tsunami }
         val wanted=(opened+disasters?.nearby.orEmpty().filter { it.type==GdacsType.Volcano || (it.type==GdacsType.Cyclone && disasters?.settings?.track!=false) }).distinctBy { it.id }
         val gate=Semaphore(3)
         val stamp=disasters?.fetched
@@ -268,7 +268,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
                     val place=f.fireOf(id)?.let { resolver.place(firePlacePoint(it)) }
                     firePopupJson(d,place,uiText(R.string.events_popup_fire),DetailTime.format(d.time.atZone(f.zone)),fireNow,tapTick)
                 } }
-                else if (id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:")) disasters?.let { g -> g.event(id)?.let { e -> gdacsPopupJson(e,DetailTime.format(e.from.atZone(g.zone)),tapTick,resolver.place(e.latitude to e.longitude)) } }
+                else if (id.startsWith("VO:") || id.startsWith("FL:") || id.startsWith("TC:") || id.startsWith("TW:")) disasters?.let { g -> g.event(id)?.let { e -> gdacsPopupJson(e,DetailTime.format(e.from.atZone(g.zone)),tapTick,resolver.place(e.latitude to e.longitude)) } }
                 else quakes?.let { d -> d.mapEvents.firstOrNull { it.id==id }?.let { e -> quakePopupJson(e,resolver.place(e.latitude to e.longitude),DetailTime.format(e.time.atZone(d.zone)),tapTick) } }
             }
             EventsMap(location,model,focus,popup,onTap={ id -> itemFor(id)?.let { item -> tapped=id; tapTick++; if (item.needsPlace()) resolver.want(item.placePoint()) } },
@@ -315,7 +315,7 @@ private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; 
         disasters?.takeIf { it.capped }?.let { Text(uiText(R.string.events_gdacs_capped),color=ForecastMuted,fontSize=12.sp) }
         disasters?.takeIf { it.missing.isNotEmpty() }?.let { d -> Text(uiText(R.string.events_gdacs_missing,d.missing.joinToString(", ") { uiText(gdacsTypeName(it)) }),color=ForecastMuted,fontSize=12.sp) }
         val fireSources=firesOn && fires!=null
-        val sources=quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null },EffisSource.takeIf { fireSources },FirmsSource.takeIf { fires!=null },GdacsSource.takeIf { disasters!=null })
+        val sources=quakes?.sources.orEmpty()+listOfNotNull(LibreWxrSource.takeIf { storms!=null || disasters?.all?.any { it.type==GdacsType.Tsunami }==true },EffisSource.takeIf { fireSources },FirmsSource.takeIf { fires!=null },GdacsSource.takeIf { disasters!=null })
         if (sources.isNotEmpty()) SourceLine(sources) { note=true }
     }
     if (note) AlertDialog(onDismissRequest={ note=false },containerColor=EvPanel,titleContentColor=EvText,textContentColor=ForecastMuted,
@@ -603,7 +603,7 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
 /** A disaster: the icon of its type, the title and one line, the alert level as the label on the right, all in the colour of the level. */
 @Composable private fun DisasterCard(e: GdacsEvent,d: GdacsData,place: QuakePlace?,detail: GdacsDetail?,onClick: ()->Unit) {
     val color=Color(gdacsLevelArgb(e.level))
-    EventCard({ GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),gdacsPill(e,detail,list=true),onClick,pill=false)
+    EventCard({ if (e.type==GdacsType.Tsunami) AlertGlyph(AlertHazard.Tsunami,color,24.dp) else GlyphIcon(gdacsIcon(e.type).glyph,color,24.dp) },color,gdacsTitle(e,place),gdacsSubtitle(e,d.fetched,place=place),gdacsPill(e,detail,list=true),onClick,pill=false)
 }
 
 /** The opened disaster: same layout, the type as the pill in the colour of the level, the button to the GDACS report, GDACS as the issuer. */
@@ -612,13 +612,13 @@ internal fun quakeCells(e: NearbyEvent,place: QuakePlace?,time: String,direction
         if (e.id !in GdacsAreas.shown) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GdacsAreas.load(e) }?.let { GdacsAreas.shown[e.id]=it }
     }
     androidx.compose.runtime.LaunchedEffect(e.id) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GdacsDetails.reload(e) }?.let { GdacsAreas.details[e.id]=it }
+        if (e.type!=GdacsType.Tsunami) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { GdacsDetails.reload(e) }?.let { GdacsAreas.details[e.id]=it }
     }
     val live=GdacsAreas.details[e.id] ?: detail
     val c=Color(gdacsLevelArgb(e.level))
-    EventDetail(e.id,c,{ GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,live,list=false),(if (e.type==GdacsType.Volcano) uiText(R.string.events_gdacs_volcano_note).takeIf { !GdacsAreas.shown[e.id].isNullOrEmpty() } else gdacsDetailNote(e).takeUnless { e.type==GdacsType.Flood && !GdacsAreas.shown[e.id].isNullOrEmpty() }),
-        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=live),e.url?.let { GdacsSource+" \u2197" to it },
-        GdacsIssuer,GdacsSite,listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
+    EventDetail(e.id,c,{ if (e.type==GdacsType.Tsunami) AlertGlyph(AlertHazard.Tsunami,c,22.dp) else GlyphIcon(gdacsIcon(e.type).glyph,c,22.dp) },gdacsTitle(e,place),gdacsPill(e,live,list=false),(if (e.type==GdacsType.Volcano) uiText(R.string.events_gdacs_volcano_note).takeIf { !GdacsAreas.shown[e.id].isNullOrEmpty() } else gdacsDetailNote(e).takeUnless { e.type==GdacsType.Flood && !GdacsAreas.shown[e.id].isNullOrEmpty() }),
+        gdacsCells(e,{ DetailTime.format(it.atZone(d.zone)) },place=place,detail=live),(e.tsunami?.web ?: e.url)?.let { (if (e.tsunami!=null) tsunamiLinkLabel(it) else GdacsSource)+" \u2197" to it },
+        if (e.tsunami!=null) e.tsunami.issuer.ifBlank { LibreWxrSource } else GdacsIssuer,if (e.tsunami!=null) e.tsunami.web?.let { tsunamiSite(it) } else GdacsSite,if (e.tsunami!=null) listOf(LibreWxrSource) else listOf(GdacsSource),e.modified?.let { DetailTime.format(it.atZone(d.zone)) },onClose,onZoom)
 }
 
 // Credit for the place name; the map itself links the OpenStreetMap copyright.

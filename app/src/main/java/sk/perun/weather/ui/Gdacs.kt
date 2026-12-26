@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  * so outside UnifiedAlert.
  */
 internal enum class GdacsType(val code: String) {
-    Volcano("VO"), Flood("FL"), Cyclone("TC");
+    Volcano("VO"), Flood("FL"), Cyclone("TC"), Tsunami(TsunamiCode);
     companion object { fun of(code: String): GdacsType? = values().firstOrNull { it.code.equals(code.trim(),ignoreCase=true) } }
 }
 /** Alert levels of GDACS, weakest first, so they compare by their order. */
@@ -39,6 +39,7 @@ internal data class GdacsEvent(
     val latitude: Double,val longitude: Double,val from: Instant,val to: Instant,val modified: Instant?,
     val severity: String?,val current: Boolean,val url: String?,val distanceKm: Double,val bearing: Double,
     val severityValue: Double?=null,val severityUnit: String?=null,
+    val tsunami: TsunamiInfo?=null,
 )
 
 /**
@@ -49,13 +50,14 @@ internal data class GdacsEvent(
  * request). The radius is the shared area.
  */
 internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val volcano: Boolean=true,val flood: Boolean=true,val cyclone: Boolean=true,
-    val volcanoLevel: Int=0,val floodLevel: Int=0,val cycloneLevel: Int=0,val floodCurrent: Boolean=false,val cycloneCategory: Int=0,val track: Boolean=true) {
-    val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone })
+    val volcanoLevel: Int=0,val floodLevel: Int=0,val cycloneLevel: Int=0,val floodCurrent: Boolean=false,val cycloneCategory: Int=0,val track: Boolean=true,val tsunami: Boolean=true,val tsunamiLevel: Int=0) {
+    val types: Set<GdacsType> get()=setOfNotNull(GdacsType.Volcano.takeIf { volcano },GdacsType.Flood.takeIf { flood },GdacsType.Cyclone.takeIf { cyclone },GdacsType.Tsunami.takeIf { tsunami })
     /** The filters of the type of the event. */
     fun shows(e: GdacsEvent,now: Instant): Boolean = when (e.type) {
         GdacsType.Volcano ->e.level.ordinal>=volcanoLevel
         GdacsType.Flood ->e.level.ordinal>=floodLevel && (!floodCurrent || !e.from.isAfter(now))
         GdacsType.Cyclone ->e.level.ordinal>=cycloneLevel && (cycloneCategory==0 || gdacsCategoryNumber(e)>=cycloneCategory)
+        GdacsType.Tsunami ->e.level.ordinal>=tsunamiLevel
     }
     companion object {
         val Days=listOf(3,7,14)
@@ -69,18 +71,21 @@ internal data class GdacsSettings(val radiusKm: Int=1000,val days: Int=7,val vol
         const val FloodCurrentKey="gdacsFloodCurrent"
         const val CycloneCategoryKey="gdacsCycloneCategory"
         const val TrackKey="gdacsCycloneTrack"
+        const val TsunamiKey="gdacsTsunami"
+        const val TsunamiLevelKey="gdacsTsunamiLevel"
         fun read(p: SharedPreferences)=GdacsSettings(
             NearbySettings.read(p).radiusKm,
             p.getInt(DaysKey,7).takeIf { it in Days } ?: 7,
             p.getBoolean(VolcanoKey,true),p.getBoolean(FloodKey,true),p.getBoolean(CycloneKey,true),
             p.getInt(VolcanoLevelKey,0).coerceIn(0,2),p.getInt(FloodLevelKey,0).coerceIn(0,2),p.getInt(CycloneLevelKey,0).coerceIn(0,2),
             p.getBoolean(FloodCurrentKey,false),p.getInt(CycloneCategoryKey,0).coerceIn(0,5),p.getBoolean(TrackKey,true),
+            p.getBoolean(TsunamiKey,true),p.getInt(TsunamiLevelKey,0).coerceIn(0,2),
         )
         /** Only the GDACS keys: the radius is written by NearbySettings. */
         fun write(p: SharedPreferences,s: GdacsSettings) {
             p.edit().putInt(DaysKey,s.days).putBoolean(VolcanoKey,s.volcano).putBoolean(FloodKey,s.flood).putBoolean(CycloneKey,s.cyclone)
                 .putInt(VolcanoLevelKey,s.volcanoLevel).putInt(FloodLevelKey,s.floodLevel).putInt(CycloneLevelKey,s.cycloneLevel)
-                .putBoolean(FloodCurrentKey,s.floodCurrent).putInt(CycloneCategoryKey,s.cycloneCategory).putBoolean(TrackKey,s.track).apply()
+                .putBoolean(FloodCurrentKey,s.floodCurrent).putInt(CycloneCategoryKey,s.cycloneCategory).putBoolean(TrackKey,s.track).putBoolean(TsunamiKey,s.tsunami).putInt(TsunamiLevelKey,s.tsunamiLevel).apply()
         }
     }
 }
@@ -184,7 +189,7 @@ private fun cachedGdacsText(url: String): String {
 /** Network on a background thread, one request per chosen type side by side; cached for 30 minutes, a manual refresh skips the cache. Fails when no list loads. */
 internal fun loadGdacs(l: Location,s: GdacsSettings): GdacsData {
     val now=Instant.now()
-    val types=GdacsType.values().filter { it in s.types }
+    val types=GdacsType.values().filter { it in s.types && it!=GdacsType.Tsunami }
     val pending=types.map { t ->
         t to CompletableFuture.supplyAsync<GdacsAnswer?> {
             runCatching {
@@ -198,17 +203,19 @@ internal fun loadGdacs(l: Location,s: GdacsSettings): GdacsData {
     check(types.isEmpty() || missing.size<types.size) { "GDACS: no list loaded" }
     val zone=runCatching { ZoneId.of(l.timezone) }.getOrNull() ?: ZoneId.systemDefault()
     val events=answers.flatMap { a -> a.second?.events?.filter { it.type==a.first } ?: emptyList() }
-    return GdacsData(selectGdacs(events,s,now),s,now,zone,missing,answers.any { (it.second?.count ?: 0)>=GdacsPageSize })
+    val tsunami=if (GdacsType.Tsunami in s.types) loadTsunami(l,s.radiusKm,now) else null
+    val missingAll=missing+setOfNotNull(GdacsType.Tsunami.takeIf { it in s.types && tsunami==null })
+    return GdacsData(selectGdacs(events+tsunami.orEmpty(),s,now),s,now,zone,missingAll,answers.any { (it.second?.count ?: 0)>=GdacsPageSize })
 }
 
 /** Names of the types and of the alert levels. */
 internal fun gdacsTypeName(t: GdacsType): Int = when (t) {
-    GdacsType.Volcano ->R.string.events_gdacs_volcano; GdacsType.Flood ->R.string.events_gdacs_flood; GdacsType.Cyclone ->R.string.events_gdacs_cyclone }
+    GdacsType.Volcano ->R.string.events_gdacs_volcano; GdacsType.Flood ->R.string.events_gdacs_flood; GdacsType.Cyclone ->R.string.events_gdacs_cyclone; GdacsType.Tsunami ->R.string.alert_hazard_tsunami }
 internal fun gdacsLevelName(l: GdacsLevel): Int = when (l) {
     GdacsLevel.Green ->R.string.events_gdacs_level_green; GdacsLevel.Orange ->R.string.events_gdacs_level_orange; GdacsLevel.Red ->R.string.events_gdacs_level_red }
 /** The colours of the GDACS levels on the dark panels: the card label, the detail and the ring on the map. */
 internal fun gdacsLevelArgb(l: GdacsLevel): Long = when (l) { GdacsLevel.Green ->0xFF66BB6A; GdacsLevel.Orange ->0xFFFFA726; GdacsLevel.Red ->0xFFEF5350 }
-internal fun gdacsIcon(t: GdacsType): EventIcon = when (t) { GdacsType.Volcano ->EventIcon.Volcano; GdacsType.Flood ->EventIcon.Flood; GdacsType.Cyclone ->EventIcon.Cyclone }
+internal fun gdacsIcon(t: GdacsType): EventIcon = when (t) { GdacsType.Volcano ->EventIcon.Volcano; GdacsType.Flood ->EventIcon.Flood; GdacsType.Cyclone ->EventIcon.Cyclone; GdacsType.Tsunami ->EventIcon.Tsunami }
 
 /** The locality of a flood or a volcano from its position (Nominatim, as an earthquake); a cyclone is mostly over the sea and has its name. */
 internal fun gdacsLocality(e: GdacsEvent,place: QuakePlace?): String? =
@@ -239,6 +246,7 @@ internal fun gdacsDetailNote(e: GdacsEvent): String? = when (e.type) {
     GdacsType.Flood ->uiText(R.string.events_gdacs_flood_note)
     GdacsType.Cyclone ->gdacsCycloneLine(e)
     GdacsType.Volcano ->null
+    GdacsType.Tsunami ->e.tsunami?.description?.ifBlank { null }
 }
 /**
  * Where it is. A flood: region and country (its locality is the title); a volcano: locality, region and country; in the
@@ -246,6 +254,7 @@ internal fun gdacsDetailNote(e: GdacsEvent): String? = when (e.type) {
  * GDACS names them (English).
  */
 internal fun gdacsRegionCell(e: GdacsEvent,place: QuakePlace?): EventCell {
+    e.tsunami?.let { return EventCell(EventIcon.Region,uiText(R.string.events_detail_region),it.regions.ifBlank { "-" }) }
     if (e.type==GdacsType.Cyclone) return EventCell(EventIcon.Region,uiText(R.string.events_detail_exposed_countries),e.country.ifBlank { "\u2013" })
     val country=place?.country?.takeIf { it.isNotBlank() } ?: e.country
     val parts=listOfNotNull(gdacsLocality(e,place)?.takeIf { it!=gdacsTitle(e,place) },place?.region?.takeIf { it.isNotBlank() },country.takeIf { it.isNotBlank() }).distinct()
@@ -494,6 +503,7 @@ internal fun gdacsPill(e: GdacsEvent,detail: GdacsDetail?,list: Boolean): String
     GdacsType.Cyclone ->gdacsCategory(e) ?: uiText(gdacsTypeName(e.type))
     GdacsType.Volcano ->(if (list) detail?.vei?.let { "VEI $it" } else null) ?: uiText(gdacsTypeName(e.type))
     GdacsType.Flood ->uiText(gdacsTypeName(e.type))
+    GdacsType.Tsunami ->uiText(gdacsLevelName(e.level))
 }
 
 private const val GdacsAreaRings=12

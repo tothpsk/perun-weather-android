@@ -321,7 +321,7 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
     val gdacs=if (gdacsRules.isEmpty()) emptyList() else runCatching {
         val types=gdacsRules.mapNotNull { gdacsRuleType(it.metric) }.toSet()
         val km=gdacsRules.maxOf { it.extra.roundToInt() }.coerceAtLeast(1)
-        loadGdacs(l,GdacsSettings(km,3,GdacsType.Volcano in types,GdacsType.Flood in types,GdacsType.Cyclone in types)).all
+        loadGdacs(l,GdacsSettings(km,3,GdacsType.Volcano in types,GdacsType.Flood in types,GdacsType.Cyclone in types,tsunami=false)).all
     }.getOrNull()?.let { gdacsToNotify(it,gdacsRules,gdacsAnnounced,now) }.orEmpty()
     return NearbyFindings(quakes,strikes,fires,gdacs)
 }
@@ -390,4 +390,4 @@ internal fun gdacsNotice(g: GdacsFinding,place: QuakePlace?,zone: ZoneId,directi
 }
 internal fun gdacsTimeout(e: GdacsEvent,now: Instant): Long =
     Duration.between(now,maxOf(e.to,now).plusSeconds(NearbyRules.GdacsKeepHours*3600)).toMillis().coerceAtLeast(60_000L)
-internal fun gdacsGlyph(t: GdacsType): Glyph = when (t) { GdacsType.Volcano ->Glyph.Volcano; GdacsType.Flood ->Glyph.Flood; GdacsType.Cyclone ->Glyph.Cyclone }
+internal fun gdacsGlyph(t: GdacsType): Glyph = when (t) { GdacsType.Volcano ->Glyph.Volcano; GdacsType.Flood ->Glyph.Flood; GdacsType.Cyclone ->Glyph.Cyclone; GdacsType.Tsunami ->Glyph.Wave }
