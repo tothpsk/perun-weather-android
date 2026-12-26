@@ -65,7 +65,8 @@ internal object NearbyRules {
     const val GdacsVolcano="nb_gdacs_vo"
     const val GdacsFlood="nb_gdacs_fl"
     const val GdacsCyclone="nb_gdacs_tc"
-    val GdacsMetrics=listOf(GdacsVolcano,GdacsFlood,GdacsCyclone)
+    const val GdacsTsunami="nb_gdacs_tw"
+    val GdacsMetrics=listOf(GdacsVolcano,GdacsFlood,GdacsCyclone,GdacsTsunami)
     val GdacsKm=listOf(300,500,1000,2000)
     const val DefaultGdacsKm=1000
     const val DefaultGdacsCategory=3
@@ -280,7 +281,7 @@ internal fun nearbyGroupTitle(placeName: String)=uiText(R.string.nt_group_nearby
 internal fun nearbyRuleLabel(r: NotifyRule): String = when (r.metric) {
     NearbyRules.Quake ->uiText(R.string.nt_nb_quake_title)+" · M ≥ "+magnitudeText(r.threshold)+" · "+uiText(R.string.nt_nb_within_km,r.extra.roundToInt())
     NearbyRules.Fire ->uiText(R.string.nt_nb_fire_title)+" · "+uiText(R.string.nt_nb_within_km,r.threshold.roundToInt())
-    NearbyRules.GdacsVolcano,NearbyRules.GdacsFlood,NearbyRules.GdacsCyclone ->gdacsRuleLabel(r)
+    NearbyRules.GdacsVolcano,NearbyRules.GdacsFlood,NearbyRules.GdacsCyclone,NearbyRules.GdacsTsunami ->gdacsRuleLabel(r)
     NearbyRules.Danger ->uiText(R.string.nt_nb_danger_title)+" · "+
         uiText(R.string.nt_nb_from_class,uiText(FireDangerClass.entries[r.threshold.roundToInt().coerceIn(0,FireDangerClass.entries.lastIndex)].label))+" · "+
         uiText(if (r.extra>=0.5) R.string.nt_nb_day_tomorrow else R.string.nt_nb_day_today)
@@ -321,14 +322,14 @@ internal fun loadNearbyFindings(c: Context,l: Location,rules: List<NotifyRule>,n
     val gdacs=if (gdacsRules.isEmpty()) emptyList() else runCatching {
         val types=gdacsRules.mapNotNull { gdacsRuleType(it.metric) }.toSet()
         val km=gdacsRules.maxOf { it.extra.roundToInt() }.coerceAtLeast(1)
-        loadGdacs(l,GdacsSettings(km,3,GdacsType.Volcano in types,GdacsType.Flood in types,GdacsType.Cyclone in types,tsunami=false)).all
+        loadGdacs(l,GdacsSettings(km,3,GdacsType.Volcano in types,GdacsType.Flood in types,GdacsType.Cyclone in types,tsunami=GdacsType.Tsunami in types)).all
     }.getOrNull()?.let { gdacsToNotify(it,gdacsRules,gdacsAnnounced,now) }.orEmpty()
     return NearbyFindings(quakes,strikes,fires,gdacs)
 }
 
 /** The type of a GDACS rule. */
 internal fun gdacsRuleType(metric: String): GdacsType? = when (metric) {
-    NearbyRules.GdacsVolcano ->GdacsType.Volcano; NearbyRules.GdacsFlood ->GdacsType.Flood; NearbyRules.GdacsCyclone ->GdacsType.Cyclone; else ->null }
+    NearbyRules.GdacsVolcano ->GdacsType.Volcano; NearbyRules.GdacsFlood ->GdacsType.Flood; NearbyRules.GdacsCyclone ->GdacsType.Cyclone; NearbyRules.GdacsTsunami ->GdacsType.Tsunami; else ->null }
 internal fun gdacsThreshold(level: Int,category: Int): Double = (level.coerceIn(0,2)+10*category.coerceIn(0,5)).toDouble()
 /** Minimum level of a rule: 0 green, 1 orange, 2 red. */
 internal fun gdacsRuleLevel(r: NotifyRule): Int = (r.threshold.roundToInt()%10).coerceIn(0,2)
@@ -385,8 +386,8 @@ internal fun gdacsNotice(g: GdacsFinding,place: QuakePlace?,zone: ZoneId,directi
     val e=g.event
     val head=listOfNotNull(uiText(gdacsTypeName(e.type)),gdacsCategory(e)).joinToString(" ")
     val title=head+" · "+notifyEventPlace(gdacsTitle(e,place),gdacsCountry(e,place))
-    val facts=listOf(km(e.distanceKm)+" "+direction(e.bearing),uiText(R.string.nt_nb_gdacs_level_line,uiText(gdacsLevelName(e.level))),e.from.atZone(zone).format(dayTime())).joinToString(" · ")
-    return NearbyNotice(title,listOfNotNull(facts,uiText(R.string.nt_nb_gdacs_raised).takeIf { g.raised },uiText(R.string.nt_nb_gdacs_source)).joinToString("\n"))
+    val facts=listOf(km(e.distanceKm)+" "+direction(e.bearing),(e.tsunami?.event?.ifBlank { null } ?: uiText(R.string.nt_nb_gdacs_level_line,uiText(gdacsLevelName(e.level)))),e.from.atZone(zone).format(dayTime())).joinToString(" · ")
+    return NearbyNotice(title,listOfNotNull(facts,uiText(R.string.nt_nb_gdacs_raised).takeIf { g.raised },(e.tsunami?.issuer?.ifBlank { null } ?: if (e.tsunami!=null) LibreWxrSource else uiText(R.string.nt_nb_gdacs_source))).joinToString("\n"))
 }
 internal fun gdacsTimeout(e: GdacsEvent,now: Instant): Long =
     Duration.between(now,maxOf(e.to,now).plusSeconds(NearbyRules.GdacsKeepHours*3600)).toMillis().coerceAtLeast(60_000L)
