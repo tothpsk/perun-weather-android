@@ -21,7 +21,7 @@
     <string name="model_info_knmi">KNMI HARMONIE AROME (Netherlands and Belgium 2 km, Europe 5.5 km) for 2.5 days, then ECMWF IFS HRES (9 km).</string>
     <string name="model_info_dmi">DMI HARMONIE AROME (2 km) for 2.5 days, then ECMWF IFS HRES (9 km).</string>
     <string name="model_info_ukmo">UKMO Global (10 km) combined with the UKV model (2 km) for the United Kingdom and Ireland.</string>
-    <string name="model_info_meteoswiss">MeteoSwiss ICON CH1 (1 km) and ICON CH2 (2 km).</string>
+    <string name="model_info_meteoswiss">MeteoSwiss ICON CH1 (1 km, 33 h) and ICON CH2 (2.1 km, 120 h).</string>
     <string name="model_info_geosphere">C-LAEF AlpeAdria (1 km) for 2.5 days, then ECMWF IFS HRES (9 km).</string>
     <string name="model_info_chmi">CHMI ALADIN: the Czech domain (1 km), the Central European domain (2.3 km) and, after 3 days, ECMWF IFS HRES (9 km).</string>
 </resources>

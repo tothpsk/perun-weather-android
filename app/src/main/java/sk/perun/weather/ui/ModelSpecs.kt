@@ -87,7 +87,7 @@ internal object ModelSpecs {
         "ukmo_uk_deterministic_2km" to r(2.0,48,Uk),
         "ukmo_seamless" to s(168),
         "meteoswiss_icon_seamless" to s(120),
-        "meteoswiss_icon_ch2" to r(2.0,120,Alps),
+        "meteoswiss_icon_ch2" to r(2.1,120,Alps),
         "meteoswiss_icon_ch1" to r(1.0,33,Alps),
         "geosphere_seamless" to s(360),
         "geosphere_claef_austria" to r(1.0,60,AlpeAdria),

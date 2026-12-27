@@ -23,7 +23,7 @@
     <string name="model_info_knmi">HARMONIE AROME od KNMI (Holandsko a Belgicko 2 km, Európa 5,5 km) na 2,5 dňa, potom ECMWF IFS HRES (9 km).</string>
     <string name="model_info_dmi">HARMONIE AROME od DMI (2 km) na 2,5 dňa, potom ECMWF IFS HRES (9 km).</string>
     <string name="model_info_ukmo">UKMO Global (10 km) spojený s modelom UKV (2 km) pre Spojené kráľovstvo a Írsko.</string>
-    <string name="model_info_meteoswiss">MeteoSwiss ICON CH1 (1 km) a ICON CH2 (2 km).</string>
+    <string name="model_info_meteoswiss">MeteoSwiss ICON CH1 (1 km, 33 h) a ICON CH2 (2,1 km, 120 h).</string>
     <string name="model_info_geosphere">C-LAEF AlpeAdria (1 km) na 2,5 dňa, potom ECMWF IFS HRES (9 km).</string>
     <string name="model_info_chmi">ALADIN ČHMÚ: česká doména (1 km), stredoeurópska (2,3 km) a po 3 dňoch ECMWF IFS HRES (9 km).</string>
 </resources>
