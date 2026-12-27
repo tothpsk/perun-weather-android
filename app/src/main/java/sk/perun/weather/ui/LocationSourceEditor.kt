@@ -118,7 +118,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                     val regional=remember(key) {ModelSpecs.regionalFor(location.latitude,location.longitude)}
                     LaunchedEffect(key) {regional.forEach {controller.check(it.id,false)}}
                     LocationModelCatalogue.weather.firstOrNull {it.id=="best_match"}?.let {m->
-                        ModelChoiceRow(m.label,uiText(R.string.model_best_match_note),weather==m.id,weather==m.id && weatherStatus==ModelStatus.Checking) {note=null;weather=m.id;controller.check(m.id,false)}
+                        ModelChoiceRow(m.label,uiText(R.string.model_best_match_note),weather==m.id,weather==m.id && weatherStatus==ModelStatus.Checking,modelInfoText(m.id)) {note=null;weather=m.id;controller.check(m.id,false)}
                     }
                     val shown=regional.filter {controller.statusOf(it.id)!=ModelStatus.NoData}
                     if(shown.isNotEmpty()) ModelGroupHeading(uiText(R.string.model_group_regional))
@@ -127,7 +127,7 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
                     }
                     ModelGroupHeading(uiText(R.string.model_group_global))
                     ModelSpecs.global(location.latitude,location.longitude).forEach {m->
-                        ModelChoiceRow(m.label,modelSpecText(m.id),weather==m.id,weather==m.id && weatherStatus==ModelStatus.Checking) {note=null;weather=m.id;controller.check(m.id,false)}
+                        ModelChoiceRow(m.label,modelSpecText(m.id),weather==m.id,weather==m.id && weatherStatus==ModelStatus.Checking,modelInfoText(m.id)) {note=null;weather=m.id;controller.check(m.id,false)}
                     }
                 }
                 SourceSection.Ensemble->LocationModelCatalogue.ensemble.forEach {m->
@@ -175,13 +175,14 @@ private fun alertSourceShort(id:String)=when(id) {"local"->uiText(R.string.alert
     }
 }
 /** A model with its grid and forecast length under the name. */
-@Composable private fun ModelChoiceRow(label:String,detail:String?,selected:Boolean,busy:Boolean,onSelect:()->Unit) {
+@Composable private fun ModelChoiceRow(label:String,detail:String?,selected:Boolean,busy:Boolean,info:String?=null,onSelect:()->Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min=52.dp).clickable(role=Role.RadioButton,onClick=onSelect),verticalAlignment=Alignment.CenterVertically) {
         RadioButton(selected=selected,onClick=null,colors=RadioButtonDefaults.colors(selectedColor=EditorAccent,unselectedColor=EditorMuted))
         Column(Modifier.weight(1f).padding(start=8.dp,top=4.dp,bottom=4.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text(label,color=EditorText)
             detail?.let {Text(it,color=EditorMuted,fontSize=12.sp)}
         }
+        if(info!=null) SettingsInfo(info)
         if(busy) CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp,color=EditorAccent)
     }
 }

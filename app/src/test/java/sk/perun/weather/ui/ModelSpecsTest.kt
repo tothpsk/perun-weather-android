@@ -39,6 +39,20 @@ class ModelSpecsTest : ResourceStringsTestBase() {
         assertTrue("ncep_hrrr_conus" in global)
     }
 
+    @Test fun newModelsAreKnown() {
+        assertFalse("ncep_rrfs_conus" in ModelSpecs.regionalFor(48.15,17.11).map { it.id })
+        assertTrue("ncep_rrfs_conus" in ModelSpecs.global(48.15,17.11).map { it.id })
+        assertTrue("ncep_rrfs_conus" in ModelSpecs.regionalFor(40.7,-74.0).map { it.id })
+        assertTrue("geosphere_claef_austria" in ModelSpecs.regionalFor(48.15,17.11).map { it.id })
+        assertFalse("geosphere_arome_austria" in ModelSpecs.regionalFor(48.15,17.11).map { it.id })
+    }
+
+    @Test fun infoForBestMatchAndCombinations() {
+        assertTrue(modelInfoText("best_match")!!.isNotBlank())
+        assertEquals(emptyList<String>(),ids.filter { ModelSpecs.of(it)!!.seamless && !it.startsWith("kma") && modelInfoText(it)==null })
+        assertEquals(null,modelInfoText("ecmwf_ifs"))
+    }
+
     @Test fun specTextHasHoursAndDays() {
         assertTrue(modelSpecText("dwd_icon_d2_ruc_native")!!.contains("27"))
         assertTrue(modelSpecText("ecmwf_ifs")!!.contains("15"))

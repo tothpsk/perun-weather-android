@@ -11,4 +11,17 @@
         <item quantity="one">%s day</item>
         <item quantity="other">%s days</item>
     </plurals>
+    <string name="model_info_best_match">The default Open-Meteo selection. The base is made of the global models ICON, GFS and ECMWF IFS; finer regional models are added by location, for example ICON EU and ICON-D2 in Central Europe. For each variable and hour the finest available model applies. Where it has no value, a coarser model fills in with a smooth transition. Perun likewise fills in from Best match the variables that the chosen model lacks.</string>
+    <string name="model_info_icon">Combines ICON Global (13 km), ICON EU (6.5 km) and ICON-D2 (2.1 km, with RUC in Central Europe). For each hour the finest available model applies.</string>
+    <string name="model_info_gfs">NOAA GFS (13 km) completed with finer NOAA models for North America. Elsewhere GFS applies.</string>
+    <string name="model_info_jma">JMA GSM (55 km, global) and MSM (5 km, Japan and Korea).</string>
+    <string name="model_info_gem">The global and regional models of the Canadian GEM service combined into one forecast.</string>
+    <string name="model_info_meteofrance">The global ARPEGE combined with the high-resolution AROME.</string>
+    <string name="model_info_metno">MET Nordic (1 km) for the first 2.5 days, then ECMWF IFS HRES (9 km) up to 15 days.</string>
+    <string name="model_info_knmi">KNMI HARMONIE AROME (Netherlands and Belgium 2 km, Europe 5.5 km) for 2.5 days, then ECMWF IFS HRES (9 km).</string>
+    <string name="model_info_dmi">DMI HARMONIE AROME (2 km) for 2.5 days, then ECMWF IFS HRES (9 km).</string>
+    <string name="model_info_ukmo">UKMO Global (10 km) combined with the UKV model (2 km) for the United Kingdom and Ireland.</string>
+    <string name="model_info_meteoswiss">MeteoSwiss ICON CH1 (1 km) and ICON CH2 (2 km).</string>
+    <string name="model_info_geosphere">C-LAEF AlpeAdria (1 km) for 2.5 days, then ECMWF IFS HRES (9 km).</string>
+    <string name="model_info_chmi">CHMI ALADIN: the Czech domain (1 km), the Central European domain (2.3 km) and, after 3 days, ECMWF IFS HRES (9 km).</string>
 </resources>

@@ -30,6 +30,7 @@ internal object ModelSpecs {
     private val Uk=listOf(48.0,62.0,-12.0,4.0)
     private val Alps=listOf(41.0,51.0,0.0,17.0)
     private val Austria=listOf(43.0,51.0,7.0,19.0)
+    private val AlpeAdria=listOf(42.0,51.0,5.0,21.0)
     private val AladinCe=listOf(41.0,56.0,2.0,28.0)
     private val Czechia=listOf(47.0,52.0,11.0,20.0)
     private fun r(km:Double,hours:Int,box:List<Double>?=null,stale:Boolean=false)=ModelSpec(km,hours,false,box,stale)
@@ -47,6 +48,8 @@ internal object ModelSpecs {
         "ncep_aigfs025" to r(25.0,384),
         "ncep_nam_conus" to r(3.0,60,Us,true),
         "ncep_hgefs025_ensemble_mean" to r(25.0,240),
+        "ncep_rrfs_north_america" to r(13.0,84,NorthAmerica),
+        "ncep_rrfs_conus" to r(3.0,84,Us),
         "jma_seamless" to s(264),
         "jma_msm" to r(5.0,96,JapanKorea),
         "jma_gsm" to r(55.0,264),
@@ -87,6 +90,7 @@ internal object ModelSpecs {
         "meteoswiss_icon_ch2" to r(2.0,120,Alps),
         "meteoswiss_icon_ch1" to r(1.0,33,Alps),
         "geosphere_seamless" to s(360),
+        "geosphere_claef_austria" to r(1.0,60,AlpeAdria),
         "geosphere_arome_austria" to r(2.5,60,Austria,true),
         "chmi_aladin_seamless" to s(360),
         "chmi_aladin_central_europe_2km" to r(2.3,72,AladinCe),
@@ -115,4 +119,22 @@ internal fun modelSpecText(id:String):String? {
     val length=if (s.hours<=72) uiText(R.string.model_hours,s.hours) else { val d=s.hours/24; uiQuantityText(R.plurals.model_days,d,d) }
     val base=if (s.seamless) uiText(R.string.model_spec_seamless,length) else uiText(R.string.model_spec,modelNumber(s.km),length)
     return if (s.stale) base+" · "+uiText(R.string.model_stale) else base
+}
+
+/** The (i) text of a model: how best_match works, or what a seamless model is a combination of; null when there is none. */
+internal fun modelInfoText(id:String):String? = when(id) {
+    "best_match"->uiText(R.string.model_info_best_match)
+    "dwd_icon_seamless"->uiText(R.string.model_info_icon)
+    "ncep_gfs_seamless"->uiText(R.string.model_info_gfs)
+    "jma_seamless"->uiText(R.string.model_info_jma)
+    "cmc_gem_seamless"->uiText(R.string.model_info_gem)
+    "meteofrance_seamless"->uiText(R.string.model_info_meteofrance)
+    "metno_seamless"->uiText(R.string.model_info_metno)
+    "knmi_seamless"->uiText(R.string.model_info_knmi)
+    "dmi_seamless"->uiText(R.string.model_info_dmi)
+    "ukmo_seamless"->uiText(R.string.model_info_ukmo)
+    "meteoswiss_icon_seamless"->uiText(R.string.model_info_meteoswiss)
+    "geosphere_seamless"->uiText(R.string.model_info_geosphere)
+    "chmi_aladin_seamless"->uiText(R.string.model_info_chmi)
+    else->null
 }

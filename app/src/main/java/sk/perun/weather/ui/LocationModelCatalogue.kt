@@ -21,6 +21,8 @@ internal object LocationModelCatalogue {
         ncep_gfs_seamless|NCEP GFS Seamless
         ncep_gfs_global|NCEP GFS Global
         ncep_hrrr_conus|NCEP HRRR CONUS
+        ncep_rrfs_north_america|NCEP RRFS North America
+        ncep_rrfs_conus|NCEP RRFS CONUS
         ncep_nbm_conus|NCEP NBM CONUS
         ncep_aigfs025|NCEP AIGFS
         ncep_nam_conus|NCEP NAM CONUS
@@ -66,6 +68,7 @@ internal object LocationModelCatalogue {
         meteoswiss_icon_ch1|MeteoSwiss ICON CH1
         geosphere_seamless|GeoSphere Seamless
         geosphere_arome_austria|GeoSphere AROME Austria
+        geosphere_claef_austria|GeoSphere C-LAEF Austria
         chmi_aladin_seamless|ČHMÚ ALADIN Seamless
         chmi_aladin_central_europe_2km|ČHMÚ ALADIN Central Europe 2 km
         chmi_aladin_cz_1km|ČHMÚ ALADIN CZ 1 km

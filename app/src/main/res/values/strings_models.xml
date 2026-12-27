@@ -13,4 +13,17 @@
         <item quantity="many">%s dňa</item>
         <item quantity="other">%s dní</item>
     </plurals>
+    <string name="model_info_best_match">Predvolený výber Open-Meteo. Základ tvoria globálne modely ICON, GFS a ECMWF IFS; podľa polohy sa pridajú jemnejšie regionálne modely, napríklad ICON EU a ICON-D2 v strednej Európe. Pre každú veličinu a hodinu platí najjemnejší dostupný model. Ak údaj nemá, doplní ho hrubší model s plynulým prechodom. Perun rovnako dopĺňa veličiny, ktoré vybraný model nemá, z Best match.</string>
+    <string name="model_info_icon">Kombinuje ICON Global (13 km), ICON EU (6,5 km) a ICON-D2 (2,1 km, v strednej Európe aj s RUC). Pre každú hodinu platí najjemnejší dostupný model.</string>
+    <string name="model_info_gfs">NOAA GFS (13 km) doplnený jemnejšími modelmi NOAA pre Severnú Ameriku. Inde platí GFS.</string>
+    <string name="model_info_jma">JMA GSM (55 km, globálny) a MSM (5 km, Japonsko a Kórea).</string>
+    <string name="model_info_gem">Globálny a regionálne modely kanadskej služby GEM spojené do jednej predpovede.</string>
+    <string name="model_info_meteofrance">Globálny ARPEGE spojený s vysoko rozlíšeným AROME.</string>
+    <string name="model_info_metno">MET Nordic (1 km) na prvých 2,5 dňa, potom ECMWF IFS HRES (9 km) až do 15 dní.</string>
+    <string name="model_info_knmi">HARMONIE AROME od KNMI (Holandsko a Belgicko 2 km, Európa 5,5 km) na 2,5 dňa, potom ECMWF IFS HRES (9 km).</string>
+    <string name="model_info_dmi">HARMONIE AROME od DMI (2 km) na 2,5 dňa, potom ECMWF IFS HRES (9 km).</string>
+    <string name="model_info_ukmo">UKMO Global (10 km) spojený s modelom UKV (2 km) pre Spojené kráľovstvo a Írsko.</string>
+    <string name="model_info_meteoswiss">MeteoSwiss ICON CH1 (1 km) a ICON CH2 (2 km).</string>
+    <string name="model_info_geosphere">C-LAEF AlpeAdria (1 km) na 2,5 dňa, potom ECMWF IFS HRES (9 km).</string>
+    <string name="model_info_chmi">ALADIN ČHMÚ: česká doména (1 km), stredoeurópska (2,3 km) a po 3 dňoch ECMWF IFS HRES (9 km).</string>
 </resources>
