@@ -1,0 +1,37 @@
+name: Fix tsunami zoom
+on:
+  push:
+    branches: ['fix/1.8.0-storm-cells']
+    paths: ['.github/workflows/fix-tsunami-zoom.yml']
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply the patch
+        run: python3 tools/patches/p140_tsunami_zoom.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build, test and lint
+        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Commit the verified fix and remove this workflow
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/java/sk/perun/weather/ui/AlertEvents.kt
+          git rm .github/workflows/fix-tsunami-zoom.yml
+          git commit -m "Tsunami has its own zoom on the map"
+          git push origin HEAD:fix/1.8.0-storm-cells
