@@ -158,8 +158,8 @@ private fun NearbyItem.target(): MapTarget = when (this) {
     is NearbyItem.Disaster ->MapTarget(id,event.latitude,event.longitude,GdacsPx)
 }
 // How close a card and the zoom button fly: earthquakes in their wide radius, storms closer, fires closest.
-private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; is NearbyItem.Disaster ->5; else ->6 }
-private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; is NearbyItem.Fire ->12; is NearbyItem.Disaster ->6; else ->9 }
+private fun NearbyItem.cardZoom()=when (this) { is NearbyItem.Lightning ->8; is NearbyItem.Fire ->9; is NearbyItem.Disaster ->when (this.event.type) { GdacsType.Volcano ->8; GdacsType.Flood ->7; GdacsType.Cyclone ->5 }; else ->6 }
+private fun NearbyItem.detailZoom()=when (this) { is NearbyItem.Lightning ->10; is NearbyItem.Fire ->12; is NearbyItem.Disaster ->when (this.event.type) { GdacsType.Volcano ->10; GdacsType.Flood ->9; GdacsType.Cyclone ->6 }; else ->9 }
 
 /**
  * The "Nearby events" tab of the Alerts screen: map, type pills, list title, one list of the selected types with details
