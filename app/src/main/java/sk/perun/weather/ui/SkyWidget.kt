@@ -283,7 +283,12 @@ private fun skyWidgetBitmap(dn:Float,place:String,zone:ZoneId,lat:Double,lon:Dou
             val f=((now.epochSecond-r0.epochSecond).toFloat()/(s0.epochSecond-r0.epochSecond)).coerceIn(0f,1f)
             stroke(SwSun,thick);cv.drawArc(box,180f,180f*f,false,p)
             val a=PI*(1-f);val sx=cx+r*cos(a).toFloat();val sy=base-r*sin(a).toFloat();val d=max(3.5f*dn,r*0.13f)
+            // The Sun comes up from behind the horizon, as on the tile of Now: only the part above it is drawn, the horizon stays in front.
+            cv.save();cv.clipRect(0f,0f,w,base)
             dot(sx,sy,(0x55 shl 24) or (SwSun and 0xFFFFFF),d*1.9f);dot(sx,sy,SwSun,d)
+            cv.restore()
+            stroke(muted,1*dn);cv.drawLine(cx-r-side,base,cx+r+side,base,p)
+            dot(cx-r,base,SwRise,2.5f*dn);dot(cx+r,base,SwSet,2.5f*dn)
         }
     }
     // The picture of the chosen body in a square of the given size around its centre; the length of the day can stand under the horizon of the Sun.
