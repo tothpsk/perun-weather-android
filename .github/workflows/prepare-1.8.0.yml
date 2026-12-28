@@ -1,0 +1,42 @@
+name: Prepare 1.8.0
+on:
+  push:
+    branches: ['fix/1.8.0-storm-cells']
+    paths: ['.github/workflows/prepare-1.8.0.yml']
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply release preparation
+        run: python3 tools/patches/p139_release_1_8_0.py
+      - name: Check translations
+        run: python3 tools/check_localization.py && python3 tools/check_translations.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build, test and lint
+        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Commit verified preparation and remove this workflow
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/build.gradle.kts CHANGELOG.md ROADMAP.md
+          git rm .github/workflows/prepare-1.8.0.yml
+          git commit -m "Prepare release 1.8.0"
+          git push origin HEAD:fix/1.8.0-storm-cells
+      - uses: actions/upload-artifact@v4
+        with:
+          name: perun-weather-1.8.0-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
