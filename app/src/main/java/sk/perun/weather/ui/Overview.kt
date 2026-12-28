@@ -76,17 +76,7 @@ private fun cloudName(v:Double)=when {
     v<87.5 -> uiText(R.string.ui_prevazne_oblacno_e5122573)
     else -> uiText(R.string.ui_zamracene_829159bb)
 }
-private fun moonPhase(date:Instant):String {
-    val t=(date.toEpochMilli()/86400000.0+2440587.5-2451545.0)/36525.0
-    fun norm(x:Double)=((x%360.0)+360.0)%360.0
-    val lp=norm(218.3164477+481267.88123421*t)
-    val d=norm(297.8501921+445267.1114034*t)*PI/180
-    val m=norm(357.5291092+35999.0502909*t)*PI/180
-    val p=norm(134.9633964+477198.8675055*t)*PI/180
-    val lon=lp+6.289*sin(p)-1.274*sin(2*d-p)+0.658*sin(2*d)-0.186*sin(m)-0.059*sin(2*p-2*d)-0.057*sin(p-2*d+m)+0.053*sin(p+2*d)+0.046*sin(2*d-m)+0.041*sin(p-m)-0.035*sin(d)-0.031*sin(p+m)
-    val i=(norm(lon-norm(280.4665+36000.7698*t))/45).roundToInt()%8
-    return listOf(uiText(R.string.ui_nov_3e630d29),uiText(R.string.ui_dorastajuci_kosacik_8e90f090),uiText(R.string.ui_prva_stvrt_4ecd8721),uiText(R.string.ui_dorastajuci_mesiac_0d9af424),uiText(R.string.ui_spln_cc87a236),uiText(R.string.ui_cuvajuci_mesiac_4a6a004c),uiText(R.string.ui_posledna_stvrt_7a12e0f9),uiText(R.string.ui_cuvajuci_kosacik_03e67d5f))[i]
-}
+private fun moonPhase(date:Instant):String = SunMoonMath.phaseName(SunMoonMath.phaseIndex(date))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun Overview(location:Location) {
