@@ -22,12 +22,15 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 - Storms nearby: the radar sits below the title with the scale inside it; with lightning within 25 km but no storm cell the tile says that a storm is near you, and the help explains that cells need a radar.
 - Nearby events: tsunami warnings of LibreWXR are among the disasters (card, bubble, detail, the outline of the area on the map); the Cunami type of Settings > Nearby events follows with the notifications.
 - Warnings: a tsunami warning of LibreWXR is shown although its message is geophysical, not meteorological; other geophysical alerts, earthquakes among them, stay out.
+- Nearby events, GDACS: Zoom in on the map and a tap on a card fly closer to a volcano and a flood; a tropical cyclone keeps the wide view of its track.
+- Notifications, Nearby events: a rule that is added or changed is checked at once, so an event that already fulfils it is announced without waiting for the next background refresh.
 
 ### Fixed
 
 - Now: stale data are no longer loaded again and again.
 - Background refresh: a refresh that fails is tried again.
 - Settings, backup: the GDACS events that were already announced are no longer exported.
+- Sun and Moon widget: at sunrise and sunset the Sun comes up from behind the horizon, as on the tile of Now, instead of showing its lower half under it.
 
 ## [1.7.1] - 2026-12-23
 
