@@ -1,6 +1,13 @@
 # Roadmap
 
-Plans after 1.7.1 may change as we test them. We keep app permissions to a minimum.
+Plans after 1.8.0 may change as we test them. We keep app permissions to a minimum.
+
+## Completed in 1.8.0
+
+- Tsunami warnings in Nearby events and in the notification rules.
+- Storms nearby: the movement and the arrival of the cell on a lower tile.
+- Weather models in the location sources with their grid and forecast length.
+- A corrected calculation of the Moon.
 
 ## Completed in 1.7.1
 
