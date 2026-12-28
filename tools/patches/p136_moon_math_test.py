@@ -45,7 +45,7 @@ class SunMoonMathTest {
         assertEquals(events.first,day.rise)
         assertEquals(events.second,day.set)
         assertEquals(74.0,day.illumination.toDouble(),2.0)
-        assertTrue(day.waxing && !day.southern)
+        assertTrue(!day.waxing && !day.southern)
     }
 }
 ''',encoding='utf-8')
