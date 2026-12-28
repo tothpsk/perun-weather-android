@@ -64,7 +64,7 @@ class GdacsMapTest : ResourceStringsTestBase() {
 
     @Test fun legend() {
         val d=mapLegend(false,false,1000,false,true).getJSONObject("disaster")
-        assertEquals(3,d.getJSONArray("types").length()); assertEquals(3,d.getJSONArray("bands").length())
+        assertEquals(4,d.getJSONArray("types").length()); assertEquals(3,d.getJSONArray("bands").length())
         assertEquals(VolcanoGlyphD,d.getJSONArray("types").getJSONObject(0).getString("d"))
         assertEquals(listOf("#66BB6A","#FFA726","#EF5350"),(0 until 3).map { d.getJSONArray("bands").getJSONObject(it).getString("c") })
         assertFalse(mapLegend(true,true,1000,true).has("disaster"))

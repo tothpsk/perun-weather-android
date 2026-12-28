@@ -24,6 +24,7 @@ class BackupScopeTest {
         // What was already announced: earthquakes, fires, and per rule and place the hold flag, the storm and the danger day.
         assertFalse(backupKeeps("perun_notifications","nearbyQuakes"))
         assertFalse(backupKeeps("perun_notifications","nearbyFires"))
+        assertFalse(backupKeeps("perun_notifications","nearbyGdacs"))
         assertFalse(backupKeeps("perun_notifications","rule_1733490000000_nbl_48.15,17.11"))
         assertFalse(backupKeeps("perun_notifications","rule_1733490000000_nbd_48.15,17.11"))
         assertFalse(backupKeeps("perun_notifications","rule_1733490000000_48.15,17.11"))

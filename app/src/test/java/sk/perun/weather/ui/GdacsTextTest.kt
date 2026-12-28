@@ -12,10 +12,10 @@ class GdacsTextTest : ResourceStringsTestBase() {
         GdacsEvent(type,type.code+":1",1,level,name,country,13.257,123.685,now.minusSeconds(hoursAgo*3600),now.plusSeconds(3600),null,severity,true,null,500.4,0.0)
 
     @Test fun namesOfTypesAndLevels() {
-        assertEquals(listOf("Sopka","Povodeň","Tropický cyklón"),GdacsType.values().map { uiText(gdacsTypeName(it)) })
+        assertEquals(listOf("Sopka","Povodeň","Tropický cyklón","Cunami"),GdacsType.values().map { uiText(gdacsTypeName(it)) })
         assertEquals(listOf("Zelená","Oranžová","Červená"),GdacsLevel.values().map { uiText(gdacsLevelName(it)) })
         assertEquals(listOf("#66BB6A","#FFA726","#EF5350"),GdacsLevel.values().map { cssColor(gdacsLevelArgb(it)) })
-        assertEquals(listOf(EventIcon.Volcano,EventIcon.Flood,EventIcon.Cyclone),GdacsType.values().map { gdacsIcon(it) })
+        assertEquals(listOf(EventIcon.Volcano,EventIcon.Flood,EventIcon.Cyclone,EventIcon.Tsunami),GdacsType.values().map { gdacsIcon(it) })
     }
 
     @Test fun titleAndSubtitle() {

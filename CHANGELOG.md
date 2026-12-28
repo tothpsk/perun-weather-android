@@ -4,13 +4,32 @@ All notable changes to Perun Weather for Android. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-28
+
+### Added
+
+- Location sources: the weather model list shows the grid and the forecast length of every model. Regional models that have data for the place come first, then the global models, and Best match has a short note.
+- Location sources: the NCEP RRFS models and the GeoSphere C-LAEF are in the list of models.
+
 ### Changed
 
+- Location sources: MeteoSwiss ICON CH2 is described with its 2.1 km grid, and the seamless model with the forecast lengths of CH1 and CH2.
+- Sun and Moon: one corrected calculation of the Moon for the screen, the Now tile and the map. The phases were up to 5 hours off, the illumination 1 to 2 percentage points and the moonrise up to 15 minutes. Moonrise and moonset allow for parallax and refraction.
+- Storms nearby: a shorter left side - the distance with the direction, the movement as an arrow with the speed in the wind unit, the arrival as a highlighted label and the lightning count with a bolt.
+- Storms nearby: the arrival counts from the edge of the cell (its radius from the area of LibreWXR), not from its centre.
+- Storms nearby: the radar shows where the main cell will be in 15, 30 and 45 minutes, and draws the main cell by its area.
+- Storms nearby: a lower tile with a smaller radar, a bolt as large as on the radar, a bolder movement arrow and the distance as "km to S"; the help explains the lightning count (the last 30 minutes, within 25 km).
+- Storms nearby: the radar sits below the title with the scale inside it; with lightning within 25 km but no storm cell the tile says that a storm is near you, and the help explains that cells need a radar.
+- Nearby events: tsunami warnings of LibreWXR are among the disasters (card, bubble, detail, the outline of the area on the map); the Cunami type of Settings > Nearby events follows with the notifications.
+- Warnings: a tsunami warning of LibreWXR is shown although its message is geophysical, not meteorological; other geophysical alerts, earthquakes among them, stay out.
 - Nearby events, GDACS: Zoom in on the map and a tap on a card fly closer to a volcano and a flood; a tropical cyclone keeps the wide view of its track.
 - Notifications, Nearby events: a rule that is added or changed is checked at once, so an event that already fulfils it is announced without waiting for the next background refresh.
 
 ### Fixed
 
+- Now: stale data are no longer loaded again and again.
+- Background refresh: a refresh that fails is tried again.
+- Settings, backup: the GDACS events that were already announced are no longer exported.
 - Sun and Moon widget: at sunrise and sunset the Sun comes up from behind the horizon, as on the tile of Now, instead of showing its lower half under it.
 
 ## [1.7.1] - 2026-12-23

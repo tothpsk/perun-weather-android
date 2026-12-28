@@ -53,6 +53,8 @@ private val SK=appLocale()
 private const val ResumeRefreshMillis=5*60_000L
 // Sea tiles get this long to arrive, so that the first view of a location appears at once.
 private const val MarineWaitMillis=3000L
+// A failed load, or an answer that is only the old copy from the disk, is tried again after these delays.
+private val RetryDelaysMillis=longArrayOf(5_000L,15_000L,45_000L)
 internal val AlertColors=mapOf("neutral" to Grey,"yellow" to Color(0xFFFDD835),"orange" to Color(0xFFFB8C00),"red" to Color(0xFFE53935))
 internal val AlertRank=mapOf("neutral" to 0,"yellow" to 1,"orange" to 2,"red" to 3)
 private val AlertLevels=listOf("neutral","yellow","orange","red")
@@ -74,17 +76,7 @@ private fun cloudName(v:Double)=when {
     v<87.5 -> uiText(R.string.ui_prevazne_oblacno_e5122573)
     else -> uiText(R.string.ui_zamracene_829159bb)
 }
-private fun moonPhase(date:Instant):String {
-    val t=(date.toEpochMilli()/86400000.0+2440587.5-2451545.0)/36525.0
-    fun norm(x:Double)=((x%360.0)+360.0)%360.0
-    val lp=norm(218.3164477+481267.88123421*t)
-    val d=norm(297.8501921+445267.1114034*t)*PI/180
-    val m=norm(357.5291092+35999.0502909*t)*PI/180
-    val p=norm(134.9633964+477198.8675055*t)*PI/180
-    val lon=lp+6.289*sin(p)-1.274*sin(2*d-p)+0.658*sin(2*d)-0.186*sin(m)-0.059*sin(2*p-2*d)-0.057*sin(p-2*d+m)+0.053*sin(p+2*d)+0.046*sin(2*d-m)+0.041*sin(p-m)-0.035*sin(d)-0.031*sin(p+m)
-    val i=(norm(lon-norm(280.4665+36000.7698*t))/45).roundToInt()%8
-    return listOf(uiText(R.string.ui_nov_3e630d29),uiText(R.string.ui_dorastajuci_kosacik_8e90f090),uiText(R.string.ui_prva_stvrt_4ecd8721),uiText(R.string.ui_dorastajuci_mesiac_0d9af424),uiText(R.string.ui_spln_cc87a236),uiText(R.string.ui_cuvajuci_mesiac_4a6a004c),uiText(R.string.ui_posledna_stvrt_7a12e0f9),uiText(R.string.ui_cuvajuci_kosacik_03e67d5f))[i]
-}
+private fun moonPhase(date:Instant):String = SunMoonMath.phaseName(SunMoonMath.phaseIndex(date))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun Overview(location:Location) {
@@ -102,11 +94,13 @@ private fun moonPhase(date:Instant):String {
     var refresh by rememberSaveable { mutableIntStateOf(0) }
     var help by remember(location,model,alertSource) { mutableStateOf<HelpSpec?>(null) }
     var loadedAt by remember(location,model,alertSource) { mutableLongStateOf(0L) }
+    var lagging by remember(location,model,alertSource) { mutableStateOf(false) }
+    var retries by remember(location,model,alertSource) { mutableIntStateOf(0) }
     val marineState=rememberMarineOverviewState(location,refresh)
     val marine=marineState.data
     val marinePending by rememberUpdatedState(marineState.pending)
     val resumedAt=rememberOnResume { System.currentTimeMillis() }
-    LaunchedEffect(resumedAt) { if(!loading && loadedAt>0L && resumedAt-loadedAt>ResumeRefreshMillis) refresh++ }
+    LaunchedEffect(resumedAt) { if(!loading && ((loadedAt>0L && resumedAt-loadedAt>ResumeRefreshMillis) || failed || lagging)) { retries=0;refresh++ } }
     LaunchedEffect(location,refresh,alertSource,model) {
         loading=true
         failed=false
@@ -122,9 +116,19 @@ private fun moonPhase(date:Instant):String {
                 details?.let { LastKnown.put(ovKey+":x",it) }
                 loadedAt=System.currentTimeMillis()
                 failed=false
+                lagging=java.time.Duration.between(weather.time.atZone(weather.zone).toInstant(),Instant.now())>=java.time.Duration.ofHours(2)
+                if(!lagging) retries=0
             }
         } catch(e:CancellationException) { throw e } catch(e:Exception) { failed=true }
         finally { loading=false }
+    }
+    // The network may not be ready when the app opens: the load then fails, or the old copy from the disk comes (its time is old). Try again a few times.
+    LaunchedEffect(failed,lagging,loading,retries) {
+        if((failed || lagging) && !loading && retries<RetryDelaysMillis.size) {
+            delay(RetryDelaysMillis[retries])
+            retries++
+            refresh++
+        }
     }
     // Fire danger of the tile: the same cached days as the Alerts tab (EFFIS, per place and day).
     val fireKey="fire:${location.latitude},${location.longitude}"
@@ -157,7 +161,7 @@ private fun moonPhase(date:Instant):String {
         }
     }
     CompositionLocalProvider(LocalContentColor provides OverviewText) {
-        PullToRefreshBox(isRefreshing=loading,onRefresh={ if(!loading) { NetCache.invalidate();loading=true;refresh++ } },modifier=Modifier.fillMaxSize().background(OverviewBackground)) {
+        PullToRefreshBox(isRefreshing=loading,onRefresh={ if(!loading) { NetCache.invalidate();retries=0;loading=true;refresh++ } },modifier=Modifier.fillMaxSize().background(OverviewBackground)) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp).padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(failed) Text(uiText(R.string.ui_udaje_sa_nepodarilo_obnovit_potiahni_nadol_a_skus_znova_zo_cd3e0669),color=Color(0xFFFFB74D))
                 if(data==null && !loading) Text(uiText(R.string.ui_predpoved_nie_je_dostupna_obnovis_ju_potiahnutim_nadol_b6b1e2f8))

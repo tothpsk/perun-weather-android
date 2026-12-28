@@ -253,6 +253,7 @@ internal object Notifier {
         RuleMetric(NearbyRules.GdacsVolcano,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.events_gdacs_volcano)},
         RuleMetric(NearbyRules.GdacsFlood,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.events_gdacs_flood)},
         RuleMetric(NearbyRules.GdacsCyclone,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.events_gdacs_cyclone)},
+        RuleMetric(NearbyRules.GdacsTsunami,K_NEARBY,G_NEARBY,0,0.0) {uiText(R.string.alert_hazard_tsunami)},
     )
     val CurrentOptions=listOf("wind","gust","rain","prob","uv","humidity","pressure","cloud","visibility","dew","feels")
     val StatusOptions=listOf("feels","precip","snow","prob","wind","gust","cloud","uv","humidity","dew","pressure","visibility","aqi","pm2_5","pm10","nitrogen_dioxide","ozone","sulphur_dioxide","carbon_monoxide","alder_pollen","birch_pollen","grass_pollen","mugwort_pollen","ragweed_pollen","olive_pollen")
@@ -1044,7 +1045,7 @@ private val DialogEdge=Color(0xFF4B586C)
             if(nearby) onSave(when(metric) {
                 NearbyRules.Quake->NotifyRule(id,metric,true,quakeMag,loc,quakeKm.toDouble())
                 NearbyRules.Fire->NotifyRule(id,metric,true,fireKm.toDouble(),loc,0.0)
-                NearbyRules.GdacsVolcano,NearbyRules.GdacsFlood,NearbyRules.GdacsCyclone->NotifyRule(id,metric,true,gdacsThreshold(gdacsLevel,if(metric==NearbyRules.GdacsCyclone) gdacsCat else 0),loc,gdacsKm.toDouble())
+                NearbyRules.GdacsVolcano,NearbyRules.GdacsFlood,NearbyRules.GdacsCyclone,NearbyRules.GdacsTsunami->NotifyRule(id,metric,true,gdacsThreshold(gdacsLevel,if(metric==NearbyRules.GdacsCyclone) gdacsCat else 0),loc,gdacsKm.toDouble())
                 else->NotifyRule(id,metric,true,lightKm.toDouble(),loc,renotify.toDouble())
             })
             else if(danger) onSave(NotifyRule(id,metric,true,dangerClass.toDouble(),loc,dangerDay.toDouble()))

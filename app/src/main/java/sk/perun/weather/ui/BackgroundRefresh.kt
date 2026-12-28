@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -68,7 +69,7 @@ internal object BackgroundRefresh {
         val minutes=effectiveMinutes(context)
         if(minutes<=0) { wm.cancelUniqueWork(PeriodicWork);return }
         val constraints=Constraints.Builder().setRequiredNetworkType(if(s.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()
-        val request=PeriodicWorkRequestBuilder<RefreshWorker>(minutes.toLong(),TimeUnit.MINUTES).setConstraints(constraints).build()
+        val request=PeriodicWorkRequestBuilder<RefreshWorker>(minutes.toLong(),TimeUnit.MINUTES).setConstraints(constraints).setBackoffCriteria(BackoffPolicy.LINEAR,10,TimeUnit.MINUTES).build()
         wm.enqueueUniquePeriodicWork(PeriodicWork,ExistingPeriodicWorkPolicy.UPDATE,request)
     }
     fun refreshNow(context:Context) {
@@ -104,7 +105,7 @@ internal class RefreshWorker(context:Context,params:WorkerParameters):CoroutineW
     override suspend fun doWork():Result {
         val context=applicationContext;val p=BackgroundRefresh.prefs(context)
         val now=System.currentTimeMillis()
-        if(!inputData.getBoolean("manual",false)) BackgroundRefresh.skipReason(context)?.let { p.edit().putLong("lastAttempt",now).putString("lastSkipReason",it).apply();return Result.success() }
+        if(!inputData.getBoolean("manual",false)) BackgroundRefresh.skipReason(context)?.let { p.edit().putLong("lastAttempt",now).putString("lastSkipReason",it).apply();return Result.retry() }
         // Background refresh: the Current location moves with the power-saving position (network and Wi-Fi).
         CurrentLocation.update(context,precise=false,fromBackground=true)
         val sources=LocationSourceStore(context)
@@ -118,6 +119,8 @@ internal class RefreshWorker(context:Context,params:WorkerParameters):CoroutineW
                 val src=sources.read(l)
                 try {
                     val overview=loadOverview(l,src.alertSource,src.weatherModel)
+                    // Offline, the old copy from the disk comes instead of the network: not a refresh, so no success and no notices over old data.
+                    check(java.time.Duration.between(overview.time.atZone(overview.zone).toInstant(),java.time.Instant.now())<java.time.Duration.ofHours(2)) { "stale" }
                     val extra=loadOverviewExtra(l,src.weatherModel)
                     if(marineEnabled(context,l,src)) storeMarineRelevance(context,l,loadMarine(l,2).relevant)
                     Notifier.onOverview(context,l,overview,extra,BackgroundRefresh.locationKey(l)==activeKey)

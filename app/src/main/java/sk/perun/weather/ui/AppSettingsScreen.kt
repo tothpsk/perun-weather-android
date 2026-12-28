@@ -165,10 +165,10 @@ private const val BackupVersion=1
 private val BackupSkip=listOf("apikey","api_key","token","secret","password")
 // Also left out of Android Auto Backup and device transfer (res/xml/data_extraction_rules.xml, kept equal by a test).
 internal val BackupSkipStores=setOf("perun_widget_alerts","perun_quake_places","perun_model_availability","perun_current_location",WidgetBackup.PendingStore)
-// The bookkeeping of the notifications: the warnings, earthquakes and fires already announced, and per rule and place
+// The bookkeeping of the notifications: the warnings, earthquakes, fires and disasters already announced, and per rule and place
 // "rule_<id>_<place>" (a rule holds now), "rule_<id>_nbl_<place>" (the storm announced) and "rule_<id>_nbd_<place>" (the day
 // of fire danger announced). Restored on another phone it would keep quiet what was never shown there.
-private val BackupSkipKeys=mapOf("perun_background" to setOf("lastAttempt","lastSuccess","lastSkipReason"),"perun_notifications" to setOf("sentAlerts","nearbyQuakes","nearbyFires"))
+private val BackupSkipKeys=mapOf("perun_background" to setOf("lastAttempt","lastSuccess","lastSkipReason"),"perun_notifications" to setOf("sentAlerts","nearbyQuakes","nearbyFires","nearbyGdacs"))
 private val BackupSkipPrefixes=mapOf("perun_notifications" to listOf("rule_"))
 internal fun backupKeeps(store:String,key:String):Boolean =
     store.startsWith("perun_") && store !in BackupSkipStores && key !in BackupSkipKeys[store].orEmpty() && BackupSkipPrefixes[store].orEmpty().none {key.startsWith(it)} &&
@@ -336,6 +336,8 @@ private fun restartApp(context:Context) {
             SettingsChoices(minLevel,levels,g.floodLevel) { GdacsSettings.write(prefs,g.copy(floodLevel=it)) }
             GdacsSwitch(stringResource(R.string.events_gdacs_set_current_only),g.floodCurrent) { GdacsSettings.write(prefs,g.copy(floodCurrent=it)) }
         }
+        GdacsSwitch(stringResource(R.string.alert_hazard_tsunami),g.tsunami) { GdacsSettings.write(prefs,g.copy(tsunami=it)) }
+        if (g.tsunami) SettingsChoices(minLevel,levels,g.tsunamiLevel) { GdacsSettings.write(prefs,g.copy(tsunamiLevel=it)) }
         GdacsSwitch(stringResource(R.string.events_gdacs_cyclone),g.cyclone) { GdacsSettings.write(prefs,g.copy(cyclone=it)) }
         if (g.cyclone) {
             SettingsChoices(minLevel,levels,g.cycloneLevel) { GdacsSettings.write(prefs,g.copy(cycloneLevel=it)) }

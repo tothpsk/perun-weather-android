@@ -16,6 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -58,7 +61,7 @@ private fun ncJson(url:String)=JSONObject(String(fetchBytes(url),Charsets.UTF_8)
 internal suspend fun <T> ncTry(block:suspend ()->T):T? = try { block() } catch(e:CancellationException) { throw e } catch(e:Exception) { null }
 
 internal data class NcPoint(val min:Int,val rate:Double,val dbz:Int?=null)
-internal data class NcCell(val dx:Double,val dy:Double,val dbz:Double,val speed:Double,val heading:Double,val eta:Int?) {
+internal data class NcCell(val dx:Double,val dy:Double,val dbz:Double,val speed:Double,val heading:Double,val eta:Int?,val area:Double=Double.NaN) {
     val dist get()=hypot(dx,dy)
     val bearing get()=(atan2(dx,dy)*180/PI+360)%360
 }
@@ -162,8 +165,10 @@ private suspend fun ncStorm(l:Location):NcStorm = coroutineScope {
                 val (dx,dy)=ncXY(l,c) ?: return@mapNotNull null
                 val p=f.optJSONObject("properties") ?: JSONObject()
                 val speed=p.optDouble("motion_speed_kmh",Double.NaN);val heading=p.optDouble("motion_heading_deg",Double.NaN)
-                val eta=if(speed.isFinite() && heading.isFinite()) (0..60 step 5).firstOrNull { t->hypot(dx+speed*sin(heading*PI/180)/60*t,dy+speed*cos(heading*PI/180)/60*t)<8 } else null
-                NcCell(dx,dy,p.optDouble("max_dbz",Double.NaN),speed,heading,eta)
+                // The arrival counts from the edge of the cell: its radius from the area above 40 dBZ.
+                val area=p.optDouble("area_km2",Double.NaN);val edge=if(area.isFinite() && area>0) sqrt(area/PI) else 0.0
+                val eta=if(speed.isFinite() && heading.isFinite()) (0..60 step 5).firstOrNull { t->hypot(dx+speed*sin(heading*PI/180)/60*t,dy+speed*cos(heading*PI/180)/60*t)<8+edge } else null
+                NcCell(dx,dy,p.optDouble("max_dbz",Double.NaN),speed,heading,eta,area)
             }.sortedWith(compareBy<NcCell> { it.eta ?: 1000000 }.thenBy { it.dist })
         }
     }
@@ -257,13 +262,18 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
     drawPath(bolt,color)
 }
 
+/** The range of the outer ring of the radar: 25, 50 or 100 km, with room around the farthest shown cell or strike. */
+internal fun ncRange(cells:List<NcCell>,strikes:List<NcStrike>):Double {
+    val maxD=max(cells.firstOrNull()?.dist ?: 0.0,strikes.take(80).maxOfOrNull { it.dist } ?: 0.0)
+    return listOf(25.0,50.0,100.0).firstOrNull { maxD*1.2<=it } ?: 100.0
+}
+
 @Composable private fun NcRadarCanvas(cells:List<NcCell>,strikes:List<NcStrike>,dimension:Dp,phase:Float,flash:Float,sweep:Float,animate:Boolean) {
     val measurer=rememberTextMeasurer()
     val main=cells.firstOrNull();val shown=strikes.take(80)
-    val maxD=max(main?.dist ?: 0.0,shown.maxOfOrNull { it.dist } ?: 0.0)
-    val range=listOf(25.0,50.0,100.0).firstOrNull { maxD*1.2<=it } ?: 100.0
+    val range=ncRange(cells,strikes)
     Canvas(Modifier.size(dimension).semantics { contentDescription=uiText(R.string.ui_burkove_bunky_a_blesky_voci_lokalite_sever_je_hore_mierka_62f9f97f, range.toInt()) }) {
-        val center=Offset(size.width/2,size.height/2);val radius=size.width*.40f
+        val center=Offset(size.width/2,size.height/2);val radius=size.width/2-1.dp.toPx()
         val dash=PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(),3.dp.toPx()))
         fun xy(dx:Double,dy:Double)=Offset(center.x+(dx/range*radius).toFloat(),center.y-(dy/range*radius).toFloat())
         fun color(c:NcCell)=if(c.dbz.isFinite()) Color(0xFF000000 or NcPalette[(c.dbz.roundToInt()-10).coerceIn(0,NcPalette.lastIndex)].toLong()) else ForecastMuted
@@ -277,19 +287,30 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
         drawCircle(NcEdge,radius,center,style=Stroke(1.dp.toPx()))
         drawCircle(NcEdge,radius/2,center,style=Stroke(1.dp.toPx(),pathEffect=dash))
         val north=measurer.measure(uiText(R.string.ui_s_8de0b3c4),TextStyle(color=Color(0xFFE8EAF0),fontSize=12.sp,fontWeight=FontWeight.Bold))
-        drawText(north,topLeft=Offset(center.x-north.size.width/2f,center.y-radius-north.size.height-1.dp.toPx()))
-        val scale=measurer.measure(uiText(R.string.ui_value_km_d66a9de4, range.toInt()),TextStyle(color=ForecastMuted,fontSize=11.sp))
-        drawText(scale,topLeft=Offset(0f,center.y+radius-scale.size.height))
-        cells.take(6).filter { it.dist<=range*1.05 }.forEach { drawCircle(color(it),if(it===main) 7.dp.toPx() else 4.dp.toPx(),xy(it.dx,it.dy)) }
+        // The N inside the radar, as on the widget, so that the radar can fill the height of the tile.
+        drawText(north,topLeft=Offset(center.x-north.size.width/2f,center.y-radius+2.dp.toPx()))
+        cells.take(6).filter { it.dist<=range*1.05 }.forEach {
+            if(it===main) {
+                // The main cell by its area, with a soft glow; at least the former 7 dp.
+                val r=if(it.area.isFinite() && it.area>0) (sqrt(it.area/PI)/range*radius).toFloat().coerceIn(7.dp.toPx(),14.dp.toPx()) else 7.dp.toPx()
+                drawCircle(color(it).copy(alpha=.25f),r*1.6f,xy(it.dx,it.dy))
+                drawCircle(color(it),r,xy(it.dx,it.dy))
+            } else drawCircle(color(it),4.dp.toPx(),xy(it.dx,it.dy))
+        }
         if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) {
-            var ex=main.dx+main.speed*.5*sin(main.heading*PI/180);var ey=main.dy+main.speed*.5*cos(main.heading*PI/180)
+            var ex=main.dx+main.speed*.75*sin(main.heading*PI/180);var ey=main.dy+main.speed*.75*cos(main.heading*PI/180)
             val len=hypot(ex,ey)
             if(len>range*1.02) { ex*=range*1.02/len;ey*=range*1.02/len }
             val a=xy(main.dx,main.dy);val b=xy(ex,ey)
-            drawLine(ForecastMuted.copy(alpha=.5f),a,b,1.dp.toPx(),pathEffect=dash)
+            drawLine(ForecastMuted.copy(alpha=.8f),a,b,1.6.dp.toPx(),pathEffect=dash)
             val angle=atan2((b.y-a.y).toDouble(),(b.x-a.x).toDouble())
-            val head=5.dp.toPx()
-            for(side in listOf(-0.5,0.5)) drawLine(ForecastMuted.copy(alpha=.7f),b,Offset(b.x-(head*cos(angle+side)).toFloat(),b.y-(head*sin(angle+side)).toFloat()),1.4.dp.toPx())
+            val head=6.dp.toPx()
+            for(side in listOf(-0.5,0.5)) drawLine(ForecastMuted.copy(alpha=.7f),b,Offset(b.x-(head*cos(angle+side)).toFloat(),b.y-(head*sin(angle+side)).toFloat()),2.dp.toPx())
+            // Where the cell will be in 15, 30 and 45 minutes, fading with the time.
+            for((t,alpha) in listOf(15 to .75f,30 to .55f,45 to .35f)) {
+                val px=main.dx+main.speed*t/60*sin(main.heading*PI/180);val py=main.dy+main.speed*t/60*cos(main.heading*PI/180)
+                if(hypot(px,py)<=range*1.02) drawCircle(color(main).copy(alpha=alpha),2.5.dp.toPx(),xy(px,py))
+            }
             if(animate) {
                 val fade=min(phase/.15f,(1f-phase)/.25f).coerceIn(0f,1f)
                 drawCircle(color(main).copy(alpha=fade),5.dp.toPx(),Offset(a.x+(b.x-a.x)*phase,a.y+(b.y-a.y)*phase))
@@ -323,14 +344,16 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
 
 @Composable internal fun StormTile(s:NcStorm,onHelp:(HelpSpec)->Unit) {
     val main=s.cells?.firstOrNull()
+    val wind=rememberForecastPreferences().units.wind
     val near=s.strikes?.count { it.dist<=25 } ?: 0
     val dot=if(near>0) Color(0xFFFF7043) else Color(0xFFFFB74D)
     OutlinedCard(
-        Modifier.fillMaxWidth().height(218.dp),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
+        Modifier.fillMaxWidth(),shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,NcEdge),
         colors=CardDefaults.outlinedCardColors(containerColor=NcBg,contentColor=Color(0xFFE8EAF0)),
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth()) {
+            val radarShown=s.cells?.firstOrNull()!=null || !s.strikes.isNullOrEmpty()
+            Row(Modifier.fillMaxWidth().padding(start=2.dp),verticalAlignment=Alignment.CenterVertically) {
                 TileDot(dot,uiText(R.string.ui_burky_v_okoli_60c0371d),false,if(near>0) uiText(R.string.ui_blesky_do_25_km_ce2c4ebd) else uiText(R.string.ui_burkova_bunka_v_okoli_ed6921f4)) {
                     onHelp(HelpSpec(uiText(R.string.ui_burky_v_okoli_60c0371d)) {
                         HelpText(uiText(R.string.ui_burkove_bunky_a_blesky_v_okoli_100_km_pismeno_s_oznacuje_s_70b50c90))
@@ -344,25 +367,52 @@ private fun DrawScope.ncBolt(p:Offset,k:Float,color:Color) {
                         HelpRow(Color(0xFFEF0F02),uiText(R.string.storm_cell_intense),uiText(R.string.storm_cell_intense_note))
                         HelpRow(Color(0xFFE400B1),uiText(R.string.storm_cell_extreme),uiText(R.string.storm_cell_extreme_note))
                         HelpText(uiText(R.string.storm_help_direction))
+                        HelpText(uiText(R.string.storm_help_strikes))
+                        HelpText(uiText(R.string.storm_help_radar))
                     })
                 }
                 TileTitle(uiText(R.string.ui_burky_v_okoli_60c0371d))
+                Spacer(Modifier.weight(1f))
+                // The scale of the radar's outer ring, above its right edge: inside the radar it took room.
+                if(radarShown) Text(uiText(R.string.ui_value_km_d66a9de4,ncRange(s.cells.orEmpty(),s.strikes.orEmpty()).toInt()),Modifier.padding(end=12.dp),color=ForecastMuted,fontSize=12.sp,maxLines=1)
             }
+            // The text is always as tall as its four rows (an invisible template), fewer rows are centred on it; the radar is that tall.
+            var textHeight by remember { mutableStateOf(0.dp) }
+            val density=androidx.compose.ui.platform.LocalDensity.current
             Row(
-                Modifier.weight(1f).fillMaxWidth().padding(start=12.dp,end=10.dp,bottom=6.dp),
-                verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(start=12.dp,end=12.dp,bottom=10.dp),
+                verticalAlignment=Alignment.Top,horizontalArrangement=Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f).align(Alignment.CenterVertically),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    if(main!=null) Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Text(main.dist.roundToInt().toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
-                        Text(uiText(R.string.unit_km),color=ForecastMuted,fontSize=13.sp,maxLines=1)
-                    } else Text(if(s.cells!=null) uiText(R.string.ui_bez_burkovych_buniek_07125c80) else "—",fontSize=18.sp,fontWeight=FontWeight.SemiBold)
-                    if(main!=null) Text(uiText(R.string.storm_cell_bearing,cardinal(main.bearing)),fontSize=13.sp,color=ForecastMuted)
-                    if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) Text(uiText(R.string.ui_pohyb_na_920fce15)+cardinal(main.heading),fontSize=13.sp,color=ForecastMuted)
-                    if(main?.eta!=null) Text(if(main.eta==0) uiText(R.string.ui_uz_je_pri_vas_f67eeb25) else uiText(R.string.ui_pri_vas_o_value_min_84402b5d, main.eta),fontSize=13.sp,color=ForecastMuted)
-                    Text(uiText(R.string.ui_blesky_do_25_km_62a7ba5c)+(s.strikes?.count { it.dist<=25 }?.toString() ?: "—"),fontSize=13.sp,color=ForecastMuted)
+                Box(Modifier.weight(1f).onSizeChanged { textHeight=with(density) { it.height.toDp() } },contentAlignment=Alignment.CenterStart) {
+                Column(Modifier.alpha(0f).clearAndSetSemantics {},verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text("00",fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) { Spacer(Modifier.size(18.dp));Text("00",fontSize=15.sp,maxLines=1) }
+                    Text("00",Modifier.padding(horizontal=8.dp,vertical=2.dp),fontSize=12.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) { Spacer(Modifier.size(18.dp));Text("00",fontSize=14.sp,maxLines=1) }
                 }
-                if(main!=null || !s.strikes.isNullOrEmpty()) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),176.dp)
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    if(main!=null) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=main.dist.roundToInt().toString()+" "+uiText(R.string.unit_km)+", "+uiText(R.string.storm_cell_bearing,cardinal(main.bearing)) },verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                        Text(main.dist.roundToInt().toString(),fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=1)
+                        Text(uiText(R.string.storm_cell_km_to,cardinal(main.bearing)),color=ForecastMuted,fontSize=13.sp,maxLines=1)
+                    } else Text(if(s.cells==null) "—" else if(near>0) uiText(R.string.storm_no_cells_strikes) else uiText(R.string.ui_bez_burkovych_buniek_07125c80),fontSize=18.sp,fontWeight=FontWeight.SemiBold)
+                    if(main!=null && main.speed.isFinite() && main.heading.isFinite() && main.speed>=3) Row(Modifier.semantics(mergeDescendants=true) { contentDescription=uiText(R.string.ui_pohyb_na_920fce15)+cardinal(main.heading)+", "+overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        // The arrow of the wind tile turned to where the cell moves; TkDirectionArrow takes the direction it comes from.
+                        TkDirectionArrow(main.heading+180,Color(0xFFE8EAF0),18.dp,"")
+                        Text(overviewNumber(wind.fromKmh(main.speed)," "+wind.symbol,0),fontSize=15.sp,maxLines=1)
+                    }
+                    if(main?.eta!=null) Text(
+                        if(main.eta==0) uiText(R.string.ui_uz_je_pri_vas_f67eeb25) else uiText(R.string.ui_pri_vas_o_value_min_84402b5d, main.eta),
+                        Modifier.background(Color(0x38FF8B00),RoundedCornerShape(50)).border(1.dp,Color(0xFFFF8B00),RoundedCornerShape(50)).padding(horizontal=8.dp,vertical=2.dp),
+                        fontSize=12.sp,fontWeight=FontWeight.SemiBold,color=Color(0xFFFFB74D),maxLines=1,
+                    )
+                    Row(Modifier.semantics(mergeDescendants=true) { contentDescription=uiText(R.string.ui_blesky_do_25_km_62a7ba5c)+(s.strikes?.count { it.dist<=25 }?.toString() ?: "—") },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Canvas(Modifier.size(18.dp)) { ncBolt(center,1.9.dp.toPx(),Color(0xFFFFE14D)) }
+                        Text(s.strikes?.count { it.dist<=25 }?.toString() ?: "—",fontSize=14.sp,maxLines=1)
+                    }
+                }
+                }
+                // The radar as tall as the text: 12 dp from the right and 10 dp from the bottom, as the bars of the nowcast.
+                if((main!=null || !s.strikes.isNullOrEmpty()) && textHeight>0.dp) NcRadar(s.cells.orEmpty(),s.strikes.orEmpty(),textHeight)
             }
         }
     }
